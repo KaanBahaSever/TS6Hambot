@@ -33,9 +33,9 @@ def stepper(name, wert, beschriftung, leer="0"):
     """Kleine Zahl mit − und +. leer: was ein leeres Feld bedeutet (Platzhalter)."""
     if isinstance(wert, float) and wert.is_integer():
         wert = int(wert)
-    return (f"<span class=stepper><button type=button data-schritt=-1 aria-label='{tr('Weniger')}'>−</button>"
+    return (f"<span class=stepper><button type=button data-schritt=-1 aria-label='{tr('Less')}'>−</button>"
             f"<input type=text inputmode=decimal name={name} value='{e(wert)}' placeholder='{e(leer)}' "
-            f"aria-label='{e(beschriftung)}'><button type=button data-schritt=1 aria-label='{tr('Mehr')}'>+</button></span>")
+            f"aria-label='{e(beschriftung)}'><button type=button data-schritt=1 aria-label='{tr('More')}'>+</button></span>")
 
 
 def dd(name, optionen, aktuell, beschriftung, klasse=""):
@@ -70,12 +70,12 @@ def schublade(sid, ic, titel, inhalt, offen=False, aktion="/einstellungen", feld
     Seitenleiste rechts. Mit aktion steht der Inhalt in einem Formular, Speichern schickt es ab.
     fuss: eigene Knöpfe statt Abbrechen und Speichern. zu_link: wohin Schließen ohne Skript führt.
     """
-    zu_text = tr("Schließen")
+    zu_text = tr("Close")
     zu = (f"<a class='ibtn ohne' href='{e(zu_link)}' data-leiste-zu aria-label='{zu_text}'>{li('x')}</a>" if zu_link else
           f"<button type=button class='ibtn ohne' data-leiste-zu aria-label='{zu_text}'>{li('x')}</button>")
     if fuss is None:
-        fuss = (f"<button type=button class='btn leise' data-leiste-zu>{tr('Abbrechen')}</button>"
-                f"<button class='btn primary'>{knopf or tr('Speichern')}</button>")
+        fuss = (f"<button type=button class='btn leise' data-leiste-zu>{tr('Cancel')}</button>"
+                f"<button class='btn primary'>{knopf or tr('Save')}</button>")
     rumpf = (f"<div class='sk-inhalt{' flach' if flach else ''}'>{inhalt}</div>"
              + (f"<div class=sk-fuss>{fuss}</div>" if fuss else ""))
     if aktion:
@@ -90,4 +90,4 @@ def seitenreiter(pfad, aktiv, liste):
         return ""
     links = "".join(f"<a href='{pfad}{'?ansicht=' + w if w else ''}'{' aria-current=page' if w == aktiv else ''}>{e(t)}</a>"
                     for w, t in liste)
-    return f"<nav class='seg seitenreiter' aria-label='{tr('Ansicht')}'>{links}</nav>"
+    return f"<nav class='seg seitenreiter' aria-label='{tr('View')}'>{links}</nav>"

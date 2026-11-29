@@ -77,10 +77,10 @@ class Twitch:
         try:
             antwort = self._anfrage(TOKEN_URL, daten, {"Content-Type": "application/x-www-form-urlencoded"})
         except TwitchFehler as err:
-            raise TwitchFehler(tr_bot("Twitch nimmt Client-ID oder Client-Secret nicht an ({fehler}).", fehler=err)) from None
+            raise TwitchFehler(tr_bot("Twitch does not accept the client ID or client secret ({error}).", error=err)) from None
         token = str(antwort.get("access_token") or "")
         if not token:
-            raise TwitchFehler(tr_bot("Twitch hat keinen Token geschickt."))
+            raise TwitchFehler(tr_bot("Twitch did not send a token."))
         self._token = token
         # Ein paar Minuten vor dem Ablauf schon einen neuen holen.
         self._bis = time.time() + max(60, int(antwort.get("expires_in") or 3600) - 300)
@@ -91,7 +91,7 @@ class Twitch:
         title, game_name, started_at, ... Wirft TwitchFehler oder OSError/ValueError (Netz).
         """
         if not client_id or not secret:
-            raise TwitchFehler(tr_bot("Client-ID oder Client-Secret fehlt."))
+            raise TwitchFehler(tr_bot("Client ID or client secret is missing."))
         logins = [l for l in logins if LOGIN.fullmatch(l)][:STREAMER_HOECHSTENS]
         if not logins:
             return {}
@@ -132,8 +132,8 @@ def startzeit(text):
 def meldung(vorlage, login, stream):
     """Der Text für den TeamSpeak-Chat aus der Vorlage. Platzhalter: {name}, {titel}, {spiel}, {link}."""
     name = ohne_bbcode(stream.get("user_name") or login, 40) or login
-    titel = ohne_bbcode(stream.get("title"), 200) or tr_bot("ohne Titel")
-    spiel = ohne_bbcode(stream.get("game_name"), 60) or tr_bot("ohne Kategorie")
+    titel = ohne_bbcode(stream.get("title"), 200) or tr_bot("no title")
+    spiel = ohne_bbcode(stream.get("game_name"), 60) or tr_bot("no category")
     text = (str(vorlage or "").replace("{name}", name).replace("{titel}", titel).replace("{spiel}", spiel)
             .replace("{link}", f"https://twitch.tv/{login}"))
     return text[:1000]   # TeamSpeak nimmt höchstens 1024 Zeichen pro Nachricht

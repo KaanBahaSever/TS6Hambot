@@ -26,7 +26,7 @@ class FalscherFingerabdruck(ssl.SSLError):
     """Der TS-Server zeigt ein anderes Zertifikat als das angepinnte. Der API-Key wurde nicht geschickt."""
 
     def __init__(self, gesehen):
-        super().__init__(tr_bot("Fingerabdruck stimmt nicht, der Server zeigt {gesehen}", gesehen=gesehen))
+        super().__init__(tr_bot("Fingerprint does not match, the server shows {seen}", seen=gesehen))
         self.gesehen = gesehen
 
 
@@ -152,8 +152,8 @@ class Query:
         if code == 524 and Query.ABSTAND < self.ABSTAND_HOECHSTENS:
             # „client is flooding“: Dieser TS-Server ist strenger. Ab jetzt für alle Befehle mehr Abstand.
             Query.ABSTAND = min(self.ABSTAND_HOECHSTENS, Query.ABSTAND * 2)
-            log(tr_bot("Der TS-Server meldet zu viele Anfragen. Der Bot schickt Befehle ab jetzt höchstens alle "
-                       "{abstand} Sekunden.", abstand=format(Query.ABSTAND, 'g')))
+            log(tr_bot("The TS server reports too many requests. From now on the bot sends commands at most every "
+                       "{gap} seconds.", gap=format(Query.ABSTAND, 'g')))
         if code:
             raise QueryError(code, status.get("message") or "unbekannt")
         body = data.get("body")
@@ -167,30 +167,29 @@ class Query:
             self.cmd("serverlist", server=False)
             return None
         except QueryError as e:
-            return tr_bot("Der TS-Server antwortet, lehnt aber ab: {e}. Stimmt der API-Key?", e=e)
+            return tr_bot("The TS server answers but refuses: {error}. Is the API key right?", error=e)
         except FalscherFingerabdruck as e:
             if not self.fingerabdruck:
-                return tr_bot("Fingerabdruck des Zertifikats fehlt (Verwaltung → Verbindung).")
-            return (tr_bot("Das Zertifikat des TS-Servers hat einen anderen Fingerabdruck ({gesehen}) als den "
-                           "gemerkten. Der API-Key wurde nicht geschickt. Hat der TS-Server ein neues Zertifikat "
-                           "bekommen, den neuen Fingerabdruck aus seiner Konsole unter Verwaltung → Verbindung "
-                           "eintragen.", gesehen=e.gesehen))
+                return tr_bot("The certificate fingerprint is missing (Admin → Connection).")
+            return (tr_bot("The TS server's certificate has a different fingerprint ({seen}) than the saved one. The "
+                           "API key was not sent. If the TS server got a new certificate, enter the new fingerprint "
+                           "from its console under Admin → Connection.", seen=e.gesehen))
         except (OSError, ValueError, http.client.HTTPException) as e:
             if isinstance(e, ssl.SSLError) and "WRONG_VERSION_NUMBER" in str(e).upper():
-                return tr_bot("Der TS-Server spricht auf diesem Port kein https. Beim TS-Server die Web Query mit https "
-                              "einschalten (TSSERVER_QUERY_HTTPS_ENABLED, mit Zertifikat) und ihn neu starten.")
+                return tr_bot("The TS server does not speak https on this port. Turn on the Web Query with https on "
+                              "the TS server (TSSERVER_QUERY_HTTPS_ENABLED, with a certificate) and restart it.")
             if isinstance(e, (http.client.BadStatusLine, ConnectionResetError)) and not self.https:
-                return (tr_bot("Verbindung sofort getrennt. Läuft die Web Query dort schon mit https? Dann unter Verwaltung → "
-                        "Verbindung „verschlüsselt“ wählen. Sonst sperrt der TS-Server den Bot vermutlich wegen zu vieler "
-                        "Anfragen, ein Neustart des TS-Servers hebt die Sperre auf."))
+                return (tr_bot("Connection closed right away. Does the Web Query there already run with https? Then "
+                               "choose “encrypted” under Admin → Connection. Otherwise the TS server is probably "
+                               "blocking the bot for too many requests, restarting the TS server lifts the block."))
             if isinstance(e, TimeoutError):
-                return tr_bot("keine Antwort (Zeitüberschreitung). Eine Firewall blockt oder die Adresse ist falsch.")
+                return tr_bot("no answer (timeout). A firewall is blocking or the address is wrong.")
             if isinstance(e, ConnectionRefusedError):
-                return (tr_bot("Verbindung abgelehnt. Unter dieser Adresse läuft nichts auf dem Port: Ist die Web Query "
-                        "an (TS-Konsole: \"Web Query an auf Port ...\") und stimmt die Adresse?"))
+                return (tr_bot("Connection refused. Nothing runs on this port at that address: Is the Web Query on "
+                               "(TS console: \"Web Query an auf Port ...\") and is the address right?"))
             if isinstance(e, ConnectionResetError):
-                return (tr_bot("Verbindung sofort getrennt. Der TS-Server sperrt den Bot vermutlich noch wegen zu vieler "
-                        "Anfragen. Den TS-Server neu starten hebt die Sperre auf."))
+                return (tr_bot("Connection closed right away. The TS server is probably still blocking the bot for "
+                               "too many requests. Restarting the TS server lifts the block."))
             return f"Fehler: {e}"
 
 
@@ -256,14 +255,14 @@ def find_server(settings):
     host = str(settings["ts_adresse"]).strip()
     if not host or not key:
         # Noch nicht eingerichtet: Das sagt schon der Start, nicht jede Minute neu in die Konsole schreiben.
-        fehlt = tr_bot("Adresse und API-Key") if not host and not key else ("Adresse" if not host else "API-Key")
-        return None, tr_bot("Noch nicht eingerichtet: {fehlt} fehlt (Dashboard: Verwaltung → Verbindung).", fehlt=fehlt)
+        fehlt = tr_bot("Address and API key") if not host and not key else ("Adresse" if not host else "API-Key")
+        return None, tr_bot("Not set up yet: {missing} is missing (dashboard: Admin → Connection).", missing=fehlt)
     https = settings.get("webquery_https") is not False
     query = Query(host, port, key, sid, https, settings.get("webquery_fingerabdruck") or "")
     grund = query.check()
     if grund is None:
         return query, None
-    log(tr_bot("TS-Server unter {host}:{port} nicht erreichbar: {grund}", host=host, port=port, grund=grund))
+    log(tr_bot("TS server at {host}:{port} not reachable: {reason}", host=host, port=port, reason=grund))
     return None, grund
 
 
@@ -279,7 +278,7 @@ def geduldig(q, befehl, werte=None, flags=()):
         except QueryError as err:
             if err.code != 524 or versuch == 3:
                 raise
-            log(tr_bot("Der TS-Server meldet zu viele Anfragen, {befehl} wird in 20 Sekunden wiederholt.", befehl=befehl))
+            log(tr_bot("The TS server reports too many requests, {command} will be repeated in 20 seconds.", command=befehl))
 
 
 def neue_gruppen_id(q, art, antwort, name):

@@ -20,11 +20,11 @@ def datei_lesen(name):
         return f.read()
 
 
-WOCHENTAGE = [merken("Montag"), merken("Dienstag"), merken("Mittwoch"), merken("Donnerstag"), merken("Freitag"),
-              merken("Samstag"), merken("Sonntag")]
-MONATE = [merken("Januar"), merken("Februar"), merken("März"), merken("April"), merken("Mai"), merken("Juni"),
-          merken("Juli"), merken("August"), merken("September"), merken("Oktober"), merken("November"),
-          merken("Dezember")]
+WOCHENTAGE = [merken("Monday"), merken("Tuesday"), merken("Wednesday"), merken("Thursday"), merken("Friday"),
+              merken("Saturday"), merken("Sunday")]
+MONATE = [merken("January"), merken("February"), merken("March"), merken("April"), merken("May"), merken("June"),
+          merken("July"), merken("August"), merken("September"), merken("October"), merken("November"),
+          merken("December")]
 
 
 # Welches eurer Icons zu welchem Channel bzw. welcher Gruppe passt (Teil des Namens -> Icon).
@@ -181,16 +181,16 @@ def stil_datei():
 # „freund“ dahinter steht nur bei Konten ohne Admin: Der Musikbot steht für den Admin unter Bot (dort mit Einstellungen),
 # für Freunde unter Server (nur ansehen), so steht er nie doppelt im Menü.
 # /konto (Passwort und Farbe) steht nicht im Menü, sondern unten in der Seitenleiste.
-MENUE = [(merken("Überblick"), "home", False, [("/", "home", merken("Übersicht")), ("/statistik", "stat", merken("Statistik")),
-                                                ("/aktivitaet", "akt", merken("Aktivität"))]),
-         ("Server", "mic", False, [("/channels", "mic", "Channels"), ("/gruppen", "leute", merken("Gruppen")),
-                                   ("/spieleserver", "pad", merken("Spieleserver")),
+MENUE = [(merken("Insights"), "home", False, [("/", "home", merken("Overview")), ("/statistik", "stat", merken("Statistics")),
+                                                ("/aktivitaet", "akt", merken("Activity"))]),
+         ("Server", "mic", False, [("/channels", "mic", "Channels"), ("/gruppen", "leute", merken("Groups")),
+                                   ("/spieleserver", "pad", merken("Game servers")),
                                    ("/musikbot", "musik", "Musikbot", "freund")]),
-         ("Bot", "bot", True, [("/funktionen", "bot", merken("Funktionen")), ("/musikbot", "musik", "Musikbot"),
-                               ("/raenge", "rang", merken("Ränge")), ("/twitch", "funk", "Twitch")]),
-         (merken("Verwaltung"), "schild", True, [("/sicherheit", "schild", merken("Sicherheit")),
-                                                 ("/konten", "ausweis", merken("Konten")),
-                                                 ("/verbindung", "stecker", merken("Verbindung"))])]
+         ("Bot", "bot", True, [("/funktionen", "bot", merken("Features")), ("/musikbot", "musik", "Musikbot"),
+                               ("/raenge", "rang", merken("Ranks")), ("/twitch", "funk", "Twitch")]),
+         (merken("Admin"), "schild", True, [("/sicherheit", "schild", merken("Security")),
+                                                 ("/konten", "ausweis", merken("Accounts")),
+                                                 ("/verbindung", "stecker", merken("Connection"))])]
 
 
 def im_menue(eintrag, admin):
@@ -210,8 +210,8 @@ SEITEN = {}
 for _gruppe, _, _nur_admin, _liste in MENUE:
     for _pfad, _, _text, *_ in _liste:
         SEITEN.setdefault(_pfad, (_text, _gruppe, _nur_admin))
-SEITEN["/konto"] = (merken("Mein Konto"), "Mein Konto", False)
-SEITEN["/bausteine"] = (merken("Bausteine"), "Verwaltung", True)   # Nachschlagewerk der Bausteine, nicht im Menü
+SEITEN["/konto"] = (merken("My account"), "Mein Konto", False)
+SEITEN["/bausteine"] = (merken("Components"), "Verwaltung", True)   # Nachschlagewerk der Bausteine, nicht im Menü
 SEITEN_PFADE = set(SEITEN) | {"/einstellungen"}   # /einstellungen leitet auf die neuen Seiten weiter
 
 
@@ -319,7 +319,7 @@ def punkte_leiste(anteil, text=""):
     n = round(anteil)
     seite_ = " links" if anteil < 20 else " rechts" if anteil > 80 else ""
     schild = f"<b class='bl-{n}{seite_}'>{e(text)}</b>" if text else ""
-    return (f"<div class=dotbar role=img aria-label='{tr('{anteil} Prozent', anteil=f'{anteil:.0f}')}'><i class=dw-{n}></i>"
+    return (f"<div class=dotbar role=img aria-label='{tr('{percent} percent', percent=f'{anteil:.0f}')}'><i class=dw-{n}></i>"
             f"{schild}</div>")
 
 
@@ -328,8 +328,8 @@ def seite(titel, inhalt, skript="", farbe="mint"):
     # Hinweis, falls https nicht geklappt hat und die Seite unverschlüsselt läuft
     from .server import Webseite  # erst hier, weil server.py dieses Modul selbst importiert
     if not Webseite.https:
-        inhalt = ("<div class=warnband>" + tr("Diese Seite läuft ohne https. Passwörter gehen unverschlüsselt durchs "
-                                              "Netz. Was los ist, steht in der Konsole des Bots.") + "</div>") + inhalt
+        inhalt = ("<div class=warnband>" + tr("This page runs without https. Passwords travel unencrypted. The bot's "
+                                              "console says what is wrong.") + "</div>") + inhalt
     js = f"<script src='/skript.js?v={SKRIPT_VERSION}'></script>" if skript else ""
     texte = sprache.auswahl(SKRIPT_TEXTE) if skript else {}
     if texte:

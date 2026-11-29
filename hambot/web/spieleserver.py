@@ -15,7 +15,7 @@ from .aussehen import e, icon, li, versteckt
 from .teile import leiste_link, offen_param
 from ..sprache import merken, tr, tr_bot
 
-ZUSTAND_TEXTE = {"online": ("good", "Online"), "startet": ("warn", merken("Startet …")), "stoppt": ("warn", merken("Stoppt …")),
+ZUSTAND_TEXTE = {"online": ("good", "Online"), "startet": ("warn", merken("Starting …")), "stoppt": ("warn", merken("Stopping …")),
                  "offline": ("bad", "Offline")}
 STEUERUNGEN = ("panel", "skript", "status")
 # Kurze Namen der Channels im Assistenten -> Schlüssel in manage.json
@@ -45,16 +45,16 @@ def fehler_text(err):
     """Fehler einer Anfrage kurz und ohne Innereien für die Webseite."""
     code = getattr(err, "code", None)
     if code in (401, 403):
-        return tr("Der Schlüssel gilt nicht (Antwort 401/403).")
+        return tr("The key is not valid (answer 401/403).")
     if code == 404:
-        return tr("Unter dieser Adresse gibt es die Schnittstelle nicht (Antwort 404).")
+        return tr("The API does not exist at this address (answer 404).")
     if code and 300 <= code < 400:
-        return tr("Die Adresse leitet weiter. Bitte die Adresse eintragen, auf der die Schnittstelle direkt antwortet.")
+        return tr("The address redirects. Please enter the address where the API answers directly.")
     if code:
         return f"Antwort {code}."
     if isinstance(err, ValueError):
         return str(err)[:160]
-    return tr("Nicht erreichbar oder keine Antwort in 15 Sekunden.")
+    return tr("Not reachable or no answer within 15 seconds.")
 
 
 class SpieleSeiten:
@@ -69,14 +69,14 @@ class SpieleSeiten:
         if admin:
             if d:
                 karten.append(f"<button type=button class=neu-karte data-assistent=neu><span class=kreis>{li('plus')}</span>"
-                              f"<b>{tr('Spieleserver hinzufügen')}</b><small>{tr('Mit Panel, eigenem Skript oder nur mit Status')}"
+                              f"<b>{tr('Add game server')}</b><small>{tr('With a panel, your own script or status only')}"
                               f"</small></button>")
             else:
-                karten.append(f"<div class='neu-karte aus'><span class=kreis>{li('plus')}</span><b>{tr('Spieleserver hinzufügen')}</b>"
-                              f"<small>{tr('Geht nur, solange der Bot mit dem TS-Server verbunden ist')}</small></div>")
+                karten.append(f"<div class='neu-karte aus'><span class=kreis>{li('plus')}</span><b>{tr('Add game server')}</b>"
+                              f"<small>{tr('Only works while the bot is connected to the TS server')}</small></div>")
         if not karten:
-            return (f"<div class=panel><div class=empty-state>{icon('spieleserver')}<div><b>{tr('Noch keine Spieleserver')}</b>"
-                    f"<p class=muted>{tr('Anlegen kann sie nur der Admin.')}</p></div></div></div>")
+            return (f"<div class=panel><div class=empty-state>{icon('spieleserver')}<div><b>{tr('No game servers yet')}</b>"
+                    f"<p class=muted>{tr('Only the admin can add them.')}</p></div></div></div>")
         teile = [f"<div class=games data-flip>{''.join(karten)}</div>"]
         if admin and d:
             # Bearbeiten in der Seitenleiste, Anlegen bleibt der Assistent (mehrere Schritte)
@@ -94,53 +94,53 @@ class SpieleSeiten:
         if art == "panel":
             p = self.bot.panel_eintrag(srv.get("panel"))
             if p is None:
-                return "server", tr("Panel fehlt")
+                return "server", tr("Panel missing")
             return ("wolke" if ist_kinetic(p.get("api_url")) else "server"), str(p.get("name") or "Panel")
         if art == "skript":
-            return "code", tr("Eigenes Skript")
-        return "auge", tr("Nur Status")
+            return "code", tr("Own script")
+        return "auge", tr("Status only")
 
     def spiel_karte(self, srv, admin, i=0):
         bot = self.bot
         name = str(srv.get("name") or "Server")
         info = bot.spiele.get(name) or {"zustand": None}
-        klasse, text = ZUSTAND_TEXTE.get(info.get("zustand"), ("", merken("Wird abgefragt …")))
+        klasse, text = ZUSTAND_TEXTE.get(info.get("zustand"), ("", merken("Checking …")))
         text = tr(text)
         online, maximum = info.get("online"), info.get("max")
         if online is not None:
-            zahlen = (f"<div class=nums>{tr('<b>{n}</b> / {max} Spieler', n=online, max=maximum)}</div>"
+            zahlen = (f"<div class=nums>{tr('<b>{n}</b> / {max} players', n=online, max=maximum)}</div>"
                       f"{self.balken(online * 100 / maximum if maximum else 0)}")
         else:
-            zahlen = f"<div class=nums>{tr('Keine Spielerzahl')}</div>{self.balken(0)}"
+            zahlen = f"<div class=nums>{tr('No player count')}</div>{self.balken(0)}"
         ic, wo = self.herkunft(srv)
         adresse = str(srv.get("adresse") or "")
         zeile = (f"<div class=herkunft>{li(ic)}<span>{e(wo)}</span>"
                  + (f"<span class=adr>{e(adresse)}</span>" if adresse else "") + "</div>")
         knoepfe = ""
         if srv.get("steuerung") == "status":
-            knoepfe = f"<div class=nur-status>{tr('Nur Status, starten geht hier nicht')}</div>"
+            knoepfe = f"<div class=nur-status>{tr('Status only, starting is not possible here')}</div>"
         elif self.darf("spiele_start") or self.darf("spiele_stopp"):
             fehlt = bot.steuer_fehlt(srv)
             aus = f" disabled title='{e(fehlt)}'" if fehlt else ""
             # Läuft er schon, ist Neustarten die wichtige Aktion, sonst Starten.
             laeuft = info.get("zustand") in ("online", "startet")
-            start_aus = aus or (f" disabled title='{tr('Läuft schon')}'" if laeuft else "")
-            stopp_aus = aus or (f" disabled title='{tr('Ist schon aus')}'" if info.get("zustand") == "offline" else "")
+            start_aus = aus or (f" disabled title='{tr('Already running')}'" if laeuft else "")
+            stopp_aus = aus or (f" disabled title='{tr('Is already off')}'" if info.get("zustand") == "offline" else "")
             if self.darf("spiele_start"):
                 knoepfe += (f"<form method=post action=/aktion>{versteckt(was='server_start', server=name)}"
-                            f"<button class='btn{'' if laeuft else ' primary'}'{start_aus}>{li('play')}{tr('Starten')}</button></form>"
+                            f"<button class='btn{'' if laeuft else ' primary'}'{start_aus}>{li('play')}{tr('Start')}</button></form>"
                             f"<form method=post action=/aktion>{versteckt(was='server_neustart', server=name)}"
-                            f"<button class='btn{' primary' if laeuft else ''}'{aus}>{li('neustart')}{tr('Neustart')}</button></form>")
+                            f"<button class='btn{' primary' if laeuft else ''}'{aus}>{li('neustart')}{tr('Restart')}</button></form>")
             if self.darf("spiele_stopp"):
                 knoepfe += (f"<form method=post action=/aktion>{versteckt(was='server_stopp', server=name)}"
-                            f"<button class='btn gefahr'{stopp_aus} data-frage='{tr('{name} wirklich stoppen? Wer gerade spielt, fliegt raus.', name=e(name))}'>"
-                            f"{li('stopp')}{tr('Stoppen')}</button></form>")
+                            f"<button class='btn gefahr'{stopp_aus} data-frage='{tr('Really stop {name}? Whoever is playing gets kicked out.', name=e(name))}'>"
+                            f"{li('stopp')}{tr('Stop')}</button></form>")
             knoepfe = f"<div class=act>{knoepfe}</div>"
         menue = ""
         if admin:
-            menue = (f"<details class='k-menue menu'><summary class=ibtn aria-label='{tr('Mehr zu {name}', name=e(name))}'>{li('punkte')}</summary>"
-                     f"<div class=k-pop>{leiste_link('/spieleserver', f'sl-s{i}', li('stift') + tr('Bearbeiten'), 'k-link')}"
-                     f"<button type=button class=gefahr data-loeschen='{e(name)}'>{li('x')}{tr('Löschen')}</button></div></details>")
+            menue = (f"<details class='k-menue menu'><summary class=ibtn aria-label='{tr('More about {name}', name=e(name))}'>{li('punkte')}</summary>"
+                     f"<div class=k-pop>{leiste_link('/spieleserver', f'sl-s{i}', li('stift') + tr('Edit'), 'k-link')}"
+                     f"<button type=button class=gefahr data-loeschen='{e(name)}'>{li('x')}{tr('Delete')}</button></div></details>")
         return (f"<div class='panel game {e(info.get('zustand') or '')}' data-leiste-karte=sl-s{i}><div class=t><h3>{e(name)}</h3>"
                 f"<span class='st {klasse}'><span class=dot></span>{text}</span>{menue}</div>{zahlen}{zeile}{knoepfe}</div>")
 
@@ -197,12 +197,12 @@ class SpieleSeiten:
             alt = feld("alt")
             vorher = next((x for x in liste if str(x.get("name") or "") == alt), None) if alt else None
             if alt and vorher is None:
-                return tr("Diesen Spieleserver gibt es nicht mehr.")
+                return tr("This game server no longer exists.")
             if was == "loeschen" and vorher is not None:
                 fehler = self.channels_loeschen(vorher) if feld("channels_loeschen") else ""
                 liste.remove(vorher)
                 self.bot.spiele.pop(alt, None)
-                text = tr("Spieleserver {alt} gelöscht.", alt=alt) + fehler
+                text = tr("Game server {old} deleted.", old=alt) + fehler
             elif was == "speichern":
                 neu, fehler = self.spiel_aus_formular(feld, roh, vorher, liste)
                 if fehler:
@@ -217,16 +217,16 @@ class SpieleSeiten:
                            if vorher is not None and wahl[k] == "neu" and channel_ref(channels, vorher.get(k))}
                 if any(v not in ("", "0") for v in wahl.values()):
                     if self.bot.q is None:
-                        return tr("Zum Anlegen der Channels muss der Bot mit dem TS-Server verbunden sein.")
+                        return tr("To create the channels the bot has to be connected to the TS server.")
                     try:
                         wahl, geaendert = self.channels_ordnen(name, feld("eltern", 20) or "0", wahl)
                     except QueryError as err:
-                        return tr("Die Channels konnte ich nicht anlegen oder verschieben: {err}", err=err)
+                        return tr("I could not create or move the channels: {error}", error=err)
                     except (OSError, ValueError) as err:
-                        return tr("TS-Server nicht erreichbar: {err}", err=err)
+                        return tr("TS server not reachable: {error}", error=err)
                     alte = [cid for k, cid in ersetzt.items() if cid != wahl.get(k)]
                     if alte:
-                        geaendert += self.channel_ids_loeschen(alte, tr("Die alten Channels sind gelöscht."))
+                        geaendert += self.channel_ids_loeschen(alte, tr("The old channels are deleted."))
                 else:
                     geaendert = ""
                 for k, v in wahl.items():
@@ -240,14 +240,14 @@ class SpieleSeiten:
                 self.bot.status_zeit = 0  # gleich abfragen und den Status-Channel umbenennen
                 text = f"Spieleserver {name} gespeichert." + geaendert
             else:
-                return tr("Unbekannte Aktion.")
+                return tr("Unknown action.")
             # Neue Liste statt die alte zu ändern, damit der Bot nie eine halb geänderte sieht.
             s["spieleserver"] = liste
         try:
             save_settings(s)
         except OSError as err:
-            return tr("Gilt jetzt, konnte aber nicht in manage.json gespeichert werden: {err}", err=err)
-        ereignis(tr_bot("Webseite ({name}): {inhalt}", name=self.konto["name"], inhalt=text))
+            return tr("Active now, but could not be saved in manage.json: {error}", error=err)
+        ereignis(tr_bot("Website ({name}): {content}", name=self.konto["name"], content=text))
         return text
 
     def spiel_aus_formular(self, feld, roh, vorher, liste):
@@ -255,42 +255,44 @@ class SpieleSeiten:
         s = self.bot.s
         name = feld("name", 24)
         if not re.fullmatch(r"[^\x00-\x1f]{1,24}", name):
-            return None, tr("Bitte einen Namen eintragen (höchstens 24 Zeichen).")
+            return None, tr("Please enter a name (at most 24 characters).")
         if any(x is not vorher and str(x.get("name") or "").lower() == name.lower() for x in liste):
-            return None, tr("Einen Spieleserver „{name}“ gibt es schon.", name=name)
+            return None, tr("A game server “{name}” already exists.", name=name)
         spiel, steuerung, adresse = feld("spiel"), feld("steuerung"), feld("adresse")
         if spiel not in SPIEL_ARTEN:
-            return None, tr("Dieses Spiel kenne ich nicht.")
+            return None, tr("I don't know this game.")
         if steuerung not in STEUERUNGEN:
-            return None, tr("Bitte wählen, wer den Server startet und stoppt.")
+            return None, tr("Please choose who starts and stops the server.")
         if spiel == "anderes":
             adresse = ""
         if adresse and not re.fullmatch(r"[A-Za-z0-9.-]+:\d{1,5}", adresse):
-            return None, tr("Die Adresse bitte als IP:Port schreiben, z. B. 203.0.113.10:15637.")
+            return None, tr("Please write the address as IP:port, e.g. 203.0.113.10:15637.")
         if steuerung == "status" and not adresse:
-            return None, (tr("Ohne Panel oder Skript braucht der Bot die Adresse, sonst sieht er nichts.") if spiel != "anderes"
-                          else tr("Bei „Anderes Spiel“ braucht es ein Panel oder ein Skript, sonst gibt es nichts anzuzeigen."))
+            return None, (tr("Without a panel or script the bot needs the address, otherwise it sees nothing.") if spiel != "anderes"
+                          else tr("With “Other game” it needs a panel or a script, otherwise there is nothing to "
+                                  "show."))
         neu = dict(vorher or {})
         for alt_feld in ("panel", "panel_server_id", "skript_url", "skript_key", "kinetic_server_id"):
             neu.pop(alt_feld, None)
         if steuerung == "panel":
             panel, sid = feld("panel", 40), feld("panel_server_id", 40)
             if self.bot.panel_eintrag(panel) is None:
-                return None, tr("Dieses Panel ist nicht verbunden.")
+                return None, tr("This panel is not connected.")
             if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", sid):
-                return None, tr("Bitte einen Server aus dem Panel wählen (die Server-ID besteht aus Buchstaben und Zahlen).")
+                return None, tr("Please choose a server from the panel (the server ID consists of letters and "
+                                "digits).")
             neu.update(panel=panel, panel_server_id=sid)
         elif steuerung == "skript":
             url, key = feld("skript_url", 200), feld("skript_key", 200)
             if not re.fullmatch(r"https://[\x21-\x7e]{4,192}", url):
-                return None, tr("Die Adresse fürs Skript muss mit https:// anfangen, ohne Leerzeichen.")
+                return None, tr("The script address has to start with https://, without spaces.")
             if key and not re.fullmatch(r"[\x21-\x7e]{1,200}", key):
-                return None, tr("Im Schlüssel sind ungültige Zeichen, z. B. ein Leerzeichen.")
+                return None, tr("The key contains invalid characters, e.g. a space.")
             # Der gespeicherte Schlüssel bleibt nur bei derselben Adresse. Sonst könnte man ihn an eine andere schicken.
             if not key and vorher is not None and vorher.get("skript_url") == url:
                 key = str(vorher.get("skript_key") or "")
             if not key:
-                return None, tr("Bitte den Schlüssel fürs Skript eintragen (bei einer neuen Adresse immer neu).")
+                return None, tr("Please enter the key for the script (always new with a new address).")
             neu.update(skript_url=url, skript_key=key)
         gruppen = [g[:100] for g in roh.get("erlaubte_gruppen", [])[:60] if g.strip()]
         sperre = minuten(feld("sperre_minuten").replace(",", "."))
@@ -309,45 +311,45 @@ class SpieleSeiten:
             if fehler:
                 return fehler, False
             panels.append(p)
-            return tr("Panel {name} verbunden.", name=p["name"]), True
+            return tr("Panel {name} connected.", name=p["name"]), True
         p = self.bot.panel_eintrag(feld("id", 40))
         if p is None:
-            return tr("Dieses Panel gibt es nicht mehr."), False
+            return tr("This panel no longer exists."), False
         # Der Schlüssel steuert alle Server im Panel-Konto: Ändern und Entfernen nur mit dem eigenen Passwort.
         if not self.passwort_bestaetigen(feld("passwort", 200)):
-            log(tr_bot("Webseite: {name} hat beim Panel {panel} ein falsches Passwort eingegeben.", name=self.konto["name"], panel=p.get("name")))
-            return tr("Dein Passwort stimmt nicht. Nichts geändert."), False
+            log(tr_bot("Website: {name} entered a wrong password for panel {panel}.", name=self.konto["name"], panel=p.get("name")))
+            return tr("Your password is wrong. Nothing changed."), False
         if was == "panel_loeschen":
             nutzer = [str(x.get("name")) for x in self.bot.s["spieleserver"]
                       if x.get("steuerung") == "panel" and x.get("panel") == p["id"]]
             if nutzer:
-                return tr("Das Panel steuert noch {nutzer}. Erst dort etwas anderes wählen.", nutzer=', '.join(nutzer)), False
+                return tr("The panel still controls {users}. Choose something else there first.", users=', '.join(nutzer)), False
             panels.remove(p)
-            return tr("Panel {name} entfernt.", name=p.get("name")), True
+            return tr("Panel {name} removed.", name=p.get("name")), True
         url = feld("api_url", 200).rstrip("/") or p.get("api_url")
         key = feld("api_key", 300) or str(p.get("api_key") or "")
         neu, fehler = self.panel_pruefen(p.get("name"), url, key, p["id"])
         if fehler:
             return fehler, False
         p.update(api_url=neu["api_url"], api_key=neu["api_key"])
-        return tr("Panel {name} gespeichert.", name=p.get("name")), True
+        return tr("Panel {name} saved.", name=p.get("name")), True
 
     def panel_pruefen(self, name, url, key, panel_id=None):
         """Prüft die Angaben und ob das Panel mit dem Schlüssel antwortet. Gibt (Panel, "") oder (None, Fehler) zurück."""
         url = str(url or "").strip().rstrip("/")
         if panel_id is None:
             if not re.fullmatch(r"[^\x00-\x1f]{1,24}", str(name or "")):
-                return None, tr("Bitte einen Namen für das Panel eintragen (höchstens 24 Zeichen).")
+                return None, tr("Please enter a name for the panel (at most 24 characters).")
             if any(str(x.get("name") or "").lower() == name.lower() for x in self.bot.s["panels"]):
-                return None, tr("Ein Panel „{name}“ gibt es schon.", name=name)
+                return None, tr("A panel “{name}” already exists.", name=name)
         if not re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d{1,5})?(/[\x21-\x7e]*)?", url):
-            return None, tr("Die Adresse muss mit https:// anfangen, z. B. https://panel.example.org.")
+            return None, tr("The address has to start with https://, e.g. https://panel.example.org.")
         if not re.fullmatch(r"[\x21-\x7e]{8,300}", key or ""):
-            return None, tr("Bitte den Schlüssel eintragen (ohne Leerzeichen).")
+            return None, tr("Please enter the key (without spaces).")
         try:
             Panel(url, key).server_liste()
         except (OSError, ValueError) as err:
-            return None, tr("Das Panel antwortet nicht richtig: {err}", err=fehler_text(err))
+            return None, tr("The panel does not answer properly: {error}", error=fehler_text(err))
         if panel_id is None:
             basis = "kinetic" if ist_kinetic(url) else re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "panel"
             panel_id, n = basis, 2
@@ -364,16 +366,17 @@ class SpieleSeiten:
 
         was = feld("was")
         if not PRUEFEN.acquire(blocking=False):
-            return {"ok": False, "text": tr("Gerade läuft schon eine Prüfung. Bitte kurz warten.")}
+            return {"ok": False, "text": tr("A check is already running. Please wait a moment.")}
         try:
             if was == "server_liste":
                 p = self.bot.panel_eintrag(feld("panel", 40))
                 if p is None:
-                    return {"ok": False, "text": tr("Dieses Panel ist nicht verbunden.")}
+                    return {"ok": False, "text": tr("This panel is not connected.")}
                 try:
                     return {"ok": True, "server": Panel(str(p.get("api_url") or ""), str(p.get("api_key") or "")).server_liste()}
                 except (OSError, ValueError) as err:
-                    return {"ok": False, "text": tr("Die Liste kam nicht: {err} Die Server-ID geht auch von Hand.", err=fehler_text(err))}
+                    return {"ok": False, "text": tr("The list did not come: {error} You can also enter the server ID "
+                                                    "by hand.", error=fehler_text(err))}
             if was == "adresse":
                 return self.adresse_testen(feld("spiel"), feld("adresse"))
             if was == "skript":
@@ -382,17 +385,17 @@ class SpieleSeiten:
                 if not key and alt is not None and alt.get("skript_url") == url:
                     key = str(alt.get("skript_key") or "")
                 if not re.fullmatch(r"https://[\x21-\x7e]{4,192}", url):
-                    return {"ok": False, "text": tr("Nur https. Sonst ginge der Schlüssel unverschlüsselt durchs Netz.")}
+                    return {"ok": False, "text": tr("https only. Otherwise the key would travel unencrypted.")}
                 if not key:
-                    return {"ok": False, "text": tr("Bitte erst den Schlüssel eintragen.")}
+                    return {"ok": False, "text": tr("Please enter the key first.")}
                 start = time.time()
                 try:
                     zustand = Skript(url, key).zustand(feld("name", 24) or "Test")
                 except (OSError, ValueError) as err:
-                    return {"ok": False, "text": tr("Keine passende Antwort: {err}", err=fehler_text(err))}
+                    return {"ok": False, "text": tr("No suitable answer: {error}", error=fehler_text(err))}
                 ms = int((time.time() - start) * 1000)
-                wort = {"running": tr("läuft"), "starting": tr("startet"), "stopping": tr("stoppt")}.get(zustand, tr("ist aus"))
-                return {"ok": True, "text": tr("Antwort in {ms} ms, der Server {wort}", ms=ms, wort=wort)}
+                wort = {"running": tr("is running"), "starting": tr("is starting"), "stopping": tr("is stopping")}.get(zustand, tr("is off"))
+                return {"ok": True, "text": tr("Answer in {ms} ms, the server {word}", ms=ms, word=wort)}
             if was == "panel_neu":
                 p, fehler = self.panel_pruefen(feld("name", 24), feld("api_url", 200), feld("api_key", 300))
                 if fehler:
@@ -401,18 +404,18 @@ class SpieleSeiten:
                 try:
                     save_settings(self.bot.s)
                 except OSError as err:
-                    return {"ok": False, "text": tr("Konnte nicht in manage.json speichern: {err}", err=err)}
-                ereignis(tr_bot("Webseite ({name}): Panel {panel} verbunden.", name=self.konto["name"], panel=p["name"]))
+                    return {"ok": False, "text": tr("Could not save in manage.json: {error}", error=err)}
+                ereignis(tr_bot("Website ({name}): Panel {panel} connected.", name=self.konto["name"], panel=p["name"]))
                 return {"ok": True, "panel": panel_kurz(p), "server": Panel(p["api_url"], p["api_key"]).server_liste()}
-            return {"ok": False, "text": tr("Unbekannte Frage.")}
+            return {"ok": False, "text": tr("Unknown question.")}
         finally:
             PRUEFEN.release()
 
     def adresse_testen(self, spiel, adresse):
         if spiel not in SPIELE:
-            return {"ok": False, "text": tr("Für dieses Spiel gibt es keine Spielerzahl.")}
+            return {"ok": False, "text": tr("There is no player count for this game.")}
         if not re.fullmatch(r"[A-Za-z0-9.-]+:\d{1,5}", adresse) or not adresse_ok(adresse):
-            return {"ok": False, "text": tr("Bitte als IP:Port schreiben, z. B. 203.0.113.10:15637.")}
+            return {"ok": False, "text": tr("Please write it as IP:port, e.g. 203.0.113.10:15637.")}
         abfrage, suche = SPIELE[spiel]
         start = time.time()
         try:
@@ -424,9 +427,10 @@ class SpieleSeiten:
         port = int(adresse.rpartition(":")[2])
         gefunden = suche(port) if 0 < port < 65536 else None
         if gefunden:
-            return {"ok": True, "text": tr("Unter der Adresse keine Antwort, aber im internen Netz unter "
-                                           "{gefunden}:{port}. Das nimmt der Bot dann.", gefunden=gefunden, port=port)}
-        return {"ok": False, "text": tr("Keine Antwort. Stimmt der Query-Port? Ist der Server gerade aus, antwortet er auch nicht.")}
+            return {"ok": True, "text": tr("No answer at that address, but on the internal network at "
+                                           "{found}:{port}. The bot uses that then.", found=gefunden, port=port)}
+        return {"ok": False, "text": tr("No answer. Is the query port right? If the server is off right now, it "
+                                        "doesn't answer either.")}
 
     def channel_anlegen(self, titel, eltern, davor=None):
         """Legt einen dauerhaften Channel unter eltern an (davor: direkt unter diesem Channel) und gibt seine ID zurück."""
@@ -436,9 +440,9 @@ class SpieleSeiten:
         antwort = self.bot.q.cmd("channelcreate", werte)
         cid = str((antwort or [{}])[0].get("cid") or "")
         if not cid.isdigit():
-            raise ValueError(tr("der TS-Server hat keine Channel-ID zurückgegeben"))
+            raise ValueError(tr("the TS server returned no channel ID"))
         self.bot.channel_selbst.add(cid)
-        log(tr_bot("Channel „{name}“ angelegt (ID {cid}).", name=titel[:40], cid=cid))
+        log(tr_bot("Channel “{name}” created (ID {cid}).", name=titel[:40], cid=cid))
         return cid
 
     def channels_ordnen(self, name, eltern, wahl):
@@ -449,10 +453,10 @@ class SpieleSeiten:
         eltern "spacer" heißt: oberste Ebene, direkt hinter den Spieleservern unter dem Spacer „Gameserver“.
         eltern "neu" legt erst den Überchannel „Gameserver“ an. Gibt (wahl mit Channel-IDs, Text für die Meldung) zurück.
         """
-        namen = {"status_channel_id": tr_bot("⚪ {name}: wird abgefragt", name=name),
-                 "start_channel_id": tr_bot("▶ {name} starten", name=name),
-                 "neustart_channel_id": tr_bot("🔄 {name} neu starten", name=name),
-                 "stopp_channel_id": tr_bot("⏹ {name} stoppen", name=name)}
+        namen = {"status_channel_id": tr_bot("⚪ {name}: checking", name=name),
+                 "start_channel_id": tr_bot("▶ Start {name}", name=name),
+                 "neustart_channel_id": tr_bot("🔄 Restart {name}", name=name),
+                 "stopp_channel_id": tr_bot("⏹ Stop {name}", name=name)}
         channels = (self.bot.stand or {}).get("channels", [])
         meldung = []
         ist_ueber = eltern == "neu" or eltern == find_channel(channels, UEBERCHANNEL)
@@ -502,7 +506,7 @@ class SpieleSeiten:
         auftraege = [eltern] if ist_ueber else []
         auftraege += [wahl[k] for k in SPIEL_CHANNELS if wahl.get(k, "").isdigit() and wahl[k] != "0"]
         threading.Thread(target=self.bot.channels_einrichten, args=(auftraege, GAMESERVER_ICON, True), daemon=True).start()
-        meldung.append(tr("Icons und Rechte setzt der Bot in der nächsten halben Minute."))
+        meldung.append(tr("The bot sets icons and permissions within the next half minute."))
         return wahl, "".join(" " + m for m in meldung)
 
     def hinter_spacer(self, channels, spacer):
@@ -545,7 +549,7 @@ class SpieleSeiten:
                 return ""
             q.cmd("channeldelete", {"cid": knopf, "force": 1})
             r["knopf_cid"] = 0
-            return tr(" Der Knopf-Channel ist gelöscht. Offene Räume löscht der Bot, sobald sie leer sind.")
+            return tr(" The button channel is deleted. The bot deletes open rooms as soon as they are empty.")
         meldung = ""
         if wahl == "0" or not wahl and r.get("eltern") == "":
             eltern = "0"
@@ -553,7 +557,7 @@ class SpieleSeiten:
         else:
             eltern = find_channel(channels, wahl or r.get("eltern"))
             if eltern is None:
-                raise ValueError(tr("den Channel „{wahl}“ gibt es nicht", wahl=wahl or r.get('eltern')))
+                raise ValueError(tr("the channel “{choice}” does not exist", choice=wahl or r.get('eltern')))
             r["eltern"] = wahl or r.get("eltern")
         name = r["knopf"]
         if not knopf:  # vielleicht gibt es ihn schon, nur ohne gespeicherte ID
@@ -576,19 +580,19 @@ class SpieleSeiten:
                 and not any(c["cid"] == bereich for c in (self.bot.stand or {}).get("clients", [])):
             try:
                 q.cmd("channeldelete", {"cid": bereich, "force": 0})
-                meldung += tr(" Den leeren Bereich „{raum_bereich}“ gelöscht.", raum_bereich=RAUM_BEREICH)
+                meldung += tr(" Deleted the empty section “{room_section}”.", room_section=RAUM_BEREICH)
             except QueryError as err:
-                log(tr_bot("Eigene Räume: Konnte den alten Bereich „{name}“ nicht löschen: {fehler}", name=RAUM_BEREICH, fehler=err))
+                log(tr_bot("Own rooms: Could not delete the old section “{name}”: {error}", name=RAUM_BEREICH, error=err))
         threading.Thread(target=self.bot.raum_einrichten, args=([knopf],), daemon=True).start()
-        return meldung + tr(" Rechte und die Gruppe „{besitzer_gruppe}“ setzt der Bot in der nächsten halben Minute.", besitzer_gruppe=BESITZER_GRUPPE)
+        return meldung + tr(" The bot sets permissions and the group “{owner_group}” within the next half minute.", owner_group=BESITZER_GRUPPE)
 
     def channels_loeschen(self, srv):
         """Löscht die Channels eines Spieleservers im TeamSpeak. Gibt einen Hinweis zurück, falls etwas nicht ging."""
         if self.bot.q is None:
-            return tr(" Die Channels konnte ich nicht löschen, weil der Bot nicht mit dem TS-Server verbunden ist.")
+            return tr(" I could not delete the channels because the bot is not connected to the TS server.")
         channels = (self.bot.stand or {}).get("channels", [])
         cids = [channel_ref(channels, srv.get(k)) for k in SPIEL_CHANNELS]
-        return self.channel_ids_loeschen([c for c in cids if c], tr("Die Channels sind gelöscht."))
+        return self.channel_ids_loeschen([c for c in cids if c], tr("The channels are deleted."))
 
     def channel_ids_loeschen(self, cids, erfolg):
         """
@@ -599,10 +603,10 @@ class SpieleSeiten:
         for cid in reversed(cids):
             try:
                 self.bot.q.cmd("channeldelete", {"cid": cid, "force": 1})
-                log(tr_bot("Channel /{cid} gelöscht.", cid=cid))
+                log(tr_bot("Channel /{cid} deleted.", cid=cid))
             except QueryError as err:
                 if err.code != 768:  # 768 „invalid channelID“: war schon mit seinem Über-Channel weg
                     fehler.append(f"/{cid} ({err})")
             except (OSError, ValueError) as err:
                 fehler.append(f"/{cid} ({err})")
-        return tr(" Diese Channels konnte ich nicht löschen: {fehler}.", fehler=', '.join(fehler)) if fehler else " " + erfolg
+        return tr(" I could not delete these channels: {error}.", error=', '.join(fehler)) if fehler else " " + erfolg

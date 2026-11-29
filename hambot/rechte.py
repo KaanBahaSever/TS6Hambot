@@ -15,11 +15,11 @@ BESITZER_GRUPPE = "Raum-Besitzer"    # Channelgruppe für den Besitzer eines eig
 # Was der Besitzer in seinem Raum darf (Häkchen unter Bot → Funktionen → Eigene Räume) und welche TS-Rechte dazugehören.
 # Gleiche Rechte in zwei Einträgen haben denselben Wert.
 BESITZER_RECHTE = [
-    ("umbenennen", merken("Raum umbenennen, Thema und Beschreibung ändern"),
+    ("umbenennen", merken("Rename the room, change topic and description"),
      {"b_channel_modify_name": 1, "b_channel_modify_topic": 1, "b_channel_modify_description": 1, "i_channel_modify_power": 25}),
-    ("passwort", merken("Passwort setzen"), {"b_channel_modify_password": 1, "i_channel_modify_power": 25}),
-    ("plaetze", merken("Höchstzahl an Leuten festlegen"), {"b_channel_modify_maxclients": 1, "i_channel_modify_power": 25}),
-    ("rauswerfen", merken("Leute aus dem Raum werfen (keine Admins)"), {"i_client_kick_from_channel_power": RAUM_WERFEN_POWER}),
+    ("passwort", merken("Set a password"), {"b_channel_modify_password": 1, "i_channel_modify_power": 25}),
+    ("plaetze", merken("Set the max. number of people"), {"b_channel_modify_maxclients": 1, "i_channel_modify_power": 25}),
+    ("rauswerfen", merken("Kick people from the room (not admins)"), {"i_client_kick_from_channel_power": RAUM_WERFEN_POWER}),
 ]
 
 # Rechte wie bei Discord (Seite Gruppen). Schalter: Schlüssel, Text, Bereich und die TS-Rechte, die beim Einschalten
@@ -28,45 +28,45 @@ BESITZER_RECHTE = [
 # dabei, setzt Ausschalten den Wert von Guest, denn ohne das Recht ginge gar nichts mehr (z. B. niemanden sehen).
 WIE_GUEST = "wie Guest"
 SERVER_SCHALTER = [
-    ("anstupsen", merken("Andere anstupsen und privat anschreiben"), "leute",
+    ("anstupsen", merken("Poke others and send private messages"), "leute",
      {"i_client_poke_power": 25, "i_client_private_textmessage_power": 25}),
-    ("prio", merken("Prioritätssprecher: Wenn er spricht, werden alle anderen leiser"), "leute",
+    ("prio", merken("Priority speaker: when they talk, everyone else gets quieter"), "leute",
      {"b_client_is_priority_speaker": 1}),
-    ("ip_sehen", merken("Sieht die IP-Adressen anderer Leute (in den Verbindungsinfos)"), "leute",
+    ("ip_sehen", merken("Sees other people's IP addresses (in the connection info)"), "leute",
      {"b_client_remoteaddress_view": 1}),
-    ("channel_kurz", merken("Vorübergehende Channels anlegen (verschwinden, wenn sie leer sind)"), "channels",
+    ("channel_kurz", merken("Create temporary channels (they vanish when empty)"), "channels",
      {"b_channel_create_temporary": 1, "b_channel_create_child": 1}),
-    ("channel_fest", merken("Dauerhafte Channels anlegen"), "channels",
+    ("channel_fest", merken("Create permanent channels"), "channels",
      {"b_channel_create_permanent": 1, "b_channel_create_semi_permanent": 1, "b_channel_create_child": 1}),
-    ("bearbeiten", merken("Fremde Channels bearbeiten (Name, Thema, Passwort, Plätze, Reihenfolge)"), "channels",
+    ("bearbeiten", merken("Edit other channels (name, topic, password, slots, order)"), "channels",
      {"b_channel_modify_name": 1, "i_channel_modify_power": 75, "b_channel_modify_topic": 1,
       "b_channel_modify_description": 1, "b_channel_modify_password": 1, "b_channel_modify_maxclients": 1,
       "b_channel_modify_sortorder": 1, "b_channel_modify_parent": 1}),
-    ("loeschen", merken("Channels löschen"), "channels",
+    ("loeschen", merken("Delete channels"), "channels",
      {"b_channel_delete_permanent": 1, "i_channel_delete_power": 75, "b_channel_delete_semi_permanent": 1,
       "b_channel_delete_temporary": 1, "b_channel_delete_flag_force": 1}),
-    ("alle_sehen", merken("Sieht alle Channels und wer drin ist (abonniert jeden Channel)"), "channels",
+    ("alle_sehen", merken("Sees all channels and who is in them (subscribes to every channel)"), "channels",
      {"i_channel_subscribe_power": (100, WIE_GUEST), "i_channel_description_view_power": (100, WIE_GUEST)}),
-    ("ueberall_rein", merken("Kommt in jeden Channel, auch mit Passwort oder wenn er voll ist"), "channels",
+    ("ueberall_rein", merken("Gets into every channel, even with a password or when it is full"), "channels",
      {"b_channel_join_ignore_password": 1, "b_channel_join_ignore_maxclients": 1, "i_channel_join_power": (75, WIE_GUEST)}),
     # Wer wo hochladen darf, steht bei den Channel-Rechten (Seite Channels), siehe CHANNEL_LEITERN.
 ]
 # Wie viel jemand hochladen darf, pro Servergruppe in MB. Leer heißt unbegrenzt (-1).
-DATEI_GRENZEN = [("i_ft_max_file_size_mb", merken("Größte Datei")), ("i_ft_quota_mb_upload_per_client", merken("Insgesamt hochladen"))]
+DATEI_GRENZEN = [("i_ft_max_file_size_mb", merken("Largest file")), ("i_ft_quota_mb_upload_per_client", merken("Total upload"))]
 # Channelgruppen bekommen dieselben Schalter wie der Raum-Besitzer. Rauswerfen steht bei den Häkchen darunter.
-CHANNEL_TEXTE = {"umbenennen": merken("Channel umbenennen, Thema und Beschreibung ändern")}
+CHANNEL_TEXTE = {"umbenennen": merken("Rename the channel, change topic and description")}
 CHANNEL_SCHALTER = [(k, CHANNEL_TEXTE.get(k, text), "channel", rechte) for k, text, rechte in BESITZER_RECHTE
                     if k != "rauswerfen"]
 # Wer wen verschieben, rauswerfen oder bannen darf: Bei jeder Gruppe sind die Gruppen angekreuzt, die sie trifft.
 # TeamSpeak kennt dafür nur Zahlen (A trifft B, wenn A-Power >= benötigte Power von B), die rechnet der Bot aus.
 # Schlüssel, Text, Verb für Meldungen, Power, benötigte Power, Rechte, die dazugehören, solange die Gruppe jemanden trifft.
 ZIEL_RECHTE = [
-    ("verschieben", merken("Leute verschieben"), merken("verschieben"), "i_client_move_power", "i_client_needed_move_power", {}),
-    ("werfen_channel", merken("Aus dem Channel werfen"), merken("aus dem Channel werfen"), "i_client_kick_from_channel_power",
+    ("verschieben", merken("Move people"), merken("move"), "i_client_move_power", "i_client_needed_move_power", {}),
+    ("werfen_channel", merken("Kick from the channel"), merken("kick from the channel"), "i_client_kick_from_channel_power",
      "i_client_needed_kick_from_channel_power", {}),
-    ("werfen_server", merken("Vom Server werfen"), merken("vom Server werfen"), "i_client_kick_from_server_power",
+    ("werfen_server", merken("Kick from the server"), merken("kick from the server"), "i_client_kick_from_server_power",
      "i_client_needed_kick_from_server_power", {}),
-    ("bannen", merken("Bannen"), merken("bannen"), "i_client_ban_power", "i_client_needed_ban_power",
+    ("bannen", merken("Ban"), merken("ban"), "i_client_ban_power", "i_client_needed_ban_power",
      {"b_client_ban_create": 1, "b_client_ban_list": 1}),
 ]
 VERGEBEN_RECHTE = ("i_group_needed_member_add_power", "i_group_needed_member_remove_power")
@@ -76,15 +76,15 @@ VERGEBEN_RECHTE = ("i_group_needed_member_add_power", "i_group_needed_member_rem
 # wie oben in Stufen um. Schlüssel, Text, Power, benötigte Power, höchste Stufe beim Umrechnen. Beim Reinkommen bleiben
 # die Stufen bis 75, so kommt eine Gruppe mit dem Schalter „Kommt in jeden Channel“ (75) wirklich überall rein.
 CHANNEL_LEITERN = [
-    ("rein", merken("Wer darf rein"), "i_channel_join_power", "i_channel_needed_join_power", 75),
-    ("hochladen", merken("Wer darf hochladen"), "i_ft_file_upload_power", "i_ft_needed_file_upload_power", 100),
+    ("rein", merken("Who may join"), "i_channel_join_power", "i_channel_needed_join_power", 75),
+    ("hochladen", merken("Who may upload"), "i_ft_file_upload_power", "i_ft_needed_file_upload_power", 100),
 ]
 # Vorlagen zum Ausfüllen der Häkchen eines Channels: "alle", "ohne_gast" (alle außer Guest und den Rängen) oder "keine"
 # (nur wer immer darf). stumm: niemand darf reden.
 KANAL_VORLAGEN = [
-    (merken("Offen"), {"rein": "alle", "hochladen": "keine"}),
-    (merken("Ohne Gäste"), {"rein": "ohne_gast", "hochladen": "keine"}),
-    (merken("Nur Admins"), {"rein": "keine", "hochladen": "keine"}),
+    (merken("Public"), {"rein": "alle", "hochladen": "keine"}),
+    (merken("No guests"), {"rein": "ohne_gast", "hochladen": "keine"}),
+    (merken("Admins only"), {"rein": "keine", "hochladen": "keine"}),
     ("Upload-Channel", {"rein": "alle", "hochladen": "alle"}),
     ("AFK", {"rein": "alle", "hochladen": "keine", "stumm": True}),
 ]
@@ -97,11 +97,11 @@ STUMM = 100
 # Gruppen mit dem Schalter „Fremde Channels bearbeiten“ (75) weiter, also die Admins. Recht, was es sperrt, Wert.
 SPACER_SPERRE = 1000
 SPACER_RECHTE = [
-    ("i_channel_needed_join_power", merken("reingehen und hineinschieben"), SPACER_SPERRE),
-    ("i_channel_needed_modify_power", merken("bearbeiten und verschieben (außer Admins)"), 75),
-    ("i_channel_needed_delete_power", merken("löschen"), SPACER_SPERRE),
-    ("i_ft_needed_file_upload_power", merken("hochladen"), SPACER_SPERRE),
-    ("i_ft_needed_file_browse_power", merken("Dateien ansehen"), SPACER_SPERRE),
+    ("i_channel_needed_join_power", merken("join and drag people in"), SPACER_SPERRE),
+    ("i_channel_needed_modify_power", merken("edit and move (except admins)"), 75),
+    ("i_channel_needed_delete_power", merken("delete"), SPACER_SPERRE),
+    ("i_ft_needed_file_upload_power", merken("upload"), SPACER_SPERRE),
+    ("i_ft_needed_file_browse_power", merken("browse files"), SPACER_SPERRE),
 ]
 
 

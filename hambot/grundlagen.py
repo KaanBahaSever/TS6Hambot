@@ -50,8 +50,8 @@ DEFAULT_SETTINGS = {
         "minuten": 30,
         "abwesend_minuten": 5,
         "zurueckholen": True,
-        "nachricht": merken("Du warst eine Weile inaktiv und bist jetzt im AFK-Channel. "
-                            "Sobald du wieder sprichst oder schreibst, holt dich der Bot zurück."),
+        "nachricht": merken("You were idle for a while and are now in the AFK channel. As soon as you talk or write "
+                            "again, the bot brings you back."),
         "ausnahme_gruppen": [],
         "ausnahme_channels": [],
         "musikbot_ausnehmen": True,
@@ -68,7 +68,7 @@ DEFAULT_SETTINGS = {
     },
     "begruessung": {
         "aktiv": False,
-        "text": merken("Hallo {name}, willkommen auf unserem TeamSpeak! 👋"),
+        "text": merken("Hi {name}, welcome to our TeamSpeak! 👋"),
     },
     # Panels, über die der Bot Spieleserver startet und stoppt: Kinetic und eigene mit Pterodactyl oder Pelican
     # (dieselbe Schnittstelle). Je {"id", "name", "api_url", "api_key"}. Der Schlüssel fängt mit ptlc_ an.
@@ -81,17 +81,17 @@ DEFAULT_SETTINGS = {
         "aktiv": False,
         "afk_zaehlt": False,
         "ankuendigen": True,
-        "text": merken("🎉 {name} ist jetzt {rang}! Schon {stunden} Stunden auf unserem TeamSpeak."),
+        "text": merken("🎉 {name} is now {rang}! Already {stunden} hours on our TeamSpeak."),
         # sgid trägt der Bot ein, sobald er die Gruppe im TeamSpeak angelegt hat.
         "stufen": [{"name": name, "stunden": stunden} for name, stunden in (
-            (merken("Neuling"), 5), (merken("Stammgast"), 20), ("Veteran", 50), ("Elite", 100), (merken("Meister"), 250),
-            (merken("Großmeister"), 500), (merken("Legende"), 1000), (merken("Mythos"), 2500), (merken("Ewig"), 5000))],
+            (merken("Newcomer"), 5), (merken("Regular"), 20), ("Veteran", 50), ("Elite", 100), (merken("Master"), 250),
+            (merken("Grandmaster"), 500), (merken("Legend"), 1000), (merken("Myth"), 2500), (merken("Eternal"), 5000))],
     },
     "raeume": {
         "aktiv": False,
         "eltern": "",
-        "knopf": merken("➕ Eigener Channel"),
-        "name": merken("{name}s Raum"),
+        "knopf": merken("➕ Own channel"),
+        "name": merken("{name}'s room"),
         "leer_minuten": 5,
         "erlaubte_gruppen": [],
         # Name einer Rang-Stufe: Wer sie (oder eine höhere) hat, darf sich auch ohne angehakte Gruppe einen Raum machen.
@@ -119,7 +119,7 @@ DEFAULT_SETTINGS = {
         "ersatz": "channel",       # bei "meiste", wenn niemand da ist: "channel" (wenn eingetragen) oder "nichts"
         "name": "",            # eigener Absendername nur für Twitch-Meldungen, leer = bot_name
         "intervall": 90,
-        "text": merken("🔴 {name} ist jetzt live auf Twitch: {titel} ({spiel}) – {link}"),
+        "text": merken("🔴 {name} is live on Twitch now: {titel} ({spiel}) – {link}"),
     },
     # Hinweis auf neue Versionen (hambot/update.py): einmal am Tag bei GitHub nachsehen. spaeter: diese Version nicht
     # mehr oben im Dashboard zeigen (der Admin hat „Später“ gedrückt), bei der nächsten kommt der Hinweis wieder.
@@ -230,10 +230,10 @@ def sichern_bei_neuer_version(werte):
         alte = sorted(d for d in os.listdir(SICHERUNGEN) if os.path.isdir(os.path.join(SICHERUNGEN, d)))
         for d in alte[:-SICHERUNGEN_HOECHSTENS]:
             shutil.rmtree(os.path.join(SICHERUNGEN, d), ignore_errors=True)
-        log(tr_bot("Neue Version {version}: Einstellungen und Online-Zeiten vorher gesichert (Ordner sicherungen).",
+        log(tr_bot("New version {version}: settings and online times backed up first (folder sicherungen).",
                    version=VERSION))
     except OSError as err:
-        log(tr_bot("Sicherung vor dem Update ging nicht: {fehler}", fehler=err))
+        log(tr_bot("Backup before the update failed: {error}", error=err))
 
 
 def load_settings():
@@ -306,9 +306,10 @@ def twitch_umstellen(settings):
         geaendert = True
     if geaendert:
         save_settings(settings)
-        log(tr_bot("Twitch: Den Server-Chat zeigt TeamSpeak 6 nicht an, Meldungen gehen jetzt in den festen Channel.")
+        log(tr_bot("Twitch: TeamSpeak 6 does not show the server chat, announcements now go to the fixed channel.")
             if t["ziel"] == "channel" else
-            tr_bot("Twitch: Den Server-Chat zeigt TeamSpeak 6 nicht an, Meldungen gehen jetzt in den Channel mit den meisten Leuten."))
+            tr_bot("Twitch: TeamSpeak 6 does not show the server chat, announcements now go to the channel with the "
+                   "most people."))
 
 
 def spiele_umstellen(settings):
@@ -339,7 +340,7 @@ def spiele_umstellen(settings):
             geaendert = True
     if geaendert:
         save_settings(settings)
-        log(tr_bot("Spieleserver: Einstellungen auf mehrere Panels umgestellt (manage.json → panels)."))
+        log(tr_bot("Game servers: Settings switched to multiple panels (manage.json → panels)."))
 
 
 def daten_laden():
@@ -351,8 +352,8 @@ def daten_laden():
     except FileNotFoundError:
         pass
     except (OSError, ValueError) as e:
-        log(tr_bot("daten.json lässt sich nicht lesen ({e}). Der Bot fängt mit leeren Online-Zeiten an, die alte "
-                   "Datei liegt als daten.json.kaputt daneben.", e=e))
+        log(tr_bot("daten.json can't be read ({error}). The bot starts with empty online times, the old file is kept "
+                   "as daten.json.kaputt.", error=e))
         try:
             os.replace(DATEN_FILE, DATEN_FILE + ".kaputt")
         except OSError:
@@ -385,7 +386,7 @@ def zeitzone_setzen(name):
         name = "CET-1CEST,M3.5.0,M10.5.0/3"
     os.environ["TZ"] = name
     time.tzset()
-    log(tr_bot("Zeitzone {name}, es ist jetzt {zeit} Uhr.", name=name, zeit=time.strftime('%H:%M')))
+    log(tr_bot("Time zone {name}, it is {time} now.", name=name, time=time.strftime('%H:%M')))
 
 
 def minuten(value):

@@ -87,8 +87,8 @@ def nachsehen(repo=None):
     STAND.update(zeit=time.time(), neu=neu, url=url, punkte=punkte_aus(daten.get("body")) if neu else [], fehler="")
     if neu and neu not in _gemeldet:
         _gemeldet.add(neu)
-        log(tr_bot("Update: Version {neu} ist da (du hast {jetzt}). So geht's: Dashboard → Verwaltung → Verbindung.",
-                   neu=neu, jetzt=VERSION))
+        log(tr_bot("Update: version {new} is available (you have {current}). How to: dashboard → Admin → Connection.",
+                   new=neu, current=VERSION))
     return STAND
 
 

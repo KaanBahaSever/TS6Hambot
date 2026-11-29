@@ -68,7 +68,7 @@ class Koeder:
                 antwort = q.cmd("servergroupcopy", {"ssgid": guest, "tsgid": 0, "name": name, "type": 1})
                 sgid = neue_gruppen_id(q, "server", antwort, name)
                 if not sgid:
-                    raise ValueError(tr_bot("der TS-Server hat keine Gruppen-ID zurückgegeben ({antwort})", antwort=antwort))
+                    raise ValueError(tr_bot("the TS server returned no group ID ({response})", response=antwort))
                 log(f"Falle: Gruppe „{name}“ angelegt (ID {sgid}).")
             elif vorhanden[sgid] != name:
                 q.cmd("servergrouprename", {"sgid": sgid, "name": name})
@@ -83,7 +83,7 @@ class Koeder:
             # und zum Bekommen mindestens 2 nötig (sonst könnte jeder mit Power 1 auch diese Gruppe vergeben).
             andere = [s for s in vorhanden if s != sgid]
             for i, s in enumerate(andere):
-                self.koeder_job = {"stand": tr_bot("Gruppe {n} von {max}", n=i + 1, max=len(andere))}
+                self.koeder_job = {"stand": tr_bot("Group {n} of {max}", n=i + 1, max=len(andere))}
                 time.sleep(1)
                 rechte = {p["permsid"]: p for p in q.cmd("servergrouppermlist", {"sgid": s}, flags=("-permsid",))
                           if p.get("permsid")}
@@ -93,22 +93,22 @@ class Koeder:
                 if wert_von(rechte, "i_group_member_add_power") < KOEDER_POWER:
                     time.sleep(1)
                     self.koeder_recht(q, s, "i_group_member_add_power", KOEDER_POWER)
-            self.koeder_job = {"stand": tr_bot("In der Gruppenliste einsortieren")}
+            self.koeder_job = {"stand": tr_bot("Sorting into the group list")}
             self.koeder_sortieren(q, sgid, liste)
-            ereignis(tr_bot("Falle: Köder-Gruppe „{name}“ ist scharf. Jeder kann sie vergeben, wer sie vergibt, "
-                            "fliegt.", name=name))
+            ereignis(tr_bot("Trap: Bait group “{name}” is armed. Anyone can assign it, whoever assigns it gets "
+                            "kicked.", name=name))
         except QueryError as e:
-            log(tr_bot("Falle: Beim Einrichten ging etwas nicht: {e}", e=e))
-            ereignis(tr_bot("Falle: Einrichten ging nicht ({e}).", e=e), konsole=False)
+            log(tr_bot("Trap: Something went wrong during setup: {error}", error=e))
+            ereignis(tr_bot("Trap: Setup failed ({error}).", error=e), konsole=False)
         except (OSError, ValueError) as e:
-            log(tr_bot("Falle: Einrichten abgebrochen ({e}).", e=e))
+            log(tr_bot("Trap: Setup aborted ({error}).", error=e))
         finally:
             self.koeder_job = None
             self.koeder_neu = time.time()
         try:
             save_settings(self.s)
         except OSError as e:
-            log(tr_bot("Falle: Konnte die Gruppen-ID nicht in manage.json speichern: {e}", e=e))
+            log(tr_bot("Trap: Could not save the group ID in manage.json: {error}", error=e))
         self.gruppen_zeit = 0   # gleich neu holen, damit Bot und Webseite die Gruppe kennen
 
     @staticmethod
@@ -168,13 +168,13 @@ class Koeder:
         q, sgid = self.q, self.koeder_sgid()
         if q is None or not sgid:
             return
-        self.koeder_job = {"stand": tr_bot("In der Gruppenliste einsortieren")}
+        self.koeder_job = {"stand": tr_bot("Sorting into the group list")}
         try:
             self.koeder_sortieren(q, sgid)
         except QueryError as e:
-            log(tr_bot("Falle: Einsortieren ging nicht: {e}", e=e))
+            log(tr_bot("Trap: Sorting failed: {error}", error=e))
         except (OSError, ValueError) as e:
-            log(tr_bot("Falle: TS-Server nicht erreichbar ({e}).", e=e))
+            log(tr_bot("Trap: TS server not reachable ({error}).", error=e))
         finally:
             self.koeder_job = None
 
@@ -183,14 +183,14 @@ class Koeder:
         q = self.q
         if q is None or not sgid:
             return
-        self.koeder_job = {"stand": tr_bot("Gruppe löschen")}
+        self.koeder_job = {"stand": tr_bot("Delete group")}
         try:
             q.cmd("servergroupdel", {"sgid": sgid, "force": 1})
-            ereignis(tr_bot("Falle: Köder-Gruppe gelöscht."))
+            ereignis(tr_bot("Trap: Bait group deleted."))
         except QueryError as e:
-            log(tr_bot("Falle: Konnte die Köder-Gruppe nicht löschen: {e}", e=e))
+            log(tr_bot("Trap: Could not delete the bait group: {error}", error=e))
         except (OSError, ValueError) as e:
-            log(tr_bot("Falle: TS-Server nicht erreichbar ({e}).", e=e))
+            log(tr_bot("Trap: TS server not reachable ({error}).", error=e))
         finally:
             self.koeder_job = None
         self.gruppen_zeit = 0
@@ -206,7 +206,7 @@ class Koeder:
         # self.gruppen kommt erst einen Moment später frisch vom TS-Server).
         if self.gruppen and sgid not in self.gruppen and time.time() - (self.koeder_neu or 0) > NEU_SEKUNDEN:
             self.koeder_neu = time.time()
-            log(tr_bot("Falle: Die Köder-Gruppe fehlt im TeamSpeak, der Bot legt sie neu an."))
+            log(tr_bot("Trap: The bait group is missing in TeamSpeak, the bot creates it again."))
             self.koeder_job = {"stand": "Anfang"}
             threading.Thread(target=self.koeder_einrichten, daemon=True).start()
             return
@@ -228,7 +228,7 @@ class Koeder:
                 with Query.vorrang():   # andere Befehle des Bots warten, bis die Falle fertig ist
                     self.koeder_zuschnappen(sgid, c, leute)
             except QueryError as e:
-                self.warn_once(f"koeder-{e.code}", tr_bot("Falle: Der TS-Server lehnt ab ({e}).", e=e))
+                self.warn_once(f"koeder-{e.code}", tr_bot("Trap: The TS server refuses ({error}).", error=e))
             except (OSError, ValueError, AttributeError):
                 pass   # Verbindung weg, das meldet die Hauptschleife
             finally:
@@ -252,7 +252,7 @@ class Koeder:
         name = opfer.get("client_nickname", "")
         if self.ist_bot(opfer) or self.ist_musikbot(opfer):
             q.cmd("servergroupdelclient", {"sgid": sgid, "cldbid": cldbid})
-            ereignis(tr_bot("Falle: {name} (ein Bot) hatte „{gruppe}“, die Gruppe ist wieder weg.", name=name, gruppe=gruppe))
+            ereignis(tr_bot("Trap: {name} (a bot) had “{group}”, the group is gone again.", name=name, group=gruppe))
             return
         # Reihenfolge nach Wichtigkeit: wer war es (Protokoll), rauswerfen, Gruppe wegnehmen, zuletzt die Nachricht.
         vergeber = self.koeder_vergeber(sgid, cldbid)
@@ -264,29 +264,27 @@ class Koeder:
         if taeter and not admin:
             for c in taeter:
                 self.koeder_befehl("clientkick", {"clid": c["clid"], "reasonid": 5,
-                                                  "reasonmsg": str(k.get("grund") or tr_bot("Netter Versuch"))[:KICK_LAENGE]})
+                                                  "reasonmsg": str(k.get("grund") or tr_bot("Nice try"))[:KICK_LAENGE]})
         self.koeder_befehl("servergroupdelclient", {"sgid": sgid, "cldbid": cldbid})
         if not selbst and k.get("nachricht"):
             self.koeder_befehl("sendtextmessage", {"targetmode": 1, "target": opfer["clid"],
                                                    "msg": str(k["nachricht"])[:1000]})
         if vergeber is None:
-            text = (tr_bot("{name} hatte „{gruppe}“. Wer sie vergeben hat, verrät das Protokoll des TS-Servers "
-                           "nicht, deshalb nur weggenommen.", name=name, gruppe=gruppe))
+            text = (tr_bot("{name} had “{group}”. The TS server log does not reveal who assigned it, so it was only "
+                           "removed.", name=name, group=gruppe))
         elif not taeter:
-            text = tr_bot("{name} hat „{gruppe}“ bekommen (von Datenbank-ID {vergeber}, nicht mehr online). "
-                          "Weggenommen.", name=name, gruppe=gruppe, vergeber=vergeber)
+            text = tr_bot("{name} got “{group}” (from database ID {giver}, no longer online). Removed.", name=name, group=gruppe, giver=vergeber)
         elif admin:
             wer = taeter[0].get("client_nickname", "")
-            text = (tr_bot("{wer} (Admin) hat sich „{gruppe}“ gegeben, wieder weggenommen.", wer=wer, gruppe=gruppe) if selbst else
-                    tr_bot("{wer} (Admin) hat {name} „{gruppe}“ gegeben. Admins fliegen nicht, nur weggenommen.", wer=wer, name=name, gruppe=gruppe))
+            text = (tr_bot("{who} (admin) gave themselves “{group}”, removed again.", who=wer, group=gruppe) if selbst else
+                    tr_bot("{who} (admin) gave {name} “{group}”. Admins are not kicked, only removed.", who=wer, name=name, group=gruppe))
         else:
             wer = taeter[0].get("client_nickname", "")
-            text = (tr_bot("{wer} hat sich „{gruppe}“ selbst gegeben und fliegt vom Server.", wer=wer, gruppe=gruppe) if selbst else
-                    tr_bot("{wer} hat {name} „{gruppe}“ gegeben und fliegt vom Server. {name} hat sie nur wieder "
-                           "verloren.", wer=wer, name=name, gruppe=gruppe))
+            text = (tr_bot("{who} gave themselves “{group}” and gets kicked from the server.", who=wer, group=gruppe) if selbst else
+                    tr_bot("{who} gave {name} “{group}” and gets kicked from the server. {name} only lost it again.", who=wer, name=name, group=gruppe))
         ereignis(f"Falle: {text}")
         # Für die Fehlersuche, falls es wieder dauert: wie lange die Befehle gebraucht haben und mit welchem Abstand.
-        log(tr_bot("Falle: in {sekunden} s erledigt (Abstand zwischen Befehlen {abstand} s).", sekunden=format(time.monotonic() - start, '.1f'), abstand=format(Query.ABSTAND, 'g')))
+        log(tr_bot("Trap: done in {seconds} s (gap between commands {gap} s).", seconds=format(time.monotonic() - start, '.1f'), gap=format(Query.ABSTAND, 'g')))
         fang = self.daten.setdefault("koeder", [])
         fang.insert(0, {"zeit": time.time(), "text": text})
         del fang[20:]
@@ -297,7 +295,7 @@ class Koeder:
             self.q.cmd(befehl, werte)
         except QueryError as e:
             if e.code != 512:
-                self.warn_once(f"koeder-{befehl}-{e.code}", tr_bot("Falle: {befehl} lehnt der TS-Server ab ({e}).", befehl=befehl, e=e))
+                self.warn_once(f"koeder-{befehl}-{e.code}", tr_bot("Trap: The TS server refuses {command} ({error}).", command=befehl, error=e))
 
     def koeder_vergeber(self, sgid, cldbid):
         """

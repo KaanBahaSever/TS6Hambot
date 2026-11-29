@@ -1,11 +1,11 @@
 """
-Übersetzungen. Der Code ist auf Deutsch geschrieben, der deutsche Text ist der Schlüssel. Für jede andere Sprache
-liegt eine Datei im Ordner sprachen/ neben start.py, z. B. sprachen/en.json:
+Übersetzungen. Der Code enthält die englischen Texte, sie sind zugleich der Schlüssel. Für jede andere Sprache liegt
+eine Datei im Ordner sprachen/ neben start.py, z. B. sprachen/de.json:
 
-    {"_name": "English", "Anmelden": "Sign in", "Verbunden mit {adresse}": "Connected to {adresse}"}
+    {"_name": "Deutsch", "Sign in": "Anmelden", "Connected to {address}": "Verbunden mit {address}"}
 
-Eine neue Sprache: en.json kopieren (z. B. zu fr.json), "_name" und die rechte Seite übersetzen, Bot neu starten.
-Fehlt ein Text, steht er auf Deutsch da. Werte in {geschweiften Klammern} bleiben, wie sie sind.
+Eine neue Sprache: de.json kopieren (z. B. zu fr.json), "_name" und die rechte Seite übersetzen, Bot neu starten.
+Fehlt ein Text, steht er auf Englisch da. Werte in {geschweiften Klammern} bleiben, wie sie sind.
 
 Sprachdateien gelten wie Code: Sie dürfen HTML wie <b> enthalten und kommen nur vom Repo oder vom Admin des Servers.
 """
@@ -18,7 +18,7 @@ import threading
 ORDNER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sprachen")
 STANDARD = "en"
 _texte = {}
-_namen = {"de": "Deutsch"}
+_namen = {"en": "English"}
 _lokal = threading.local()
 _global = {"code": STANDARD}
 _koepfe = {}
@@ -39,7 +39,7 @@ def laden():
         return
     for datei in sorted(os.listdir(ORDNER)):
         code = datei[:-5].lower()
-        if not datei.endswith(".json") or not re.fullmatch(r"[a-z]{2}(-[a-z]{2})?", code) or code == "de":
+        if not datei.endswith(".json") or not re.fullmatch(r"[a-z]{2}(-[a-z]{2})?", code) or code == "en":
             continue
         try:
             with open(os.path.join(ORDNER, datei), encoding="utf-8") as f:
@@ -53,7 +53,7 @@ def laden():
 
 
 def sprachen():
-    """{Code: Name} aller Sprachen, die es gibt (Deutsch immer)."""
+    """{Code: Name} aller Sprachen, die es gibt (Englisch immer)."""
     return dict(_namen)
 
 
@@ -76,7 +76,7 @@ def aktuell():
 
 
 def _uebersetzen(code, text, werte):
-    if code != "de":
+    if code != "en":
         text = _texte.get(code, {}).get(text) or text
     return text.format_map(_Rest(werte)) if werte else text
 
@@ -110,7 +110,7 @@ def beginnt_wie(text, anfaenge):
     if text.startswith(tuple(anfaenge)):
         return True
     code = aktuell()
-    if code == "de":
+    if code == "en":
         return False
     schluessel = (code, tuple(anfaenge))
     if schluessel not in _koepfe:

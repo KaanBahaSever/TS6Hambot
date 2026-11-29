@@ -56,7 +56,7 @@ class GruppenSeiten:
             verwalten = darf and not gesperrt
             def nehmen(m):
                 return (f"<form method=post action=/aktion>{versteckt(was='gruppe_nehmen', sgid=sgid, cldbid=m['cldbid'], name=m.get('client_nickname', ''))}"
-                        f"<button class=x title='{tr('Aus der Gruppe nehmen')}' aria-label='{tr('{name} aus der Gruppe nehmen', name=e(m.get('client_nickname', '')))}'>"
+                        f"<button class=x title='{tr('Remove from the group')}' aria-label='{tr('Remove {name} from the group', name=e(m.get('client_nickname', '')))}'>"
                         f"{li('x')}</button></form>" if verwalten else "")
             # Höchstens 5 Leute auf der Karte, sonst 4 und „+ N“. Alle stehen in der Seitenleiste, mit Suche.
             sid = f"sl-g{sgid}"
@@ -72,38 +72,38 @@ class GruppenSeiten:
                     for m in sorted(liste, key=lambda m: str(m.get('client_nickname') or '').lower()))
                 plus_knopf = (f"<a class='btn u-mr-auto' href='/gruppen?plus={sgid}#plus'>{li('plus')}{tr('Person')}</a>"
                               if verwalten and sgid not in raenge else
-                              f"<span class='dim u-mr-auto u-as-center u-fs-klein'>{tr('Vergibt nur der Bot')}</span>"
+                              f"<span class='dim u-mr-auto u-as-center u-fs-klein'>{tr('Only the bot assigns it')}</span>"
                               if sgid in raenge else "")
                 leisten.append(schublade(
                     sid, icon(self.gruppen_icon(sgid, g.get("name", ""))), g.get("name", ""),
-                    f"<div class=mg-suche><input type=text data-suche=gl-{sgid} placeholder='{tr('Name suchen')}' aria-label='{tr('Name suchen')}' "
+                    f"<div class=mg-suche><input type=text data-suche=gl-{sgid} placeholder='{tr('Search name')}' aria-label='{tr('Search name')}' "
                     f"autocomplete=off></div><div class=mg-liste id=gl-{sgid}>{zeilen}</div>", offen == sid, aktion=None,
-                    fuss=f"{plus_knopf}<button type=button class='btn leise' data-leiste-zu>{tr('Schließen')}</button>", zu_link="/gruppen"))
+                    fuss=f"{plus_knopf}<button type=button class='btn leise' data-leiste-zu>{tr('Close')}</button>", zu_link="/gruppen"))
             koeder = sgid == self.bot.koeder_sgid()
             if sgid in raenge:
-                aktion = f"<span class=pill title='{e(gesperrt)}'>{li('schloss')}{tr('Rang')}</span>"
+                aktion = f"<span class=pill title='{e(gesperrt)}'>{li('schloss')}{tr('Rank')}</span>"
             elif koeder:
-                aktion = f"<span class='pill bad' title='{e(gesperrt)}'>{li('ziel')}{tr('Falle')}</span>"
+                aktion = f"<span class='pill bad' title='{e(gesperrt)}'>{li('ziel')}{tr('Trap')}</span>"
             elif sgid == standard:
-                aktion = f"<span class=pill title='{tr('Bekommt jeder, der keine andere Servergruppe hat')}'>{tr('Standard')}</span>"
+                aktion = f"<span class=pill title='{tr('Everyone without another server group gets it')}'>{tr('Default')}</span>"
             elif gesperrt:
-                aktion = f"<span class=pill title='{e(gesperrt)}'>{li('schloss')}{tr('nur Admin')}</span>" if darf else ""
+                aktion = f"<span class=pill title='{e(gesperrt)}'>{li('schloss')}{tr('admin only')}</span>" if darf else ""
             elif verwalten:
-                schild = (f"<span class=dim title='{tr('Geschützt: nur über diese Webseite')}'>{li('schild')}</span>"
+                schild = (f"<span class=dim title='{tr('Protected: only via this website')}'>{li('schild')}</span>"
                           if sgid in map(str, self.bot.s["sicherheit"].get("nur_webseite") or []) else "")
-                aktion = (f"{schild}<a class='ibtn weiss' href='/gruppen?plus={sgid}#plus' title='{tr('Jemandem die Gruppe geben')}' "
-                          f"aria-label='{tr('Jemandem „{name}“ geben', name=e(g.get('name', '')))}'>{li('plus')}</a>")
+                aktion = (f"{schild}<a class='ibtn weiss' href='/gruppen?plus={sgid}#plus' title='{tr('Give someone the group')}' "
+                          f"aria-label='{tr('Give someone “{name}”', name=e(g.get('name', '')))}'>{li('plus')}</a>")
             else:
                 aktion = ""
             if self.ist_admin() and sgid not in raenge:
-                aktion += (f"<a class=ibtn href='/gruppen?mehr={sgid}#mehr' title='{tr('Einstellungen der Gruppe')}' "
-                           f"aria-label='{tr('Einstellungen von „{name}“', name=e(g.get('name', '')))}'>{li('punkte')}</a>")
+                aktion += (f"<a class=ibtn href='/gruppen?mehr={sgid}#mehr' title='{tr('Group settings')}' "
+                           f"aria-label='{tr('Settings of “{name}”', name=e(g.get('name', '')))}'>{li('punkte')}</a>")
             if koeder:
-                inhalt = f"<p class=leer>{tr('Hat niemand. Wer sie im TS-Programm vergibt, fliegt vom Server.')}</p>"
+                inhalt = f"<p class=leer>{tr('Nobody has it. Whoever assigns it in the TS program gets kicked from the server.')}</p>"
             elif sgid == standard and not liste:
-                inhalt = f"<p class=leer>{tr('Hat jeder, der keine andere Servergruppe hat.')}</p>"
+                inhalt = f"<p class=leer>{tr('Everyone without another server group has it.')}</p>"
             else:
-                inhalt = f"<div class=chips>{chips}</div>" if chips else f"<p class=leer>{tr('Noch niemand')}</p>"
+                inhalt = f"<div class=chips>{chips}</div>" if chips else f"<p class=leer>{tr('Nobody yet')}</p>"
             zahl = (leiste_link("/gruppen", sid, str(len(liste)), "cnt klick") if liste else "<span class=cnt>0</span>")
             karte = (f"<article class='panel gcard{' koeder' if koeder else ''}' data-leiste-karte={sid}><div class=gkopf>"
                      f"{icon(self.gruppen_icon(sgid, g.get('name', '')))}<b>{e(g.get('name', ''))}</b>"
@@ -112,11 +112,11 @@ class GruppenSeiten:
         legende = ""
         if darf:
             legende = (f"<div class=legende><span><span class='ibtn weiss mini'>{li('plus')}</span>"
-                       f"{tr('jemandem die Gruppe geben, auch wenn er offline ist')}</span>"
-                       f"<span>{li('schild')}{tr('geschützt: nur das Admin-Konto')}</span>"
-                       f"<span>{li('schloss')}{tr('vergibt nur der Bot')}</span></div>")
-        rang_teil = (f"<section class=abschnitt><div class=ph><h2>{tr('Ränge')}</h2><span class=count>{li('schloss')}"
-                     f"{tr('vergibt der Bot nach Stunden')}</span></div><div class=groups data-flip>{''.join(rang_karten)}</div></section>"
+                       f"{tr('give someone the group, even when they are offline')}</span>"
+                       f"<span>{li('schild')}{tr('protected: admin account only')}</span>"
+                       f"<span>{li('schloss')}{tr('only the bot assigns it')}</span></div>")
+        rang_teil = (f"<section class=abschnitt><div class=ph><h2>{tr('Ranks')}</h2><span class=count>{li('schloss')}"
+                     f"{tr('the bot assigns them by hours')}</span></div><div class=groups data-flip>{''.join(rang_karten)}</div></section>"
                      if rang_karten else "")
         rechte = ""
         plus = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("plus") or [""])[0]
@@ -139,87 +139,87 @@ class GruppenSeiten:
         hat_icon = jetzt not in ("", "0")
         bekannt = ts_icon(jetzt)
         if bekannt:
-            stand = tr("Das Icon aus dem TeamSpeak zeigt das Dashboard schon.")
+            stand = tr("The dashboard already shows the icon from TeamSpeak.")
         elif hat_icon:
-            stand = (tr("Die Gruppe hat im TeamSpeak ein Icon, das Dashboard kennt die Datei aber noch nicht. Lädst du "
-                     "dieselbe Datei hier hoch, zeigt es sie."))
+            stand = (tr("The group has an icon in TeamSpeak, but the dashboard doesn't know the file yet. Upload the "
+                        "same file here and it shows it."))
         else:
-            stand = tr("Die Gruppe hat noch kein Icon.")
+            stand = tr("The group has no icon yet.")
         weg = (f"<form method=post action=/gruppen>{versteckt(was='icon_weg', sgid=sgid)}"
-               f"<button class='btn klein gefahr' data-frage='{tr('Icon von „{name}“ entfernen?', name=e(name))}'>{tr('Icon entfernen')}</button></form>"
+               f"<button class='btn klein gefahr' data-frage='{tr('Remove the icon of “{name}”?', name=e(name))}'>{tr('Remove icon')}</button></form>"
                if hat_icon else "")
         icon_teil = (f"<section class=mehr-teil><h3>{li('bild')}Icon</h3>"
                      f"<div class=icon-jetzt>{icon(self.gruppen_icon(sgid, name))}<p>{stand}</p></div>"
                      f"<form method=post action=/icons enctype=multipart/form-data class=hochladen>"
                      f"<input type=hidden name=gruppe value={sgid}>"
-                     f"<input type=file name=icons accept='image/png,image/jpeg,image/gif' required aria-label='{tr('Icon-Datei')}'>"
-                     f"<button class='btn primary klein'>{tr('Hochladen')}</button></form>"
-                     f"<p class=hint>{tr('PNG, JPG oder GIF, höchstens 8 KB. Dieselbe Datei auch im TS-Programm hochladen, sonst fehlt sie dort.')}</p>"
+                     f"<input type=file name=icons accept='image/png,image/jpeg,image/gif' required aria-label='{tr('Icon file')}'>"
+                     f"<button class='btn primary klein'>{tr('Upload')}</button></form>"
+                     f"<p class=hint>{tr('PNG, JPG or GIF, at most 8 KB. Upload the same file in the TS program too, otherwise it is missing there.')}</p>"
                      f"{weg}</section>")
         stand_r = self.bot.rechte
         if koeder:
-            rechte = f"<p class=hint>{tr('Die Rechte der Köder-Gruppe stellt der Bot selbst ein (Verwaltung → Sicherheit).')}</p>"
+            rechte = f"<p class=hint>{tr('The bot sets the bait group’s permissions itself (Admin → Security).')}</p>"
         elif self.bot.lese_job:
-            rechte = f"<p class=hint>{tr('Die Rechte werden gerade geladen, gleich kannst du sie hier öffnen.')}</p>"
+            rechte = f"<p class=hint>{tr('The permissions are loading, you can open them here in a moment.')}</p>"
         elif stand_r:
-            rechte = (f"<a class='btn klein' href='/gruppen?ansicht=rechte&g=s{sgid}'>{tr('Rechte von „{name}“ öffnen', name=e(name))}"
+            rechte = (f"<a class='btn klein' href='/gruppen?ansicht=rechte&g=s{sgid}'>{tr('Open permissions of “{name}”', name=e(name))}"
                       f"{li('rechts')}</a>")
         else:
-            rechte = (f"<p class=hint>{tr('Dafür liest der Bot erst die Rechte aller Gruppen (etwa eine halbe Minute).')}</p>"
+            rechte = (f"<p class=hint>{tr('For this the bot first reads the permissions of all groups (about half a minute).')}</p>"
                       f"<form method=post action=/gruppen>{versteckt(was='rechte_lesen')}"
-                      f"<button class='btn klein'>{tr('Rechte laden')}</button></form>")
-        rechte_teil = f"<section class=mehr-teil><h3>{li('schild')}{tr('Rechte')}</h3>{rechte}</section>"
-        art = pill(tr("Köder"), "bad") if koeder else pill(tr("Standard")) if sgid == str(
+                      f"<button class='btn klein'>{tr('Load permissions')}</button></form>")
+        rechte_teil = f"<section class=mehr-teil><h3>{li('schild')}{tr('Permissions')}</h3>{rechte}</section>"
+        art = pill(tr("Bait"), "bad") if koeder else pill(tr("Default")) if sgid == str(
             (self.bot.gruppen_stand or {}).get("standard") or "") else ""
-        return (f"<a class='scrim offen' href=/gruppen aria-label='{tr('Schließen')}'></a>"
+        return (f"<a class='scrim offen' href=/gruppen aria-label='{tr('Close')}'></a>"
                 f"<aside class='seitenpanel offen' id=mehr aria-labelledby=mehr-titel>"
                 f"<div class=panel-kopf><div class=oben>{pill(e(name), 'akzent')}{art}"
-                f"<a class=ibtn href=/gruppen aria-label='{tr('Schließen')}'>{li('x')}</a></div>"
-                f"<h2 id=mehr-titel>{tr('Gruppe „{name}“', name=e(name))}</h2><p>{tr('Einstellungen nur für diese eine Gruppe.')}</p></div>"
+                f"<a class=ibtn href=/gruppen aria-label='{tr('Close')}'>{li('x')}</a></div>"
+                f"<h2 id=mehr-titel>{tr('Group “{name}”', name=e(name))}</h2><p>{tr('Settings for this one group only.')}</p></div>"
                 f"<div class='panel-liste mehr-liste'>{icon_teil}{rechte_teil}</div></aside>")
 
     def gruppe_icon_setzen(self, sgid, dateien):
         """Icon für genau eine Servergruppe (⋮ → Icon). Nur für den Admin, Ränge ausgenommen."""
         bot = self.bot
         if sgid not in bot.gruppen or sgid in self.rang_icons():
-            return tr("Diese Gruppe kenne ich nicht.")
+            return tr("I don't know this group.")
         if bot.q is None:
-            return tr("Nicht mit dem TS-Server verbunden.")
+            return tr("Not connected to the TS server.")
         neu, kaputt = icons_speichern(dateien[:1])
         if not neu:
-            return tr("Kein Bild oder zu groß (höchstens 8 KB): {kaputt}.", kaputt=', '.join(kaputt)) if kaputt else tr("Keine Datei ausgewählt.")
+            return tr("Not an image or too large (at most 8 KB): {broken}.", broken=', '.join(kaputt)) if kaputt else tr("No file selected.")
         _, icon_id = neu[0]
         name = bot.gruppen.get(sgid, sgid)
         liste = (bot.gruppen_stand or {}).get("liste") or []
         jetzt = next((str(x.get("iconid") or "0") for x in liste if x.get("sgid") == sgid), "0")
         if jetzt.lstrip("-").isdigit() and int(jetzt) & 0xFFFFFFFF == icon_id:
-            return tr("Passt: Das ist schon das Icon von „{name}“ im TeamSpeak. Das Dashboard zeigt es ab jetzt.", name=name)
+            return tr("Fits: this is already the icon of “{name}” in TeamSpeak. The dashboard shows it from now on.", name=name)
         wert = icon_wert(icon_id)
         try:
             bot.q.cmd("servergroupaddperm", {"sgid": sgid, "permsid": "i_icon_id", "permvalue": wert,
                                              "permnegated": 0, "permskip": 0})
         except QueryError as err:
-            return tr("Hat nicht geklappt: {err}", err=err)
+            return tr("That didn't work: {error}", error=err)
         except (OSError, ValueError) as err:
-            return tr("TS-Server nicht erreichbar: {err}", err=err)
+            return tr("TS server not reachable: {error}", error=err)
         self.icon_merken(sgid, str(wert))
-        ereignis(tr_bot("Webseite ({name}): Neues Icon für die Gruppe „{name2}“.", name=self.konto['name'], name2=name))
-        return (tr("„{name}“ hat jetzt dieses Icon. Im TS-Programm erscheint es, sobald dieselbe Datei dort auch "
-                   "hochgeladen ist.", name=name))
+        ereignis(tr_bot("Website ({name}): New icon for the group “{name2}”.", name=self.konto['name'], name2=name))
+        return (tr("“{name}” has this icon now. It shows in the TS program as soon as the same file is uploaded "
+                   "there too.", name=name))
 
     def icon_entfernen(self, sgid):
         bot = self.bot
         if sgid not in bot.gruppen or sgid in self.rang_icons():
-            return tr("Diese Gruppe kenne ich nicht.")
+            return tr("I don't know this group.")
         try:
             bot.q.cmd("servergroupdelperm", {"sgid": sgid, "permsid": "i_icon_id"})
         except QueryError as err:
-            return tr("Hat nicht geklappt: {err}", err=err)
+            return tr("That didn't work: {error}", error=err)
         except (OSError, ValueError, AttributeError) as err:
-            return tr("TS-Server nicht erreichbar: {err}", err=err)
+            return tr("TS server not reachable: {error}", error=err)
         self.icon_merken(sgid, "0")
-        ereignis(tr_bot("Webseite ({name}): Icon der Gruppe „{sgid}“ entfernt.", name=self.konto['name'], sgid=bot.gruppen.get(sgid, sgid)))
-        return tr("Icon von „{sgid}“ entfernt.", sgid=bot.gruppen.get(sgid, sgid))
+        ereignis(tr_bot("Website ({name}): Icon of the group “{sgid}” removed.", name=self.konto['name'], sgid=bot.gruppen.get(sgid, sgid)))
+        return tr("Icon of “{sgid}” removed.", sgid=bot.gruppen.get(sgid, sgid))
 
     def icon_merken(self, sgid, wert):
         """Gleich richtig anzeigen, nicht erst, wenn der Bot die Gruppen das nächste Mal holt."""
@@ -274,7 +274,7 @@ class GruppenSeiten:
                                        "zuletzt": int(x.get("client_lastconnected") or 0)}
                                       for x in liste if x.get("cldbid") and x.get("client_nickname")]}
         except (QueryError, OSError, ValueError) as err:
-            log(tr_bot("Webseite: Liste aller bekannten Leute ging nicht: {fehler}", fehler=err))
+            log(tr_bot("Website: Listing all known people failed: {error}", error=err))
             bot.bekannte = {"zeit": time.time(), "fehler": str(err), "liste": (bot.bekannte or {}).get("liste") or []}
         finally:
             bot.bekannte_job = False
@@ -297,8 +297,8 @@ class GruppenSeiten:
         liste = self.bekannte_aktuell()
         stand = self.bot.bekannte or {}
         if liste is None:
-            inhalt = lade_karte(tr("Liste wird geladen"), "", tr("Der Bot holt alle, die schon einmal auf dem Server waren. "
-                                "Das dauert ein paar Sekunden."), zeilen=6, sekunden=2)
+            inhalt = lade_karte(tr("Loading list"), "", tr("The bot fetches everyone who has ever been on the "
+                                                                 "server. This takes a few seconds."), zeilen=6, sekunden=2)
         else:
             leute = {p["cldbid"]: p for p in liste}
             # Falls clientdblist nicht alles liefert: wen der Bot von den Online-Zeiten kennt, kommt dazu.
@@ -323,54 +323,54 @@ class GruppenSeiten:
                     abschnitt = "Online" if da else "Offline"
                     zeilen.append(f"<div class=trenner>{abschnitt}</div>")
                 wo = (f"{ONLINE_TEXT} · {e(online[p['cldbid']])}" if da
-                      else tr("zuletzt da: {zuletzt}", zuletzt=e(self.wann(p['zuletzt']))))
+                      else tr("last seen: {last_seen}", last_seen=e(self.wann(p['zuletzt']))))
                 if p["cldbid"] in drin:
-                    knopf = f"<span class=pill>{li('haken')}{tr('schon drin')}</span>"
+                    knopf = f"<span class=pill>{li('haken')}{tr('already in')}</span>"
                 else:
                     knopf = (f"<form method=post action=/aktion>{versteckt(was='gruppe_geben', sgid=sgid, cldbid=p['cldbid'], name=p['name'])}"
-                             f"<button class='btn klein'>{li('plus')}{tr('Geben')}</button></form>")
+                             f"<button class='btn klein'>{li('plus')}{tr('Give')}</button></form>")
                 zeilen.append(f"<div class='prow{' drin' if p['cldbid'] in drin else ''}' data-name='{e(p['name'].lower())}'>"
                               f"{avatar(p['name'])}<div><b>{e(p['name'])}</b><small>{wo}</small></div><div class=rechts>{knopf}</div></div>")
             if len(alle) > 200:
-                zeilen.append(f"<p class=hint>{tr('Noch {n} weitere. Such nach dem Namen, um sie zu finden.', n=len(alle) - 200)}</p>")
-            fehler = (f"<p class=warn-box>{tr('Die Liste ist vielleicht nicht vollständig: {fehler}', fehler=e(stand.get('fehler')))}</p>"
+                zeilen.append(f"<p class=hint>{tr('{n} more. Search for the name to find them.', n=len(alle) - 200)}</p>")
+            fehler = (f"<p class=warn-box>{tr('The list may be incomplete: {error}', error=e(stand.get('fehler')))}</p>"
                       if stand.get("fehler") else "")
-            nichts = tr("Niemand mit „{name}“ gefunden.", name=e(such)) if such else tr("Niemand gefunden.")
+            nichts = tr("Nobody found for “{name}”.", name=e(such)) if such else tr("Nobody found.")
             inhalt = fehler + ("".join(zeilen) if zeilen else f"<p class=nichts>{nichts}</p>")
 
-        zeit = tr(" Liste von {zeit} Uhr.", zeit=uhrzeit(stand['zeit'])) if stand.get("zeit") else ""
+        zeit = tr(" List from {time}.", time=uhrzeit(stand['zeit'])) if stand.get("zeit") else ""
 
         def filter_link(wert, text):
             ziel = urllib.parse.urlencode({k: v for k, v in (("plus", sgid), ("q", such), ("f", wert)) if v})
             return f"<a href='/gruppen?{ziel}#plus'{' aria-current=true' if filt == wert else ''}>{text}</a>"
-        return (f"<a class='scrim offen' href=/gruppen aria-label='{tr('Liste schließen')}'></a>"
+        return (f"<a class='scrim offen' href=/gruppen aria-label='{tr('Close list')}'></a>"
                 f"<aside class='seitenpanel offen' id=plus aria-labelledby=plus-titel>"
-                f"<div class=panel-kopf><div class=oben>{pill(e(name), 'akzent')}{pill(tr('{n} drin', n=len(drin)))}"
-                f"<a class=ibtn href=/gruppen aria-label='{tr('Schließen')}'>{li('x')}</a></div>"
-                f"<h2 id=plus-titel>{tr('Wer soll in „{name}“?', name=e(name))}</h2>"
-                f"<p>{tr('Alle, die schon einmal auf dem Server waren. Wer gerade da ist, steht oben.')}</p>"
+                f"<div class=panel-kopf><div class=oben>{pill(e(name), 'akzent')}{pill(tr('{n} inside', n=len(drin)))}"
+                f"<a class=ibtn href=/gruppen aria-label='{tr('Close')}'>{li('x')}</a></div>"
+                f"<h2 id=plus-titel>{tr('Who should be in “{name}”?', name=e(name))}</h2>"
+                f"<p>{tr('Everyone who has ever been on the server. Whoever is here right now is on top.')}</p>"
                 f"<form method=get action=/gruppen class=suche>{li('suche')}<input type=hidden name=plus value={sgid}>"
-                f"<input type=search name=q value='{e(such)}' placeholder='{tr('Name suchen')}' aria-label='{tr('Name suchen')}' "
+                f"<input type=search name=q value='{e(such)}' placeholder='{tr('Search name')}' aria-label='{tr('Search name')}' "
                 f"autocomplete=off data-suche=plus-liste maxlength=30>{versteckt(f=filt) if filt else ''}</form>"
-                f"<nav class=seg aria-label=Filter>{filter_link('', tr('Alle'))}{filter_link('on', 'Online')}"
+                f"<nav class=seg aria-label=Filter>{filter_link('', tr('All'))}{filter_link('on', 'Online')}"
                 f"{filter_link('off', 'Offline')}</nav></div>"
                 f"<div class=panel-liste id=plus-liste>{inhalt}</div>"
-                f"<div class=panel-fuss>{tr('Offline-Leute bekommen die Gruppe sofort und sehen sie beim nächsten Verbinden.')}"
+                f"<div class=panel-fuss>{tr('Offline people get the group right away and see it next time they connect.')}"
                 f"{zeit}</div></aside>")
 
     @staticmethod
     def wann(zeitpunkt):
         """„heute 14:02“, „gestern 21:47“, sonst das Datum."""
         if not zeitpunkt:
-            return tr("unbekannt")
+            return tr("unknown")
         tag = time.localtime(zeitpunkt)
         heute = time.localtime()
         tage = (time.mktime(heute[:3] + (0, 0, 0, 0, 0, -1)) - time.mktime(tag[:3] + (0, 0, 0, 0, 0, -1))) // 86400
         if tage == 0:
-            return tr("heute {zeit}", zeit=uhrzeit(zeitpunkt))
+            return tr("today {time}", time=uhrzeit(zeitpunkt))
         if tage == 1:
-            return tr("gestern {zeit}", zeit=uhrzeit(zeitpunkt))
-        return time.strftime(tr("%d.%m.%Y"), tag)
+            return tr("yesterday {time}", time=uhrzeit(zeitpunkt))
+        return time.strftime(tr("%Y-%m-%d"), tag)
 
     # --- Rechte wie bei Discord ---
 
@@ -381,7 +381,7 @@ class GruppenSeiten:
         """
         q = self.bot.q
         if q is None:
-            return tr("Nicht mit dem TS-Server verbunden.")
+            return tr("Not connected to the TS server.")
         cmd = (lambda befehl, werte=None, flags=(): geduldig(q, befehl, werte, flags)) if langsam else q.cmd
         gruppen = []
         raenge = self.rang_icons()
@@ -396,7 +396,7 @@ class GruppenSeiten:
             for i, (art, rechte_cmd, schluessel, standard, g) in enumerate(alle_gruppen):
                 gid = g[schluessel]
                 if self.bot.lese_job is not None:
-                    self.bot.lese_job["stand"] = tr_bot("Gruppe „{name}“, {n} von {max}", name=g.get("name", ""), n=i + 1,
+                    self.bot.lese_job["stand"] = tr_bot("Group “{name}”, {n} of {max}", name=g.get("name", ""), n=i + 1,
                                                         max=len(alle_gruppen))
                 liste = cmd(rechte_cmd, {schluessel: gid}, flags=("-permsid",))
                 # Rang-Gruppen und Raum-Besitzer verwaltet der Bot selbst, die sind hier nicht änderbar.
@@ -412,9 +412,9 @@ class GruppenSeiten:
                                 "iconid": g.get("iconid"),
                                 "rechte": {p["permsid"]: p for p in liste if p.get("permsid")}})
         except QueryError as err:
-            return tr("Konnte die Rechte nicht lesen: {err}", err=err)
+            return tr("Could not read the permissions: {error}", error=err)
         except (OSError, ValueError) as err:
-            return tr("TS-Server nicht erreichbar: {err}", err=err)
+            return tr("TS server not reachable: {error}", error=err)
         # Die Channelgruppe, die der Ersteller eines Channels bekommt („Channel Admin“), vergeben nur Admins.
         admin = str(info.get("virtualserver_default_channel_admin_group") or "")
         for g in gruppen:
@@ -431,7 +431,7 @@ class GruppenSeiten:
                 pass   # gilt trotzdem bis zum Neustart, beim nächsten Laden wieder
         self.bot.rechte = {"zeit": time.time(), "gruppen": gruppen}
         self.bot.rechte_fehler = None
-        return tr("Rechte von {anzahl} Gruppen geladen.", anzahl=len(gruppen))
+        return tr("Loaded permissions of {count} groups.", count=len(gruppen))
 
     def gruppen_rechte_lesen(self):
         """
@@ -439,14 +439,14 @@ class GruppenSeiten:
         TS-Server zu viele Anfragen meldet (Flood-Schutz). Wie auf der Seite Channels. Ändert nichts.
         """
         if self.bot.q is None:
-            return tr("Nicht mit dem TS-Server verbunden.")
+            return tr("Not connected to the TS server.")
         with SPERRE:
             if self.bot.lese_job or self.bot.rechte_job:
-                return tr("Der Bot ist gerade schon mit Rechten beschäftigt. Bitte warten, bis das fertig ist.")
-            self.bot.lese_job = {"stand": tr_bot("Gruppen")}
+                return tr("The bot is already busy with permissions. Please wait until it is done.")
+            self.bot.lese_job = {"stand": tr_bot("Groups")}
         threading.Thread(target=self.gruppen_rechte_holen, daemon=True).start()
-        return (tr("Der Bot liest jetzt die Rechte aller Gruppen, eine Abfrage pro Sekunde. Das dauert etwa eine halbe "
-                "Minute, die Seite lädt sich von selbst neu."))
+        return (tr("The bot is now reading the permissions of all groups, one request per second. This takes about "
+                   "half a minute, the page reloads by itself."))
 
     def gruppen_rechte_holen(self):
         """Liest im Hintergrund (siehe gruppen_rechte_lesen). Das Ergebnis steht danach auch unter Aktivität."""
@@ -493,11 +493,11 @@ class GruppenSeiten:
                 + "".join(f"<td class=zahl>{'✓' if z['key'] in m else '<span class=muted>·</span>'}</td>" for z in server)
                 + "</tr>" for g, m in self.wer_trifft(power, needed, server) if m)
             kopf = "".join(f"<th>{e(z['name'])}</th>" for z in server)
-            leer = f"<tr><td>{tr('niemand')}</td></tr>"
+            leer = f"<tr><td>{tr('nobody')}</td></tr>"
             tabellen.append(f"<h4>{tr(text)}</h4><div class=breit-scroll><table class='tabelle matrix'><thead><tr>"
-                            f"<th>{tr('darf …')}</th>{kopf}</tr></thead><tbody>{zeilen or leer}</tbody></table></div>")
-        return (f"<details class=uebersicht><summary>{tr('Übersicht: wer darf wen')}</summary><p class=hint>"
-                f"{tr('Zeilen: wer etwas darf, Spalten: wen. Ränge zählen wie Guest. Raum-Besitzer steht dabei, wenn er rauswerfen darf.')}</p>"
+                            f"<th>{tr('may …')}</th>{kopf}</tr></thead><tbody>{zeilen or leer}</tbody></table></div>")
+        return (f"<details class=uebersicht><summary>{tr('Overview: who may do what to whom')}</summary><p class=hint>"
+                f"{tr('Rows: who may do something, columns: to whom. Ranks count as Guest. Room owner is listed when they may kick.')}</p>"
                 f"{''.join(tabellen)}</details>")
 
     def vergeben_optionen(self, server):
@@ -583,9 +583,9 @@ class GruppenSeiten:
                                                if all(z in regel for z, m in noetig.items() if m <= n)), default=0)
             except Unpassend as err:
                 a, b, nur_a, nur_b = (alle[k]["name"] if k else "" for k in err.args)
-                raise ValueError(tr("„{a}“ darf {nur_a} {verb}, „{b}“ nicht. Dafür darf „{b}“ {nur_b} {verb}, „{a}“ "
-                                    "nicht. Das kann TeamSpeak nicht: Es arbeitet mit Stufen, wer höher steht, darf "
-                                    "alles, was die darunter dürfen.", a=a, nur_a=nur_a, verb=tr(verb), b=b, nur_b=nur_b)) from None
+                raise ValueError(tr("“{a}” may {verb} {only_a}, “{b}” may not. But “{b}” may {verb} {only_b}, “{a}” "
+                                    "may not. TeamSpeak can't do that: it works with levels, whoever ranks higher "
+                                    "may do everything those below may do.", a=a, only_a=nur_a, verb=tr(verb), b=b, only_b=nur_b)) from None
             for k, p in stufen.items():
                 soll[k][power] = p or None
             for z, n in noetig.items():
@@ -633,39 +633,39 @@ class GruppenSeiten:
             sgid = feld("sgid", 10)
             return self.icon_entfernen(sgid), f"/gruppen?mehr={sgid}#mehr" if sgid.isdigit() else "/gruppen"
         if self.bot.q is None:
-            return tr("Nicht mit dem TS-Server verbunden."), zurueck
+            return tr("Not connected to the TS server."), zurueck
         if not self.bot.rechte:
-            return tr("Bitte erst die Rechte laden."), zurueck
+            return tr("Please load the permissions first."), zurueck
         if self.bot.lese_job:
-            return tr("Der Bot liest gerade noch die Rechte. Bitte warten, bis das fertig ist."), zurueck
+            return tr("The bot is still reading the permissions. Please wait until it is done."), zurueck
         # Speichern geht auch, während der Bot noch überträgt (er arbeitet der Reihe nach). Kopieren und Co. nicht,
         # sonst bekäme eine Kopie nur einen Teil der Änderungen.
         if was == "rangfolge":
             return self.rangfolge_speichern(roh), "/gruppen?ansicht=rangfolge"
         if self.bot.rechte_job and was not in ("speichern", "guest_rechte"):
-            return tr("Der Bot überträgt gerade noch Rechte. Bitte warten, bis das fertig ist."), zurueck
+            return tr("The bot is still transferring permissions. Please wait until it is done."), zurueck
         alle, server, guest, admin = self.rechte_teile()
         gruppe = alle.get(feld("quelle", 20) if was == "kopieren" else key)
         if gruppe is None:
-            return tr("Diese Gruppe kenne ich nicht. Bitte die Rechte neu laden."), "/gruppen?ansicht=rechte"
+            return tr("I don't know this group. Please reload the permissions."), "/gruppen?ansicht=rechte"
         if gruppe["geschuetzt"]:
-            return tr("Diese Gruppe verwaltet der Bot selbst, hier lässt sie sich nicht ändern."), zurueck
+            return tr("The bot manages this group itself, it can't be changed here."), zurueck
         art, feldname = ("server", "sgid") if gruppe["art"] == "Server" else ("channel", "cgid")
         name = re.sub(r"[\x00-\x1f]", "", feld("name", 30)).strip()
         if was in ("kopieren", "umbenennen"):
             if not name:
-                return tr("Bitte einen Namen eingeben."), zurueck
+                return tr("Please enter a name."), zurueck
             if was == "umbenennen" and name == gruppe["name"]:
-                return tr("Nichts geändert."), zurueck
+                return tr("Nothing changed."), zurueck
             if any(g["art"] == gruppe["art"] and g["name"].lower() == name.lower() for g in alle.values()):
-                return (tr("Eine Servergruppe „{name}“ gibt es schon.", name=name) if gruppe["art"] == "Server" else
-                        tr("Eine Channelgruppe „{name}“ gibt es schon.", name=name)), zurueck
+                return (tr("A server group “{name}” already exists.", name=name) if gruppe["art"] == "Server" else
+                        tr("A channel group “{name}” already exists.", name=name)), zurueck
         try:
             if was == "speichern":
                 try:
                     aenderungen, raum_power = self.rechte_plan(gruppe, roh)
                 except ValueError as err:
-                    return tr("Nicht gespeichert: {err}", err=err), zurueck
+                    return tr("Not saved: {error}", error=err), zurueck
                 if raum_power is not None:
                     self.bot.s["raeume"]["werfen_power"] = raum_power
                     save_settings(self.bot.s)
@@ -674,36 +674,36 @@ class GruppenSeiten:
                 if weiter in alle:
                     zurueck = f"/gruppen?ansicht=rechte&g={weiter}"
                 if not aenderungen:
-                    return ("" if weiter else tr("Nichts geändert.")), zurueck
+                    return ("" if weiter else tr("Nothing changed.")), zurueck
                 self.bot.rechte_vormerken(aenderungen, gruppe["name"])
                 self.nur_webseite_merken(gruppe, feld("vergeben", 5))
                 n = len(aenderungen)
-                text = (tr("Rechte von „{name}“ gespeichert (1 Änderung). Der Bot überträgt sie im Hintergrund an den "
-                           "TS-Server, du kannst gleich weitermachen.", name=gruppe["name"]) if n == 1 else
-                        tr("Rechte von „{name}“ gespeichert ({n} Änderungen). Der Bot überträgt sie im Hintergrund an den "
-                           "TS-Server, du kannst gleich weitermachen.", name=gruppe["name"], n=n))
+                text = (tr("Permissions of “{name}” saved (1 change). The bot transfers it to the TS server in the "
+                           "background, you can keep going.", name=gruppe["name"]) if n == 1 else
+                        tr("Permissions of “{name}” saved ({n} changes). The bot transfers them to the TS server in "
+                           "the background, you can keep going.", name=gruppe["name"], n=n))
             elif was == "guest_rechte":
                 if guest is None:
-                    return tr("Ich finde die Gruppe Guest nicht. Bitte die Rechte neu laden."), zurueck
+                    return tr("I can't find the Guest group. Please reload the permissions."), zurueck
                 ziele = [g for g in server if g is not guest] if feld("alle", 1) == "1" else [gruppe]
                 aenderungen = [(g, p, int(guest["rechte"][p].get("permvalue") or 0)) for g in ziele
                                for p in guest_fehlt(guest, g)]
                 if not aenderungen:
-                    return tr("Es fehlen keine Rechte von Guest."), zurueck
+                    return tr("No permissions of Guest are missing."), zurueck
                 titel = gruppe["name"] if len(ziele) == 1 else f"{len(ziele)} Gruppen"
                 self.bot.rechte_vormerken(aenderungen, titel)
                 namen = ", ".join(sorted({g["name"] for g, _, _ in aenderungen}))
-                text = (tr("Fehlende Rechte von „{name}“ übernommen: {anzahl} Rechte bei {namen}. Der Bot überträgt "
-                           "sie im Hintergrund an den TS-Server.", name=guest['name'], anzahl=len(aenderungen), namen=namen))
+                text = (tr("Missing permissions of “{name}” added: {count} permissions for {names}. The bot "
+                           "transfers them to the TS server in the background.", name=guest['name'], count=len(aenderungen), names=namen))
             elif was == "kopieren":
                 antwort = self.bot.q.cmd(f"{art}groupcopy", {"s" + feldname: gruppe["id"], "t" + feldname: 0,
                                                               "name": name, "type": 1})
                 neu = neue_gruppen_id(self.bot.q, art, antwort, name)
                 self.bot.gruppen_zeit = 0
-                text = tr("„{name}“ kopiert, die neue Gruppe heißt „{name2}“.", name=gruppe['name'], name2=name)
+                text = tr("“{name}” copied, the new group is called “{name2}”.", name=gruppe['name'], name2=name)
                 if not neu:
                     self.bot.rechte = None
-                    return text + tr(" Bitte die Rechte neu laden."), "/gruppen?ansicht=rechte"
+                    return text + tr(" Please reload the permissions."), "/gruppen?ansicht=rechte"
                 # Die Kopie hat genau die Rechte des Originals, deshalb muss nichts neu gelesen werden.
                 kopie = dict(gruppe, id=neu, key=gruppe["key"][0] + neu, name=name, standard=False, channel_admin=False,
                              rechte={p: dict(w) for p, w in gruppe["rechte"].items()})
@@ -711,24 +711,24 @@ class GruppenSeiten:
                 zurueck = f"/gruppen?ansicht=rechte&g={kopie['key']}"
             elif was == "umbenennen":
                 self.bot.q.cmd(f"{art}grouprename", {feldname: gruppe["id"], "name": name})
-                text = tr("„{name}“ heißt jetzt „{name2}“.", name=gruppe['name'], name2=name)
+                text = tr("“{name}” is now called “{name2}”.", name=gruppe['name'], name2=name)
                 gruppe["name"] = name
                 self.bot.gruppen_zeit = 0
             elif was == "loeschen":
                 if gruppe["standard"] or gruppe.get("channel_admin") or gruppe["name"] == self.bot.s["bot_gruppe"]:
-                    return tr("Diese Gruppe braucht der TS-Server oder der Bot, sie kann nicht gelöscht werden."), zurueck
+                    return tr("The TS server or the bot needs this group, it can't be deleted."), zurueck
                 self.bot.q.cmd(f"{art}groupdel", {feldname: gruppe["id"], "force": 1})
                 self.bot.rechte["gruppen"].remove(gruppe)
                 self.bot.gruppen_zeit = 0
-                text = tr("Gruppe „{name}“ gelöscht.", name=gruppe['name'])
+                text = tr("Group “{name}” deleted.", name=gruppe['name'])
                 zurueck = "/gruppen?ansicht=rechte"
             else:
-                return tr("Unbekannte Aktion."), zurueck
+                return tr("Unknown action."), zurueck
         except QueryError as err:
-            return tr("Hat nicht geklappt: {err}", err=err), zurueck
+            return tr("That didn't work: {error}", error=err), zurueck
         except (OSError, ValueError) as err:
-            return tr("TS-Server nicht erreichbar: {err}", err=err), zurueck
-        ereignis(tr_bot("Webseite ({name}): {inhalt}", name=self.konto["name"], inhalt=text))
+            return tr("TS server not reachable: {error}", error=err), zurueck
+        ereignis(tr_bot("Website ({name}): {content}", name=self.konto["name"], content=text))
         return text, zurueck
 
     def gruppe_icon(self, g):
@@ -740,13 +740,13 @@ class GruppenSeiten:
         """Hinweis auf den Seiten Gruppen und Channels, solange der Bot Rechte überträgt oder wenn etwas nicht ankam."""
         job = self.bot.rechte_job
         if job:
-            return lade_karte(tr("Rechte von „{titel}“ werden übertragen", titel=e(job['titel'])),
-                              tr("noch 1 Änderung") if job["offen"] == 1 else tr("noch {n} Änderungen", n=job["offen"]),
-                              tr("Etwa {sekunden} Sekunden. Du kannst trotzdem weiter einstellen und speichern, der Bot "
-                                 "arbeitet alles der Reihe nach ab.", sekunden=job["offen"] + 1), zeilen=0, sekunden=4)
+            return lade_karte(tr("Transferring permissions of “{title}”", title=e(job['titel'])),
+                              tr("1 change left") if job["offen"] == 1 else tr("{n} changes left", n=job["offen"]),
+                              tr("About {seconds} seconds. You can keep changing and saving, the bot works through "
+                                 "everything in order.", seconds=job["offen"] + 1), zeilen=0, sekunden=4)
         if self.bot.rechte_fehler:
             return (f"<p class=warn-box>{e(self.bot.rechte_fehler)} "
-                    f"{tr('Was hier steht, stimmt deshalb vielleicht nicht mehr mit dem TS-Server überein. Bitte die Rechte neu laden.')}</p>")
+                    f"{tr('So what is shown here may no longer match the TS server. Please reload the permissions.')}</p>")
         return ""
 
     def rechte_seite(self):
@@ -755,27 +755,28 @@ class GruppenSeiten:
         lese = self.bot.lese_job
         laden = "" if lese else (
             f"<form method=post action=/gruppen>{versteckt(was='rechte_lesen')}"
-            f"<button class='btn{' klein' if stand else ' primary'}'>{tr('Neu laden') if stand else tr('Rechte laden')}</button></form>")
+            f"<button class='btn{' klein' if stand else ' primary'}'>{tr('Reload') if stand else tr('Load permissions')}</button></form>")
         meldungen = ""
         if lese:
-            meldungen = lade_karte(tr("Rechte werden geladen"), lese.get("stand", ""),
-                                   tr("Eine Abfrage pro Sekunde, damit der TS-Server nicht bremst. Du kannst die Seite verlassen."),
+            meldungen = lade_karte(tr("Loading permissions"), lese.get("stand", ""),
+                                   tr("One request per second so the TS server doesn't slow down. You can leave the "
+                                      "page."),
                                    zeilen=5)
         elif self.bot.lese_fehler:
-            meldungen = f"<p class=warn-box>{tr('Laden hat nicht geklappt: {fehler}', fehler=e(self.bot.lese_fehler))}</p>"
+            meldungen = f"<p class=warn-box>{tr('Loading failed: {error}', error=e(self.bot.lese_fehler))}</p>"
         if self.bot.gruppen_assistent is not None:
             return self.gruppen_assistent_seite(meldungen)
         assistent = ("" if lese else f"<form method=post action=/gruppen>{versteckt(was='assistent_start')}"
-                     f"<button class='btn klein' title='{tr('Geht alle Gruppen einmal durch: Rechte von Guest ergänzen, freiwillig ein Icon')}'>"
-                     f"{tr('Gruppen einrichten')}</button></form>")
+                     f"<button class='btn klein' title='{tr('Goes through all groups once: add Guest permissions, optionally an icon')}'>"
+                     f"{tr('Set up groups')}</button></form>")
         if lese:
             return f"<div id=rechte>{meldungen}</div>"
         if not stand:
             return (f"<div id=rechte>{meldungen}<section class='panel leer-karte'><span class=leer-sym>{li('schild')}</span>"
-                    f"<div><h2>{tr('Rechte noch nicht geladen')}</h2><p>"
-                    f"{tr('Wie bei Discord: pro Gruppe, was sie darf und wen sie verschieben, werfen oder bannen darf. Dafür liest der Bot einmal alle Rechte vom TS-Server.')}"
+                    f"<div><h2>{tr('Permissions not loaded yet')}</h2><p>"
+                    f"{tr('Like Discord: per group, what it may do and whom it may move, kick or ban. For this the bot reads all permissions from the TS server once.')}"
                     f"</p></div><div class=knoepfe>{laden}</div><p class='hint u-m0'>"
-                    f"{tr('Dauert etwa eine halbe Minute, die Seite darf zu.')}</p></section></div>")
+                    f"{tr('Takes about half a minute, you can close the page.')}</p></section></div>")
         alle, server, guest, admin = self.rechte_teile()
         gruppen = stand["gruppen"]
         wahl = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("g") or [""])[0]
@@ -783,32 +784,32 @@ class GruppenSeiten:
 
         def eintrag(g):
             if g["geschuetzt"] == "trenner":
-                return f"<hr class=trenner title='{tr('Trenner aus dem TS-Programm')}'>"
+                return f"<hr class=trenner title='{tr('Separator from the TS program')}'>"
             ic = icon(self.gruppe_icon(g))
             if g["geschuetzt"]:
-                return f"<span class=zu title='{tr('Verwaltet der Bot')}'>{ic}<span>{e(g['name'])}</span><small>Bot</small></span>"
+                return f"<span class=zu title='{tr('Managed by the bot')}'>{ic}<span>{e(g['name'])}</span><small>Bot</small></span>"
             an = " class=on aria-current=page" if g is gruppe else ""
             return f"<a href='/gruppen?ansicht=rechte&g={g['key']}'{an}>{ic}<span>{e(g['name'])}</span></a>"
 
         raenge = [g for g in gruppen if g["geschuetzt"] == "rang"]
-        rang_zeile = (f"<span class=zu title='{tr('Kopien von Guest, die vergibt nur der Bot')}'>{icon('rang1')}<span>"
-                      f"{tr('{n} Ränge', n=len(raenge))}</span><small>{tr('wie Guest')}</small></span>" if raenge else "")
-        liste = f"<span class=lbl2>{tr('Servergruppen nach Rangfolge')}</span>"
+        rang_zeile = (f"<span class=zu title='{tr('Copies of Guest, only the bot assigns them')}'>{icon('rang1')}<span>"
+                      f"{tr('{n} ranks', n=len(raenge))}</span><small>{tr('like Guest')}</small></span>" if raenge else "")
+        liste = f"<span class=lbl2>{tr('Server groups by hierarchy')}</span>"
         for i, st in enumerate(self.stufen_von(server, "i_channel_join_power")):
-            liste += (f"<div class=gl-st><span class=gl-n title='{tr('Stufe {n}', n=i + 1)}'>{i + 1}</span><div>"
+            liste += (f"<div class=gl-st><span class=gl-n title='{tr('Level {n}', n=i + 1)}'>{i + 1}</span><div>"
                       + "".join(eintrag(x) for x in st) + (rang_zeile if any(x["standard"] for x in st) else "") + "</div></div>")
         weitere = [g for g in gruppen if g["art"] == "Server" and g["geschuetzt"] and g["geschuetzt"] != "rang"]
         if weitere:
-            liste += f"<span class=lbl2>{tr('Verwaltet der Bot')}</span>" + "".join(eintrag(g) for g in weitere)
-        liste += f"<span class=lbl2>{tr('Channelgruppen')}</span>" + "".join(eintrag(g) for g in gruppen if g["art"] == "Channel")
+            liste += f"<span class=lbl2>{tr('Managed by the bot')}</span>" + "".join(eintrag(g) for g in weitere)
+        liste += f"<span class=lbl2>{tr('Channel groups')}</span>" + "".join(eintrag(g) for g in gruppen if g["art"] == "Channel")
         band = self.uebertragen_band()
-        rechts = self.rolle(gruppe, alle, server, guest, admin) if gruppe else f"<p class=muted>{tr('Keine Gruppen gefunden.')}</p>"
+        rechts = self.rolle(gruppe, alle, server, guest, admin) if gruppe else f"<p class=muted>{tr('No groups found.')}</p>"
         rangfolge = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("ansicht") or [""])[0] == "rangfolge"
         g_param = f"g={gruppe['key']}&" if gruppe else ""
         tabs = ""
         kopf = (f"<div class=kopfzeile><div class=kopf-links>{tabs}{assistent}</div><form method=post action=/gruppen class=neu-laden>"
-                f"{versteckt(was='rechte_lesen')}<span class=dim>{tr('Rechte geladen um {zeit}', zeit=uhrzeit(stand['zeit']))} · </span>"
-                f"<button class=linkknopf>{tr('neu laden')}</button></form></div>")
+                f"{versteckt(was='rechte_lesen')}<span class=dim>{tr('Permissions loaded at {time}', time=uhrzeit(stand['zeit']))} · </span>"
+                f"<button class=linkknopf>{tr('reload')}</button></form></div>")
         if rangfolge:
             return f"<div id=rechte>{meldungen}{band}{kopf}{self.rangfolge_seite()}</div>"
         return (f"<div id=rechte>{meldungen}{band}{kopf}<div class=raster-kanal><nav class='panel rollen gliste' "
@@ -822,31 +823,32 @@ class GruppenSeiten:
         ist_server = g["art"] == "Server"
         mitglieder = len([m for m in ((self.bot.gruppen_stand or {}).get("mitglieder") or {}).get(g["id"], [])
                           if m.get("cldbid")]) if ist_server else None
-        art = tr("Servergruppe") if ist_server else tr("Channelgruppe")
+        art = tr("Server group") if ist_server else tr("Channel group")
         if g["standard"]:
-            art += tr(", bekommt jeder Neue") if ist_server else tr(", hat jeder in Channels ohne andere Channelgruppe")
+            art += tr(", every newcomer gets it") if ist_server else tr(", everyone in channels without another channel "
+                                                                    "group has it")
         stufen = self.stufen_von(server, "i_channel_join_power")
         stufe = next((i for i, s in enumerate(stufen) if g in s), None)
         unter = [x for i, s in enumerate(stufen) for x in s if stufe is not None and i > stufe]
         if mitglieder is not None:
-            info = art + " · " + (tr("1 Person") if mitglieder == 1 else tr("{n} Leute", n=mitglieder))
+            info = art + " · " + (tr("1 person") if mitglieder == 1 else tr("{n} people", n=mitglieder))
         else:
             info = art
         if stufe is not None:
-            info += " · " + tr("Stufe {n} von {max}", n=stufe + 1, max=len(stufen))
+            info += " · " + tr("Level {n} of {max}", n=stufe + 1, max=len(stufen))
         loeschbar = not (g["standard"] or g.get("channel_admin") or g["name"] == self.bot.s["bot_gruppe"])
-        menue = (f"<details class='menu rolle-menue'><summary class='ibtn ohne' aria-label='{tr('Mehr zu {name}', name=e(g['name']))}'>"
+        menue = (f"<details class='menu rolle-menue'><summary class='ibtn ohne' aria-label='{tr('More about {name}', name=e(g['name']))}'>"
                  f"{li('punkte')}</summary><div class=pop>"
                  f"<div class=row><input type=text name=name form=g-umbenennen maxlength=30 value='{e(g['name'])}' "
-                 f"aria-label='{tr('Neuer Name')}' required><button class=btn form=g-umbenennen>{tr('Umbenennen')}</button></div>"
-                 f"<div class=row><input type=text name=name form=g-kopieren maxlength=30 placeholder='{tr('Name der Kopie')}' "
-                 f"aria-label='{tr('Name der Kopie')}' required><button class=btn form=g-kopieren>{tr('Kopieren')}</button></div>"
-                 + (f"<button class='btn leise gefahr' form=g-loeschen>{li('x')}{tr('Löschen, auch im TeamSpeak')}</button>"
+                 f"aria-label='{tr('New name')}' required><button class=btn form=g-umbenennen>{tr('Rename')}</button></div>"
+                 f"<div class=row><input type=text name=name form=g-kopieren maxlength=30 placeholder='{tr('Name of the copy')}' "
+                 f"aria-label='{tr('Name of the copy')}' required><button class=btn form=g-kopieren>{tr('Copy')}</button></div>"
+                 + (f"<button class='btn leise gefahr' form=g-loeschen>{li('x')}{tr('Delete, also in TeamSpeak')}</button>"
                     if loeschbar else "")
                  + "</div></details>")
         aussen = (f"<form id=g-umbenennen method=post action=/gruppen>{versteckt(was='umbenennen', g=g['key'])}</form>"
                   f"<form id=g-kopieren method=post action=/gruppen>{versteckt(was='kopieren', quelle=g['key'])}</form>"
-                  f"<form id=g-loeschen method=post action=/gruppen data-frage='{tr('Diese Gruppe wirklich löschen? Alle, die sie haben, verlieren sie.')}'>"
+                  f"<form id=g-loeschen method=post action=/gruppen data-frage='{tr('Really delete this group? Everyone who has it loses it.')}'>"
                   f"{versteckt(was='loeschen', g=g['key'])}</form>"
                   f"<form id=g-guest-0 method=post action=/gruppen>{versteckt(was='guest_rechte', g=g['key'], alle='0')}</form>"
                   f"<form id=g-guest-1 method=post action=/gruppen>{versteckt(was='guest_rechte', g=g['key'], alle='1')}</form>")
@@ -854,7 +856,7 @@ class GruppenSeiten:
                 f"<small class=dim>{e(info)}</small></div>{menue}</div>")
         if g["geschuetzt"]:
             return (f"<section class='panel flach'><div class=kanal-kopf>{kopf}<p class='hint u-m0'>"
-                    f"{tr('Diese Gruppe richtet der Bot selbst ein (Ränge bzw. eigene Räume). Hier lässt sie sich nicht ändern.')}"
+                    f"{tr('The bot sets up this group itself (ranks or own rooms). It can’t be changed here.')}"
                     f"</p></div></section>{aussen}")
 
         def reihe(titel, hilfe, ctrl):
@@ -878,9 +880,9 @@ class GruppenSeiten:
             chips = "".join(
                 f"<label class=lchip><input type=checkbox name=ziel_{key} value='{' '.join(z['key'] for z in s)}'"
                 f"{' data-unter=1' if all(z in unter for z in s) else ''}{' checked' if s[0]['key'] in jetzt else ''}>"
-                f"{e(' · '.join(z['name'] for z in s))}{' + ' + tr('Ränge') if any(z['standard'] for z in s) else ''}</label>"
+                f"{e(' · '.join(z['name'] for z in s))}{' + ' + tr('Ranks') if any(z['standard'] for z in s) else ''}</label>"
                 for s in ziel_stufen.values())
-            leute.append(reihe(tr(text), tr("Wen? Wer darunter steht, ist mit drin.") if key == "verschieben" else "",
+            leute.append(reihe(tr(text), tr("Whom? Everyone below is included.") if key == "verschieben" else "",
                                f"<div class=lchips data-leiter=runter data-ziel={key}>{chips}</div>"))
             if jetzt:
                 kann.append((tr(verb), [x["name"] for x in server if x["key"] in jetzt]))
@@ -892,20 +894,20 @@ class GruppenSeiten:
             for perm, text in DATEI_GRENZEN:
                 p = g["rechte"].get(perm) or {}
                 wert = "" if p.get("permvalue", "-1") == "-1" else p.get("permvalue", "")
-                dateien.append(reihe(tr(text), tr("Leer heißt ohne Grenze, 0 heißt gar nichts.") if perm == DATEI_GRENZEN[0][0] else "",
+                dateien.append(reihe(tr(text), tr("Empty means no limit, 0 means nothing at all.") if perm == DATEI_GRENZEN[0][0] else "",
                                      f"<span class=mb><input type=text inputmode=numeric class=i-s name=grenze_{perm} "
                                      f"value='{e(wert)}' placeholder=∞ aria-label='{e(tr(text))} (MB)'><span>MB</span></span>"
                                      + versteckt(**{f"grenze_{perm}_vorher": wert})))
         if g.get("channel_admin"):
-            vergeben = reihe(tr("Wer darf „{name}“ vergeben", name=e(g['name'])), tr("Fest eingestellt, damit niemand sonst Channel Admin "
-                             "verteilt."), f"<span class=pill>{li('schloss')}{tr('nur Admins')}</span>")
+            vergeben = reihe(tr("Who may assign “{name}”", name=e(g['name'])), tr("Fixed so that nobody else hands out "
+                                                                                     "Channel Admin."), f"<span class=pill>{li('schloss')}{tr('admins only')}</span>")
         else:
             jetzt = recht_wert(g, VERGEBEN_RECHTE[0])
-            optionen = self.vergeben_optionen(server) + [(SCHUTZ_NUR_BOT, tr("Nur hier auf der Webseite"))]
+            optionen = self.vergeben_optionen(server) + [(SCHUTZ_NUR_BOT, tr("Only here on the website"))]
             gewaehlt = next(w for w, _ in optionen if w >= min(jetzt, SCHUTZ_NUR_BOT))
             auswahl = "".join(f"<option value={w}{' selected' if w == gewaehlt else ''}>{e(t)}</option>" for w, t in optionen)
-            vergeben = reihe(tr("Wer darf „{name}“ vergeben", name=e(g['name'])), tr("Im TeamSpeak-Programm geben und wegnehmen."),
-                             f"<select class='dd l' name=vergeben aria-label='{tr('Wer darf diese Gruppe vergeben')}'>{auswahl}</select>"
+            vergeben = reihe(tr("Who may assign “{name}”", name=e(g['name'])), tr("Give and take in the TeamSpeak program."),
+                             f"<select class='dd l' name=vergeben aria-label='{tr('Who may assign this group')}'>{auswahl}</select>"
                              + versteckt(vergeben_vorher=gewaehlt))
 
         warnung = ""
@@ -917,40 +919,40 @@ class GruppenSeiten:
                 return f"<button class=btn form=g-guest-{alle_}>{text}</button>"
 
             if fehlt:
-                kurz = (tr("{name} fehlt 1 Recht von {guest}.", name=e(g["name"]), guest=e(guest["name"])) if len(fehlt) == 1 else
-                        tr("{name} fehlen {n} Rechte von {guest}.", name=e(g["name"]), n=len(fehlt), guest=e(guest["name"])))
+                kurz = (tr("{name} lacks 1 permission of {guest}.", name=e(g["name"]), guest=e(guest["name"])) if len(fehlt) == 1 else
+                        tr("{name} lacks {n} permissions of {guest}.", name=e(g["name"]), n=len(fehlt), guest=e(guest["name"])))
                 warnung = (f"<div class=warn-box><p><b>{kurz}</b> "
-                           f"{tr('Wer sie bekommt, verliert {guest} und sieht sonst z. B. niemanden mehr.', guest=e(guest['name']))}"
-                           f"</p><div class=knoepfe>{knopf(tr('Rechte von {guest} übernehmen', guest=e(guest['name'])), '0')}"
-                           + (knopf(tr("Bei allen {anzahl} übernehmen", anzahl=len(andere)), "1") if len(andere) > 1 else "")
+                           f"{tr('Whoever gets it loses {guest} and otherwise can’t see anyone, for example.', guest=e(guest['name']))}"
+                           f"</p><div class=knoepfe>{knopf(tr('Apply the permissions of {guest}', guest=e(guest['name'])), '0')}"
+                           + (knopf(tr("Apply to all {count}", count=len(andere)), "1") if len(andere) > 1 else "")
                            + "</div></div>")
 
-        und = lambda n: (", ".join(n[:-1]) + " " + tr("und") + " " + n[-1]) if len(n) > 1 else (n[0] if n else "")
+        und = lambda n: (", ".join(n[:-1]) + " " + tr("and") + " " + n[-1]) if len(n) > 1 else (n[0] if n else "")
         satz = f"<b>{e(g['name'])}</b>"
-        satz += tr(" steht auf Stufe {stufe} von {anzahl}. ", stufe=stufe + 1, anzahl=len(stufen)) if stufe is not None else ". "
+        satz += tr(" is on level {level} of {count}. ", level=stufe + 1, count=len(stufen)) if stufe is not None else ". "
         # Gleiche Ziele zusammenfassen: „Darf A und B verschieben und aus dem Channel werfen.“ statt zwei Sätzen.
         gleich = {}
         for verb, n in kann:
             gleich.setdefault(tuple(n), []).append(verb)
-        satz += (" ".join(tr("Darf {wen} {was}.", wen=e(und(list(n))), was=und(verben)) for n, verben in gleich.items()) if kann else
-                 tr("Darf niemanden verschieben, werfen oder bannen."))
+        satz += (" ".join(tr("May {what} {whom}.", whom=e(und(list(n))), what=und(verben)) for n, verben in gleich.items()) if kann else
+                 tr("May not move, kick or ban anyone."))
         an = [tr(t) for k, t, b, r in schalter_liste if schalter_an(g, r)]
         if an:
-            satz += " " + tr("Dazu: {was}.", was=e(und(an)))
-        schnell = {tr("Wie Guest"): {"schalter": [], "ziele": []},
-                   tr("Mitglied"): {"schalter": ["anstupsen", "channel_kurz"], "ziele": []},
+            satz += " " + tr("Also: {what}.", what=e(und(an)))
+        schnell = {tr("Like Guest"): {"schalter": [], "ziele": []},
+                   tr("Member"): {"schalter": ["anstupsen", "channel_kurz"], "ziele": []},
                    "Moderator": {"schalter": ["anstupsen", "prio", "channel_kurz", "bearbeiten", "alle_sehen"],
                                  "ziele": ["verschieben", "werfen_channel"]},
-                   tr("Alles"): {"schalter": [k for k, _, _, _ in SERVER_SCHALTER], "ziele": [k for k, *_ in ZIEL_RECHTE]}}
+                   tr("Everything"): {"schalter": [k for k, _, _, _ in SERVER_SCHALTER], "ziele": [k for k, *_ in ZIEL_RECHTE]}}
         schnellwahl = ("" if not ist_server else
-                       f"<div class=vorlagen><span class=dim>{tr('Schnellwahl')}</span><div class=seg data-gschnell>"
+                       f"<div class=vorlagen><span class=dim>{tr('Quick pick')}</span><div class=seg data-gschnell>"
                        + "".join(f"<button type=button data-gvorlage='{e(json.dumps(v))}'>{t}</button>" for t, v in schnell.items())
-                       + f"<button type=button data-gvorlage='{{}}'>{tr('Eigene')}</button></div></div>")
+                       + f"<button type=button data-gvorlage='{{}}'>{tr('Custom')}</button></div></div>")
         oben = (f"<div class=kanal-kopf>{kopf}{warnung}<div class=satz>{li('info')}<p>{satz}</p></div>{schnellwahl}</div>")
-        teile = [f"<div class=reihen-kopf>{tr('Leute')}</div>{''.join(leute)}" if leute else "",
-                 f"<div class=reihen-kopf>{'Channels' if ist_server else tr('Im Channel')}</div>{''.join(channels)}" if channels else "",
-                 f"<div class=reihen-kopf>{tr('Dateien')}</div>{''.join(dateien)}" if dateien else "",
-                 f"<div class=reihen-kopf>{tr('Vergeben')}</div>{vergeben}"]
+        teile = [f"<div class=reihen-kopf>{tr('People')}</div>{''.join(leute)}" if leute else "",
+                 f"<div class=reihen-kopf>{'Channels' if ist_server else tr('In the channel')}</div>{''.join(channels)}" if channels else "",
+                 f"<div class=reihen-kopf>{tr('Files')}</div>{''.join(dateien)}" if dateien else "",
+                 f"<div class=reihen-kopf>{tr('Assigning')}</div>{vergeben}"]
         return (f"<form method=post action=/gruppen class='panel flach gruppen-form' data-entwurf>"
                 f"{versteckt(was='speichern', g=g['key'])}{oben}<div class=reihen>{''.join(teile)}</div></form>{aussen}")
 
@@ -975,68 +977,70 @@ class GruppenSeiten:
         fest, stufen = self.rangfolge_teile()
         if not self.bot.kanal_rechte:
             return (f"<section class='panel leer-karte'><span class=leer-sym>{li('schild')}</span><div><h2>"
-                    f"{tr('Erst die Rechte der Channels laden')}</h2><p>"
-                    f"{tr('Die Rangfolge stellt auch die Channels passend ein. Dafür braucht der Bot ihre Rechte.')}</p></div>"
+                    f"{tr('Load the channel permissions first')}</h2><p>"
+                    f"{tr('The hierarchy also adjusts the channels. For that the bot needs their permissions.')}</p></div>"
                     f"<div class=knoepfe><form method=post action=/channels>{versteckt(was='lesen')}"
-                    f"<button class='btn primary'>{tr('Rechte laden')}</button></form></div></section>")
+                    f"<button class='btn primary'>{tr('Load permissions')}</button></form></div></section>")
 
         def chip(g, gesperrt=False):
             name = e(g["name"])
             if gesperrt:
-                wo = tr("Steht immer ganz unten") if g["standard"] else tr("Steht immer ganz oben")
+                wo = tr("Always at the very bottom") if g["standard"] else tr("Always at the very top")
                 return f"<span class='rchip fest' data-key={g['key']} title='{wo}'>{li('schloss')}{icon(self.gruppe_icon(g))}{name}</span>"
             return (f"<span class=rchip draggable=true data-key={g['key']} tabindex=0>{li('griff')}{icon(self.gruppe_icon(g))}"
-                    f"{name}<button type=button class='ibtn ohne' data-stufenmenue aria-label='{tr('{name} verschieben', name=name)}'>"
+                    f"{name}<button type=button class='ibtn ohne' data-stufenmenue aria-label='{tr('Move {name}', name=name)}'>"
                     f"{li('punkte')}</button></span>")
 
         oben = (f"<li class='kkarte stk fest'><span class=st-n>{li('schloss')}</span><div class=st-chips>"
-                + "".join(chip(g, True) for g in fest) + f"</div><span class=st-info>{tr('dürfen immer alles')}</span></li>") if fest else ""
+                + "".join(chip(g, True) for g in fest) + f"</div><span class=st-info>{tr('may always do everything')}</span></li>") if fest else ""
         zeilen = []
         for i, st in enumerate(stufen):
             raenge = any(g["standard"] for g in st)
             zeilen.append(f"<li class='kkarte stk' data-stufe><span class=st-n>{i + 1}</span><div class=st-chips>"
                           + "".join(chip(g, g["standard"]) for g in st)
-                          + (f"<span class='rchip zu'>{icon('rang1')}{tr('Ränge')}</span>" if raenge else "")
-                          + f"</div><span class=st-info>{tr('Standard für Neue und alle Ränge') if raenge else ''}</span></li>")
+                          + (f"<span class='rchip zu'>{icon('rang1')}{tr('Ranks')}</span>" if raenge else "")
+                          + f"</div><span class=st-info>{tr('Default for newcomers and all ranks') if raenge else ''}</span></li>")
         wert = e(json.dumps([[g["key"] for g in st] for st in stufen], separators=(",", ":")))
-        erklaer = [(tr("Reinkommen und Hochladen"), tr("Darf eine Stufe in einen Channel, dürfen alle darüber auch.")),
-                   (tr("Verschieben, Werfen, Bannen"), tr("Geht nur bei Leuten auf tieferen Stufen. Wer gleich hoch steht, kann "
-                    "sich nicht gegenseitig rauswerfen.")),
-                   (tr("Gleiche Stufe"), tr("Dürfen bei Channels dasselbe, sonst bleiben sie verschieden.")),
-                   (tr("Beim Speichern"), tr("Der Bot rechnet alle Zahlen neu. Channels gelten ab derselben Stufe wie vorher.")),
-                   (tr("Fest oben und unten"), tr("Wer überall hindarf, steht oben. Guest und die Ränge stehen unten."))]
-        rechts = (f"<section class='panel flach'><div class=ph><h2>{tr('So wirkt die Rangfolge')}</h2></div><div class=reihen>"
+        erklaer = [(tr("Joining and uploading"), tr("If a level may enter a channel, everyone above may too.")),
+                   (tr("Move, kick, ban"), tr("Only works on people on lower levels. Groups on the same "
+                                                          "level can't kick each other.")),
+                   (tr("Same level"), tr("Same rights for channels, otherwise they stay different.")),
+                   (tr("When saving"), tr("The bot recalculates all numbers. Channels apply from the same level "
+                                             "as before.")),
+                   (tr("Fixed at top and bottom"), tr("Groups that may go everywhere are at the top. Guest and the ranks "
+                                                  "are at the bottom."))]
+        rechts = (f"<section class='panel flach'><div class=ph><h2>{tr('How the hierarchy works')}</h2></div><div class=reihen>"
                   + "".join(f"<div class=reihe><div class=txt><b>{b}</b><small>{t}</small></div></div>" for b, t in erklaer)
                   + "</div></section>")
         return (f"<div class=gleich><form method=post action=/gruppen class='panel flach rangfolge' data-entwurf>"
                 f"{versteckt(was='rangfolge')}<input class=still type=text name=stufen value='{wert}' tabindex=-1 aria-hidden=true>"
-                f"<div class=ph><h2>{tr('Rangfolge')}</h2><span class=count>{tr('{n} Stufen · ziehen oder ⋮ zum Verschieben', n=len(stufen))}"
+                f"<div class=ph><h2>{tr('Hierarchy')}</h2><span class=count>{tr('{n} levels · drag or ⋮ to move', n=len(stufen))}"
                 f"</span></div><ol class='kliste stufen-liste'>{oben}{''.join(zeilen)}</ol></form>"
                 f"<div class=spalte>{rechts}</div></div>")
 
     def rangfolge_speichern(self, roh):
         """Neue Rangfolge: prüfen, alle Zahlen rechnen (rechte.rangfolge_rechnen) und im Hintergrund übertragen."""
         if not self.bot.kanal_rechte:
-            return tr("Bitte erst die Rechte der Channels laden.")
+            return tr("Please load the channel permissions first.")
         alle, server, guest, _ = self.rechte_teile()
         fest, jetzt = self.rangfolge_teile()
         erwartet = {g["key"] for st in jetzt for g in st}
         try:
             stufen = [[str(k) for k in st] for st in json.loads((roh.get("stufen") or ["[]"])[0]) if st]
         except (ValueError, TypeError):
-            return tr("Die Rangfolge kam nicht richtig an. Bitte die Seite neu laden.")
+            return tr("The hierarchy did not arrive properly. Please reload the page.")
         flach = [k for st in stufen for k in st]
         if sorted(flach) != sorted(erwartet) or len(flach) != len(set(flach)):
-            return tr("Die Gruppen haben sich inzwischen geändert. Bitte die Rechte neu laden.")
+            return tr("The groups have changed in the meantime. Please reload the permissions.")
         if guest is not None and guest["key"] not in stufen[-1]:
-            return tr("„{name}“ muss ganz unten stehen.", name=guest['name'])
+            return tr("“{name}” has to be at the very bottom.", name=guest['name'])
         kanaele = self.bot.kanal_rechte["kanaele"]
         raum = next((g["key"] for g in self.bot.rechte["gruppen"] if g["geschuetzt"] == "raum"), None)
         soll = rangfolge_rechnen(stufen, alle, kanaele, [g["key"] for g in fest], raum=raum)
         fehler = rangfolge_pruefen(stufen, soll, alle, kanaele, [g["key"] for g in fest])
         if fehler:
-            log(tr_bot("Rangfolge nicht gespeichert: {fehler}", fehler="; ".join(fehler[:5])))
-            return tr("Nicht gespeichert: Die Rechnung passt nicht (Details in der Konsole). Bitte melde das.")
+            log(tr_bot("Hierarchy not saved: {error}", error="; ".join(fehler[:5])))
+            return tr("Not saved: the calculation doesn't add up (details in the console). Please report this.")
         # Die Ränge sind Kopien von Guest und bekommen dieselben Werte
         if guest is not None:
             for r in (g for g in self.bot.rechte["gruppen"] if g["geschuetzt"] == "rang"):
@@ -1052,9 +1056,9 @@ class GruppenSeiten:
                 elif w is not None and (ist is None or ist.get("permvalue") != str(w) or ist.get("permnegated") == "1"):
                     aenderungen.append((ziel, perm, w))
         if not aenderungen:
-            return tr("Nichts geändert.")
+            return tr("Nothing changed.")
         self.bot.rechte_vormerken(aenderungen, "Rangfolge")
         n = len(aenderungen)
-        return (tr("Rangfolge gespeichert (1 Änderung an Gruppen und Channels). Der Bot überträgt sie im Hintergrund.")
-                if n == 1 else tr("Rangfolge gespeichert ({n} Änderungen an Gruppen und Channels). Der Bot überträgt sie im "
-                                  "Hintergrund, eine pro Sekunde.", n=n))
+        return (tr("Hierarchy saved (1 change to groups and channels). The bot transfers it in the background.")
+                if n == 1 else tr("Hierarchy saved ({n} changes to groups and channels). The bot transfers them in "
+                                  "the background, one per second.", n=n))

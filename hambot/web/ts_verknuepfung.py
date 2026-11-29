@@ -51,51 +51,51 @@ class TsVerknuepfung:
                 k.pop("ts_uid", None)
                 k.pop("ts_name", None)
                 save_settings(self.bot.s)
-            ereignis(tr_bot("Webseite ({name}): Verknüpfung mit TeamSpeak getrennt.", name=k["name"]))
-            return tr("Verknüpfung mit TeamSpeak getrennt.")
+            ereignis(tr_bot("Website ({name}): Link with TeamSpeak removed.", name=k["name"]))
+            return tr("Link with TeamSpeak removed.")
         if was == "ts_code":
             jetzt = time.time()
             gesendet = [t for t in daten.get("ts_gesendet", []) if jetzt - t < 900]
             if len(gesendet) >= SCHICKEN_HOECHSTENS:
-                return tr("Bitte warte ein paar Minuten, bevor du den nächsten Code anforderst.")
+                return tr("Please wait a few minutes before you request the next code.")
             clid = str(form.get("clid", ""))
             person = next((p for p in self.ts_leute_online() if p[0] == clid), None)
             if person is None or self.bot.q is None:
-                return tr("Diese Person ist gerade nicht online. Bitte nochmal wählen.")
+                return tr("This person is not online right now. Please choose again.")
             try:
                 info = (self.bot.q.cmd("clientinfo", {"clid": clid}) or [{}])[0]
                 uid = str(info.get("client_unique_identifier") or "")
                 if not uid:
-                    return tr("Der TS-Server hat die Identität nicht verraten. Bitte nochmal versuchen.")
+                    return tr("The TS server did not reveal the identity. Please try again.")
                 code = f"{secrets.randbelow(10 ** 6):06d}"
                 self.bot.q.cmd("sendtextmessage", {"targetmode": 1, "target": clid,
-                                                   "msg": tr_bot("Code zum Verknüpfen mit „{name}“: {code}. Warst du das "
-                                                                 "nicht? Einfach ignorieren.", name=k["name"], code=code)})
+                                                   "msg": tr_bot("Code to link with “{name}”: {code}. Wasn't you? "
+                                                                 "Just ignore it.", name=k["name"], code=code)})
             except (QueryError, OSError, ValueError) as err:
-                return tr("Konnte die Nachricht nicht schicken: {fehler}", fehler=err)
+                return tr("Could not send the message: {error}", error=err)
             daten["ts_gesendet"] = gesendet + [jetzt]
             daten["ts_link"] = {"uid": uid, "name": person[1], "hash": _hash(code), "bis": jetzt + CODE_MINUTEN * 60,
                                 "fehler": 0}
-            return tr("Code an „{name}“ geschickt.", name=person[1])
+            return tr("Code sent to “{name}”.", name=person[1])
         if was == "ts_verknuepfen":
             link = daten.get("ts_link")
             if not link or link["bis"] < time.time() or link["fehler"] >= CODE_VERSUCHE:
                 daten.pop("ts_link", None)
-                return tr("Der Code ist abgelaufen. Bitte einen neuen anfordern.")
+                return tr("The code has expired. Please request a new one.")
             if not hmac.compare_digest(link["hash"], _hash(form.get("code", ""))):
                 link["fehler"] += 1
                 time.sleep(1)
-                return tr("Der Code stimmt nicht.")
+                return tr("The code is wrong.")
             daten.pop("ts_link", None)
             with SPERRE:
                 k.update(ts_uid=link["uid"], ts_name=link["name"])
                 save_settings(self.bot.s)
-            ereignis(tr_bot("Webseite ({name}): mit der TeamSpeak-Identität „{ts}“ verknüpft.", name=k["name"], ts=link["name"]))
-            return tr("Mit „{name}“ verknüpft.", name=link["name"])
+            ereignis(tr_bot("Website ({name}): linked with the TeamSpeak identity “{ts}”.", name=k["name"], ts=link["name"]))
+            return tr("Linked with “{name}”.", name=link["name"])
         if was == "ts_abbrechen":
             daten.pop("ts_link", None)
             return ""
-        return tr("Unbekannte Aktion.")
+        return tr("Unknown action.")
 
     # --- Passwort vergessen (ohne Anmeldung) ---
 
@@ -116,7 +116,7 @@ class TsVerknuepfung:
         if name and not zu_oft and self.bot.s["sicherheit"].get("ts_reset", True):
             threading.Thread(target=self.vergessen_schicken, args=(name,), daemon=True).start()
         elif zu_oft:
-            log(tr_bot("Webseite: Zu viele Anfragen „Passwort vergessen“ (Adresse {ip}, Konto „{name}“).", ip=ip, name=name))
+            log(tr_bot("Website: Too many “forgot password” requests (address {ip}, account “{name}”).", ip=ip, name=name))
         return self.antwort(200, self.login_seite(name=name, modus="gesendet"))
 
     def vergessen_schicken(self, name):
@@ -136,17 +136,17 @@ class TsVerknuepfung:
         try:
             for clid in clids:
                 q.cmd("sendtextmessage", {"targetmode": 1, "target": clid,
-                                          "msg": tr_bot("Dein Code für die Webseite: {code}. Gilt 15 Minuten. Warst du "
-                                                        "das nicht? Einfach ignorieren.", code=code)})
+                                          "msg": tr_bot("Your code for the website: {code}. Valid for 15 minutes. "
+                                                        "Wasn't you? Just ignore it.", code=code)})
         except (QueryError, OSError, ValueError) as err:
-            log(tr_bot("Webseite: Code für „{name}“ ließ sich nicht schicken: {fehler}", name=konto["name"], fehler=err))
+            log(tr_bot("Website: The code for “{name}” could not be sent: {error}", name=konto["name"], error=err))
             return
-        ereignis(tr_bot("Webseite: Code zum Zurücksetzen per TeamSpeak an „{name}“ geschickt.", name=konto["name"]))
+        ereignis(tr_bot("Website: Reset code sent via TeamSpeak to “{name}”.", name=konto["name"]))
 
 
 def ts_zeile(konto):
     """Kurzer Text, ob ein Konto verknüpft ist (für Karten)."""
-    return " · " + tr("mit TS verknüpft") if konto.get("ts_uid") else ""
+    return " · " + tr("linked with TS") if konto.get("ts_uid") else ""
 
 
 def ts_name(konto):

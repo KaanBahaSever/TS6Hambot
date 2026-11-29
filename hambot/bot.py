@@ -69,7 +69,7 @@ class Bot(Koeder):
         self.raum_vorher = {}        # clid -> Channel vor dem Knopf-Channel
         self.chat_sperre = threading.Lock()  # für channel_nachricht
         # Verbindung zum TS-Server, für die Webseite: verbunden oder nicht, seit wann, warum nicht, mit welcher Adresse
-        self.verbindung = {"verbunden": False, "seit": time.time(), "grund": tr_bot("Noch nicht verbunden."), "adresse": ""}
+        self.verbindung = {"verbunden": False, "seit": time.time(), "grund": tr_bot("Not connected yet."), "adresse": ""}
         self.wecker = threading.Event()  # weckt die Hauptschleife früher, z. B. nach einer neuen Adresse
         self.wechsel = False             # neue Adresse eingetragen: Verbindung neu aufbauen
         self.ts_icon_ids = None          # IDs der eigenen Icons im TeamSpeak, sobald der Assistent der Ränge sie las
@@ -125,10 +125,10 @@ class Bot(Koeder):
                 self.q.cmd("servergroupaddperm", {"sgid": g["sgid"], "permsid": "b_group_is_permanent", "permvalue": 1,
                                                   "permnegated": 0, "permskip": 0})
                 g["savedb"] = "1"
-                ereignis(tr_bot("Ränge: „{name}“ behält ihre Mitglieder jetzt auch nach dem Verlassen.", name=g.get('name', '')))
+                ereignis(tr_bot("Ranks: “{name}” now keeps its members after they leave.", name=g.get('name', '')))
             except QueryError as e:
-                self.warn_once(f"rang-dauerhaft-{g['sgid']}", tr_bot("Ränge: Konnte „{name}“ nicht auf dauerhaft "
-                                                                     "stellen ({e}).", name=g.get('name', ''), e=e))
+                self.warn_once(f"rang-dauerhaft-{g['sgid']}", tr_bot("Ranks: Could not make “{name}” permanent "
+                                                                     "({error}).", name=g.get('name', ''), error=e))
 
     def update_gruppen(self, force=False):
         """Gruppen, ihre Mitglieder und die Server-Infos ändern sich selten: nur alle paar Minuten holen."""
@@ -159,7 +159,7 @@ class Bot(Koeder):
             self.q.cmd("clientmove", {"clid": client["clid"], "cid": cid})
             return True
         except QueryError as e:
-            log(tr_bot("Konnte {client_nickname} nicht verschieben: {e}", client_nickname=client.get('client_nickname'), e=e))
+            log(tr_bot("Could not move {client_nickname}: {error}", client_nickname=client.get('client_nickname'), error=e))
             return False
 
     def nachricht(self, client, text):
@@ -168,7 +168,7 @@ class Bot(Koeder):
         try:
             self.q.cmd("sendtextmessage", {"targetmode": 1, "target": client["clid"], "msg": text})
         except QueryError as e:
-            log(tr_bot("Konnte {client_nickname} keine Nachricht schicken: {e}", client_nickname=client.get('client_nickname'), e=e))
+            log(tr_bot("Could not send {client_nickname} a message: {error}", client_nickname=client.get('client_nickname'), error=e))
 
     def name_wechseln(self, name):
         """
@@ -197,8 +197,8 @@ class Bot(Koeder):
                 neu = self.name_wechseln(name)
             except QueryError as e:
                 # Die Nachricht geht trotzdem raus, nur eben unter dem bisherigen Namen.
-                self.warn_once(f"name-{e.code}", tr_bot("Konnte den Namen der Web Query nicht auf „{name}“ ändern "
-                                                        "({e}). Nachrichten kommen unter „{alt}“.", name=name, e=e, alt=alt or 'serveradmin'))
+                self.warn_once(f"name-{e.code}", tr_bot("Could not change the Web Query name to “{name}” ({error}). "
+                                                        "Messages come from “{old}”.", name=name, error=e, old=alt or 'serveradmin'))
         try:
             yield
         finally:
@@ -220,7 +220,7 @@ class Bot(Koeder):
             ich = (self.q.cmd("whoami") or [{}])[0]
             clid, vorher = str(ich.get("client_id") or ""), str(ich.get("client_channel_id") or "")
             if not clid:
-                raise QueryError(0, tr_bot("whoami liefert keine eigene Client-ID"))
+                raise QueryError(0, tr_bot("whoami returns no client ID of its own"))
             with self.als(ich, name):
                 if vorher != str(cid):
                     self.q.cmd("clientmove", {"clid": clid, "cid": cid})
@@ -251,19 +251,20 @@ class Bot(Koeder):
                 self.name_wechseln(name)
                 jetzt = str(((self.q.cmd("whoami") or [{}])[0]).get("client_nickname") or "")
             except QueryError as e:
-                self.name_stand = {"ok": False, "name": jetzt, "grund": tr_bot("Der TS-Server lehnt ab: {e}", e=e)}
-                self.warn_once(f"botname-{e.code}", tr_bot("Konnte den Namen der Web Query nicht auf „{name}“ ändern "
-                                                           "({e}).", name=name, e=e))
+                self.name_stand = {"ok": False, "name": jetzt, "grund": tr_bot("The TS server refuses: {error}", error=e)}
+                self.warn_once(f"botname-{e.code}", tr_bot("Could not change the Web Query name to “{name}” "
+                                                           "({error}).", name=name, error=e))
                 return
         if jetzt in (name, f"{name[:28]} 2", f"{name[:28]} 3"):
             if jetzt != name:
-                log(tr_bot("Der Name „{name}“ ist schon vergeben, die Web Query heißt jetzt „{jetzt}“.", name=name, jetzt=jetzt))
+                log(tr_bot("The name “{name}” is already taken, the Web Query is now called “{current}”.", name=name, current=jetzt))
             self.name_stand = {"ok": True, "name": jetzt}
         else:
             # Angenommen, aber nicht übernommen: Dann behält diese TS-Version den Namen über die Web Query nicht.
-            self.name_stand = {"ok": False, "name": jetzt, "grund": tr_bot("Der TS-Server nimmt den Namen an, behält ihn aber nicht.")}
-            self.warn_once("botname-weg", tr_bot("Die Web Query heißt nach dem Umbenennen weiter „{jetzt}“. Diese "
-                                                 "TS-Version behält den Namen über die Web Query offenbar nicht.", jetzt=jetzt))
+            self.name_stand = {"ok": False, "name": jetzt, "grund": tr_bot("The TS server accepts the name but does "
+                                                                           "not keep it.")}
+            self.warn_once("botname-weg", tr_bot("After renaming, the Web Query is still called “{current}”. This TS "
+                                                 "version apparently does not keep names set via the Web Query.", current=jetzt))
 
     def ankuendigen(self, client, text):
         """Schreibt in den Chat des Channels, in dem die Person gerade ist. Lässt der TS-Server das nicht zu, privat."""
@@ -271,8 +272,8 @@ class Bot(Koeder):
             self.channel_nachricht(client["cid"], text)
             return
         except QueryError as e:
-            self.warn_once("channel-chat", tr_bot("In den Channel-Chat schreiben geht nicht ({e}). Ansagen kommen "
-                                                  "deshalb als private Nachricht.", e=e))
+            self.warn_once("channel-chat", tr_bot("Writing to the channel chat does not work ({error}). "
+                                                  "Announcements come as private messages instead.", error=e))
         self.nachricht(client, text)
 
     def daten_sichern(self):
@@ -280,7 +281,7 @@ class Bot(Koeder):
         try:
             daten_speichern(self.daten)
         except OSError as e:
-            self.warn_once("daten", tr_bot("Konnte daten.json nicht speichern: {e}", e=e))
+            self.warn_once("daten", tr_bot("Could not save daten.json: {error}", error=e))
 
     # --- Hauptschleife ---
 
@@ -307,8 +308,8 @@ class Bot(Koeder):
             if self.wechsel:
                 self.wechsel = False
                 if self.q is not None:
-                    log(tr_bot("Neue Adresse für den TS-Server eingetragen, verbinde neu."))
-                    self.getrennt(tr_bot("Verbindet sich mit der neuen Adresse …"))
+                    log(tr_bot("New TS server address saved, reconnecting."))
+                    self.getrennt(tr_bot("Connecting to the new address …"))
                 self.q = None
                 self.stand = None
             if self.q is None:
@@ -317,12 +318,12 @@ class Bot(Koeder):
                     self.getrennt(grund)
                     self.pause(WARTEN_OHNE_SERVER)
                     continue
-                log(tr_bot("Verbunden mit dem TS-Server {q}.", q=self.q))
+                log(tr_bot("Connected to the TS server {server}.", server=self.q))
                 self.eigene_ip = absender_ip(self.q.host, self.q.port)
                 if self.eigene_ip:
-                    log(tr_bot("Der Bot kommt beim TS-Server mit der Adresse {eigene_ip} an. Gegen „client is "
-                               "flooding“ diese Adresse als eigene Zeile in query_ip_allowlist.txt des TS-Servers "
-                               "eintragen und den TS-Server neu starten.", eigene_ip=self.eigene_ip))
+                    log(tr_bot("The bot reaches the TS server from address {own_ip}. Against “client is flooding”, "
+                               "add this address as its own line to query_ip_allowlist.txt of the TS server and "
+                               "restart the TS server.", own_ip=self.eigene_ip))
                 self.verbindung = {"verbunden": True, "seit": time.time(), "grund": "", "adresse": str(self.q)}
                 self.bekannt = None
                 self.anwesend = None
@@ -338,20 +339,20 @@ class Bot(Koeder):
                     self.kurz()
             except QueryError as e:
                 if e.code == 524:  # "client is flooding": zu viele Befehle
-                    log(tr_bot("Der TS-Server bremst den Bot (Fehler 524: zu viele Anfragen). Eine Minute Pause, "
-                               "danach fragt er langsamer. Schneller geht es mit der Allowlist: {eigene_ip} als "
-                               "eigene Zeile in query_ip_allowlist.txt des TS-Servers eintragen und ihn neu starten.", eigene_ip=self.eigene_ip or tr_bot('die Adresse des Bots')))
+                    log(tr_bot("The TS server is throttling the bot (error 524: too many requests). Pausing for a "
+                               "minute, then it asks more slowly. The allowlist is faster: add {own_ip} as its own "
+                               "line to query_ip_allowlist.txt of the TS server and restart it.", own_ip=self.eigene_ip or tr_bot('the bot’s address')))
                     time.sleep(60)
                 else:
-                    log(tr_bot("Fehler vom TS-Server: {e}", e=e))
+                    log(tr_bot("Error from the TS server: {error}", error=e))
             except (OSError, ValueError) as e:
-                log(tr_bot("Verbindung zum TS-Server verloren ({e}).", e=e))
+                log(tr_bot("Lost the connection to the TS server ({error}).", error=e))
                 if isinstance(e, ConnectionResetError):
-                    log(tr_bot("Der TS-Server hat die Verbindung abgewiesen, vermutlich eine Sperre wegen zu vieler "
-                        "Anfragen. Sie hält einige Minuten. Ein Neustart des TS-Servers hebt sie sofort auf."))
+                    log(tr_bot("The TS server refused the connection, probably a ban for too many requests. It lasts "
+                               "a few minutes. Restarting the TS server lifts it right away."))
                 self.q = None
                 self.stand = None
-                self.getrennt(tr_bot("Verbindung verloren ({e}).", e=e))
+                self.getrennt(tr_bot("Connection lost ({error}).", error=e))
                 self.pause(WARTEN_OHNE_SERVER)
                 continue
             # Bremst der TS-Server (Query.ABSTAND wird größer), schaut der Bot entsprechend seltener nach.
@@ -374,13 +375,13 @@ class Bot(Koeder):
                     self.status_zeit = time.time()
                     self.spieleserver(stand["clients"], stand["channels"])
             except QueryError as e:
-                log(tr_bot("Fehler vom TS-Server: {e}", e=e))
+                log(tr_bot("Error from the TS server: {error}", error=e))
                 if e.code == 524:
                     time.sleep(60)
             except (OSError, ValueError, AttributeError):
                 pass  # Verbindung weg: Das merkt und meldet die Hauptschleife.
             except Exception as e:  # sonst stünde der Status der Spieleserver bis zum nächsten Neustart still
-                log(tr_bot("Fehler beim Abfragen von Gruppen und Spieleservern: {e}", e=repr(e)))
+                log(tr_bot("Error while querying groups and game servers: {error}", error=repr(e)))
 
     # --- Twitch-Live-Meldungen ---
 
@@ -400,8 +401,8 @@ class Bot(Koeder):
             try:
                 self.twitch_pruefen()
             except Exception as e:
-                self.twitch_stand = {"zeit": time.time(), "fehler": tr_bot("Unerwarteter Fehler: {e}", e=repr(e))}
-                log(tr_bot("Twitch: unerwarteter Fehler {e}", e=repr(e)))
+                self.twitch_stand = {"zeit": time.time(), "fehler": tr_bot("Unexpected error: {error}", error=repr(e))}
+                log(tr_bot("Twitch: unexpected error {error}", error=repr(e)))
 
     def twitch_pruefen(self):
         """
@@ -415,13 +416,13 @@ class Bot(Koeder):
             live = self.twitch_api.live(str(t.get("client_id") or "").strip(),
                                         str(t.get("client_secret") or "").strip(), logins)
         except (twitch.TwitchFehler, OSError, ValueError) as e:
-            grund = str(e) if isinstance(e, twitch.TwitchFehler) else tr_bot("Twitch nicht erreichbar ({e})", e=e)
+            grund = str(e) if isinstance(e, twitch.TwitchFehler) else tr_bot("Twitch not reachable ({error})", error=e)
             if grund != self.twitch_stand.get("fehler"):
                 log(f"Twitch: {grund}")
             self.twitch_stand = {"zeit": time.time(), "fehler": grund}
             return
         if self.twitch_stand.get("fehler"):
-            log(tr_bot("Twitch: Abfrage klappt wieder."))
+            log(tr_bot("Twitch: Requests work again."))
         now = time.time()
         alt = self.daten.get("twitch") or {}
         neu = {}
@@ -444,7 +445,7 @@ class Bot(Koeder):
             if sid and sid != st.get("gemeldet"):
                 kurz_weg = st.get("gemeldet") and now - float(st.get("offline_seit") or 0) < twitch.NEU_LIVE_SEKUNDEN
                 if login not in alt:
-                    log(tr_bot("Twitch: {login} ist neu in der Liste und schon live, ohne Meldung gemerkt.", login=login))
+                    log(tr_bot("Twitch: {login} is new in the list and already live, noted without announcing.", login=login))
                 elif vorher_live or kurz_weg:
                     # Neue Stream-ID ohne echte Pause (Abbruch, Neustart des Streams): keine zweite Meldung.
                     pass
@@ -495,7 +496,7 @@ class Bot(Koeder):
         gemeldet, …“), oder None, wenn nichts angekommen ist (dann versucht es der Bot bei der nächsten Abfrage wieder).
         """
         t = self.s["twitch"]
-        text = twitch.meldung(t.get("text") or tr_bot("{name} ist jetzt live: {link}"), login, stream)
+        text = twitch.meldung(t.get("text") or tr_bot("{name} is live now: {link}"), login, stream)
         name = str(t.get("name") or "").strip() or None
         channels = (self.stand or {}).get("channels") or []
         try:
@@ -504,10 +505,10 @@ class Bot(Koeder):
                 for cid in self.twitch_kandidaten()[:3]:
                     try:
                         self.channel_nachricht(cid, text, name)
-                        wo = tr_bot("gemeldet in {channels} (dort waren die meisten)", channels=channel_pfad(channels, cid))
+                        wo = tr_bot("posted in {channels} (most people were there)", channels=channel_pfad(channels, cid))
                         break
                     except QueryError as e:
-                        log(tr_bot("Twitch: Channel {channels} geht nicht ({e}), nehme den nächsten.", channels=channel_pfad(channels, cid), e=e))
+                        log(tr_bot("Twitch: Channel {channels} does not work ({error}), trying the next one.", channels=channel_pfad(channels, cid), error=e))
                 else:
                     # Niemand da oder kein Channel geht: in den festen Channel, wenn einer eingetragen und gewünscht ist.
                     # Sonst nicht melden, aber unter Aktivität vermerken (der Stream gilt dann als erledigt).
@@ -515,29 +516,30 @@ class Bot(Koeder):
                     cid = find_channel(channels, fest) if fest else None
                     if cid:
                         self.channel_nachricht(cid, text, name)
-                        wo = tr_bot("gemeldet in {channels} (fester Channel, sonst war niemand da)", channels=channel_pfad(channels, cid))
+                        wo = tr_bot("posted in {channels} (fixed channel, nobody else was around)", channels=channel_pfad(channels, cid))
                     elif fest:
-                        wo = tr_bot("nicht gemeldet") + ": " + tr_bot("niemand da, und den festen Channel „{fest}“ gibt es nicht", fest=fest)
+                        wo = tr_bot("not posted") + ": " + tr_bot("nobody around, and the fixed channel "
+                                                                      "“{fixed}” does not exist", fixed=fest)
                     else:
-                        wo = tr_bot("nicht gemeldet") + ": " + tr_bot("gerade niemand in einem passenden Channel")
+                        wo = tr_bot("not posted") + ": " + tr_bot("nobody in a suitable channel right now")
             else:
                 cid = find_channel(channels, t.get("channel"))
                 if not cid:
-                    self.warn_once("twitch-channel", tr_bot("Twitch: Channel \"{channel}\" nicht gefunden.", channel=t.get('channel')))
+                    self.warn_once("twitch-channel", tr_bot("Twitch: Channel \"{channel}\" not found.", channel=t.get('channel')))
                     return None
                 self.channel_nachricht(cid, text, name)
-                wo = tr_bot("gemeldet in {channels}", channels=channel_pfad(channels, cid))
+                wo = tr_bot("posted in {channels}", channels=channel_pfad(channels, cid))
         except QueryError as e:
             # Lehnt er immer wieder ab, nicht bei jedem Versuch neu in die Konsole schreiben.
-            self.warn_once(f"twitch-abgelehnt-{e.code}", tr_bot("Twitch: Meldung für {login} hat der TS-Server "
-                                                                "abgelehnt ({e}). Der Bot versucht es bei jeder "
-                                                                "Abfrage wieder.", login=login, e=e))
+            self.warn_once(f"twitch-abgelehnt-{e.code}", tr_bot("Twitch: The TS server refused the announcement for "
+                                                                "{login} ({error}). The bot tries again on every "
+                                                                "check.", login=login, error=e))
             return None
         except (OSError, ValueError, AttributeError) as e:  # AttributeError: Verbindung gerade weg (self.q None)
-            log(tr_bot("Twitch: Meldung für {login} nicht verschickt, TS-Server nicht erreichbar ({e}).", login=login, e=e))
+            log(tr_bot("Twitch: Announcement for {login} not sent, TS server not reachable ({error}).", login=login, error=e))
             return None
         if not test:
-            ereignis(tr_bot("Twitch: {user_name} ist live, {wo}.", user_name=twitch.ohne_bbcode(stream.get('user_name') or login, 40), wo=wo))
+            ereignis(tr_bot("Twitch: {user_name} is live, {where}.", user_name=twitch.ohne_bbcode(stream.get('user_name') or login, 40), where=wo))
         return wo
 
     def kurz(self):
@@ -592,7 +594,7 @@ class Bot(Koeder):
         a = self.s["afk"]
         afk_cid = find_channel(channels, a.get("channel"))
         if not afk_cid:
-            self.warn_once("afk-channel", tr_bot("AFK: Channel \"{channel}\" nicht gefunden.", channel=a.get('channel')))
+            self.warn_once("afk-channel", tr_bot("AFK: Channel \"{channel}\" not found.", channel=a.get('channel')))
             return
         now = time.time()
         online = {c["clid"]: c for c in leute}
@@ -604,7 +606,7 @@ class Bot(Koeder):
                 del self.afk_verschoben[clid]
             elif a.get("zurueckholen") and self.ist_wieder_da(client, seit, now):
                 if vorher in channel_ids and self.verschieben(client, vorher):
-                    ereignis(tr_bot("AFK: {client_nickname} ist wieder da, zurück in den alten Channel.", client_nickname=client['client_nickname']))
+                    ereignis(tr_bot("AFK: {client_nickname} is back, moved to the previous channel.", client_nickname=client['client_nickname']))
                 del self.afk_verschoben[clid]
 
         ausnahme_gruppen = self.gruppen_ids(list(a.get("ausnahme_gruppen") or []) + [self.s["bot_gruppe"]])
@@ -631,9 +633,9 @@ class Bot(Koeder):
             idle = num(client, "client_idle_time") / 1000
             grund = None
             if grenze_inaktiv and idle >= grenze_inaktiv:
-                grund = tr_bot("{n} min inaktiv", n=int(idle // 60))
+                grund = tr_bot("{n} min idle", n=int(idle // 60))
             elif grenze_abwesend and clid in self.abwesend_seit and now - self.abwesend_seit[clid] >= grenze_abwesend:
-                grund = tr_bot("abwesend oder Lautsprecher aus")
+                grund = tr_bot("away or speakers off")
             if grund and self.verschieben(client, afk_cid):
                 self.afk_verschoben[clid] = (client["cid"], now)
                 self.abwesend_seit.pop(clid, None)
@@ -648,7 +650,7 @@ class Bot(Koeder):
         bot = next((c for c in leute if name and name in c.get("client_nickname", "").lower()), None)
         heimat = find_channel(channels, m.get("heimat_channel"))
         if not heimat:
-            self.warn_once("musik-heimat", tr_bot("Musikbot: Channel \"{heimat_channel}\" nicht gefunden.", heimat_channel=m.get('heimat_channel')))
+            self.warn_once("musik-heimat", tr_bot("Music bot: Channel \"{home_channel}\" not found.", home_channel=m.get('heimat_channel')))
 
         # Panda benennt den Song-Channel in "🎵 Titel" um, solange etwas läuft.
         spielt, titel = True, None
@@ -656,7 +658,7 @@ class Bot(Koeder):
         if song_cid != "0":
             song = next((c for c in channels if c["cid"] == song_cid), None)
             if song is None:
-                self.warn_once("musik-song", tr_bot("Musikbot: Song-Channel mit der ID {song_cid} nicht gefunden.", song_cid=song_cid))
+                self.warn_once("musik-song", tr_bot("Music bot: Song channel with ID {song_cid} not found.", song_cid=song_cid))
             else:
                 zeichen = str(m.get("laeuft_zeichen") or "🎵")
                 spielt = song.get("channel_name", "").startswith(zeichen)
@@ -676,11 +678,11 @@ class Bot(Koeder):
         grenze_allein = minuten(m.get("allein_minuten")) * 60
         grenze_still = minuten(m.get("ohne_musik_minuten")) * 60
         if grenze_allein and self.musik_allein_seit and now - self.musik_allein_seit >= grenze_allein:
-            grund = tr_bot("allein im Channel")
+            grund = tr_bot("alone in the channel")
         elif grenze_still and self.musik_still_seit and now - self.musik_still_seit >= grenze_still:
-            grund = tr_bot("spielt nichts")
+            grund = tr_bot("not playing anything")
         if grund and self.verschieben(bot, heimat):
-            ereignis(tr_bot("Musikbot: {client_nickname} ({grund}) zurück nach {heimat_channel}.", client_nickname=bot['client_nickname'], grund=grund, heimat_channel=m.get('heimat_channel')))
+            ereignis(tr_bot("Music bot: {client_nickname} ({reason}) back to {home_channel}.", client_nickname=bot['client_nickname'], reason=grund, home_channel=m.get('heimat_channel')))
             self.musik_allein_seit = self.musik_still_seit = None
 
     # --- 3. Begrüßung ---
@@ -696,7 +698,7 @@ class Bot(Koeder):
             client = menschen[clid]
             self.nachricht(client, text.replace("{name}", client.get("client_nickname", ""))
                                        .replace("{online}", str(len(menschen))))
-            log(tr_bot("Begrüßt: {client_nickname}", client_nickname=client.get('client_nickname')))
+            log(tr_bot("Welcomed: {client_nickname}", client_nickname=client.get('client_nickname')))
         self.bekannt = set(menschen)
 
     # --- 4. Statistik für die Webseite ---
@@ -754,9 +756,9 @@ class Bot(Koeder):
         da = {c["clid"]: c.get("client_nickname", "") for c in menschen}
         if self.anwesend is not None:
             for clid in da.keys() - self.anwesend.keys():
-                ereignis(tr_bot("{name} ist gekommen.", name=da[clid]), konsole=False)
+                ereignis(tr_bot("{name} joined.", name=da[clid]), konsole=False)
             for clid in self.anwesend.keys() - da.keys():
-                ereignis(tr_bot("{name} ist gegangen.", name=self.anwesend[clid]), konsole=False)
+                ereignis(tr_bot("{name} left.", name=self.anwesend[clid]), konsole=False)
         self.anwesend = da
 
     # --- 5. Spieleserver: Status, Steuer-Channels, Starten ---
@@ -774,16 +776,16 @@ class Bot(Koeder):
             p = self.panel_eintrag(srv.get("panel"))
             sid = str(srv.get("panel_server_id") or "").strip()
             if p is None or not str(p.get("api_key") or "").strip():
-                return None, tr_bot("Das Panel dazu ist nicht verbunden (Verwaltung → Verbindung)."), ""
+                return None, tr_bot("Its panel is not connected (Admin → Connection)."), ""
             if not sid:
-                return None, tr_bot("Die Server-ID im Panel fehlt (Bearbeiten)."), ""
+                return None, tr_bot("The server ID in the panel is missing (Edit)."), ""
             return Panel(str(p.get("api_url") or ""), str(p["api_key"]).strip()), sid, str(p.get("name") or "Panel")
         if art == "skript":
             url, key = str(srv.get("skript_url") or "").strip(), str(srv.get("skript_key") or "").strip()
             if not url:
-                return None, tr_bot("Die Adresse fürs Skript fehlt (Bearbeiten)."), ""
-            return Skript(url, key), str(srv.get("name") or "Server"), tr_bot("Dein Skript")
-        return None, tr_bot("Für diesen Server zeigt der Bot nur den Status."), ""
+                return None, tr_bot("The script address is missing (Edit)."), ""
+            return Skript(url, key), str(srv.get("name") or "Server"), tr_bot("Your script")
+        return None, tr_bot("For this server the bot only shows the status."), ""
 
     def steuer_fehlt(self, srv):
         """Leer, wenn der Bot den Server starten und stoppen kann, sonst der Grund."""
@@ -799,8 +801,8 @@ class Bot(Koeder):
         host, _, port = str(srv.get("adresse") or "").strip().rpartition(":")
 
         if spiel not in SPIEL_ARTEN:
-            self.warn_once(f"spiel-{name}", tr_bot("{name}: Spiel \"{spiel}\" kenne ich nicht (steam, minecraft oder "
-                                                   "anderes).", name=name, spiel=spiel))
+            self.warn_once(f"spiel-{name}", tr_bot("{name}: I don't know the game \"{game}\" (steam, minecraft or "
+                                                   "anderes).", name=name, game=spiel))
         elif spiel in SPIELE and host and port.isdigit():
             abfrage, suche = SPIELE[spiel]
 
@@ -819,16 +821,16 @@ class Bot(Koeder):
                 info["gesucht"] = time.time()
                 gefunden = suche(int(port))
                 if gefunden and versuchen(gefunden):
-                    log(tr_bot("{name}: im internen Netz gefunden unter {gefunden}:{port}.", name=name, gefunden=gefunden, port=port))
+                    log(tr_bot("{name}: found on the internal network at {found}:{port}.", name=name, found=gefunden, port=port))
 
         ziel, sid, wer = self.steuerer(srv)
         if ziel is not None:
             try:
                 info["panel"] = ziel.zustand(sid)
             except (OSError, ValueError) as e:
-                hinweis = (tr_bot("Stimmen Adresse und Schlüssel des Panels und die Server-ID?") if isinstance(ziel, Panel)
-                           else tr_bot("Antwortet das Skript auf „status“ mit {\"laeuft\": true}?"))
-                self.warn_once(f"panel-{name}", tr_bot("{name}: {wer} antwortet nicht ({e}). {hinweis}", name=name, wer=wer, e=e, hinweis=hinweis))
+                hinweis = (tr_bot("Are the panel address, the key and the server ID right?") if isinstance(ziel, Panel)
+                           else tr_bot("Does the script answer “status” with {\"laeuft\": true}?"))
+                self.warn_once(f"panel-{name}", tr_bot("{name}: {who} is not answering ({error}). {hint}", name=name, who=wer, error=e, hint=hinweis))
 
         if info["online"] is not None:
             info["zustand"] = "online"
@@ -851,7 +853,7 @@ class Bot(Koeder):
         }
         text = str(vorlagen[info["zustand"]])
         if info["zustand"] == "online" and info["online"] is None:
-            text = tr_bot("{name}: läuft")
+            text = tr_bot("{name}: running")
         text = (text.replace("{name}", str(srv.get("name") or ""))
                     .replace("{online}", str(info["online"])).replace("{max}", str(info["max"])))
         # Vorne steht immer das Zeichen für den Zustand, auch bei eigenen Texten. Nur ältere Emojis: Das TS6-Programm
@@ -873,7 +875,7 @@ class Bot(Koeder):
                 try:
                     self.q.cmd("channeledit", {"cid": cid, "channel_name": neu})
                 except QueryError as e:
-                    log(tr_bot("{name}: Konnte den Status-Channel nicht umbenennen: {e}", name=name, e=e))
+                    log(tr_bot("{name}: Could not rename the status channel: {error}", name=name, error=e))
 
             # Wer den Server gestartet hat, bekommt Bescheid, sobald er läuft.
             if name in self.warten:
@@ -881,8 +883,8 @@ class Bot(Koeder):
                 client = online.get(clid)
                 if info["zustand"] == "online":
                     if client and client.get("client_nickname") == nickname:
-                        self.nachricht(client, tr_bot("✅ {name} läuft jetzt. Viel Spaß!", name=name))
-                    ereignis(tr_bot("{name} läuft wieder.", name=name))
+                        self.nachricht(client, tr_bot("✅ {name} is running now. Have fun!", name=name))
+                    ereignis(tr_bot("{name} is running again.", name=name))
                     del self.warten[name]
                 elif time.time() - seit > 20 * 60:
                     del self.warten[name]
@@ -921,7 +923,7 @@ class Bot(Koeder):
         try:
             self.nachricht(client, self.server_befehl(srv, aktion, client))
         except (OSError, ValueError, AttributeError) as e:
-            log(tr_bot("Konnte {client_nickname} keine Nachricht schicken: {e}", client_nickname=client.get('client_nickname'), e=e))
+            log(tr_bot("Could not send {client_nickname} a message: {error}", client_nickname=client.get('client_nickname'), error=e))
         finally:
             self.befehle_laufen.discard(str(srv.get("name") or "Server"))
 
@@ -936,22 +938,23 @@ class Bot(Koeder):
         # dann geht es nur über die Webseite. Ältere Einträge ohne start_alle: keine Gruppe heißt jeder.
         if client is not None and not srv.get("start_alle", not gruppen):
             if not gruppen:
-                return tr_bot("{name} lässt sich nicht per TeamSpeak starten, nur über die Webseite.", name=name)
+                return tr_bot("{name} can't be started via TeamSpeak, only on the website.", name=name)
             if not self.client_gruppen(client) & self.gruppen_ids(gruppen):
-                return tr_bot("Das dürfen nur diese Gruppen: {gruppen}.", gruppen=', '.join(gruppen))
+                return tr_bot("Only these groups may do that: {groups}.", groups=', '.join(gruppen))
         # Über den Stopp-Channel nur, wenn niemand spielt: Wer sich im TeamSpeak verklickt, soll keine Runde beenden.
         spieler = (self.spiele.get(name) or {}).get("online") or 0
         if client is not None and aktion == "stop" and spieler:
-            return tr_bot("Auf {name} spielen gerade {spieler} Leute. Stoppen geht dann nur über die Webseite.", name=name, spieler=spieler)
+            return tr_bot("{players} people are playing on {name} right now. Stopping is only possible on the "
+                          "website then.", name=name, players=spieler)
         panel, sid, wer = self.steuerer(srv)
         if panel is None:
-            return tr_bot("{name} kann ich nicht steuern. {sid}", name=name, sid=sid)
+            return tr_bot("I can't control {name}. {sid}", name=name, sid=sid)
 
         now = time.time()
         sperre = minuten(srv.get("sperre_minuten", 5)) * 60
         if client is not None and now - self.sperre.get(name, 0) < sperre:
             rest = int((sperre - (now - self.sperre[name])) // 60) + 1
-            return tr_bot("{name} wurde gerade erst gestartet oder gestoppt. Bitte warte noch {rest} min.", name=name, rest=rest)
+            return tr_bot("{name} was just started or stopped. Please wait another {remaining} min.", name=name, remaining=rest)
         try:
             try:
                 zustand = panel.zustand(sid)
@@ -960,9 +963,9 @@ class Bot(Koeder):
                     raise
                 zustand = None  # ein Skript muss „status“ nicht kennen, dann einfach den Befehl schicken
             if aktion == "start" and zustand in ("running", "starting"):
-                return tr_bot("{name} läuft schon (oder startet gerade).", name=name)
+                return tr_bot("{name} is already running (or starting).", name=name)
             if aktion == "stop" and zustand == "offline":
-                return tr_bot("{name} ist schon aus.", name=name)
+                return tr_bot("{name} is already off.", name=name)
             if aktion == "restart" and zustand == "offline":
                 aktion = "start"
             if isinstance(panel, Panel):
@@ -970,21 +973,21 @@ class Bot(Koeder):
             else:
                 panel.senden(aktion, name)
         except (OSError, ValueError) as e:
-            log(tr_bot("{name}: {wer} antwortet nicht: {e}", name=name, wer=wer, e=e))
-            return tr_bot("{wer} hat nicht geantwortet. Bitte versuch es später noch einmal.", wer=wer)
+            log(tr_bot("{name}: {who} is not answering: {error}", name=name, who=wer, error=e))
+            return tr_bot("{who} did not answer. Please try again later.", who=wer)
 
         self.sperre[name] = now
-        wort = {"start": tr_bot("gestartet"), "restart": tr_bot("neu gestartet"), "stop": tr_bot("gestoppt")}[aktion]
-        wer = client.get("client_nickname") if client is not None else tr_bot("{von} über die Webseite", von=von or tr_bot("jemand"))
+        wort = {"start": tr_bot("started"), "restart": tr_bot("restarted"), "stop": tr_bot("stopped")}[aktion]
+        wer = client.get("client_nickname") if client is not None else tr_bot("{by} via the website", by=von or tr_bot("someone"))
         ereignis(f"{name} wird {wort} (durch {wer}).")
         if client is not None and aktion != "stop":
             self.warten[name] = (client["clid"], client.get("client_nickname"), now)
         self.status_zeit = 0  # gleich den neuen Zustand anzeigen
         if aktion == "stop":
-            return tr_bot("{name} wird gestoppt.", name=name)
+            return tr_bot("{name} is stopping.", name=name)
         if client is None:
-            return tr_bot("{name} wird {wort}. Das dauert ein paar Minuten.", name=name, wort=wort)
-        return tr_bot("{name} wird {wort}. Das dauert ein paar Minuten, ich sage dir Bescheid, sobald er läuft.", name=name, wort=wort)
+            return tr_bot("{name} is being {word}. This takes a few minutes.", name=name, word=wort)
+        return tr_bot("{name} is being {word}. This takes a few minutes, I'll let you know as soon as it's running.", name=name, word=wort)
 
     # --- 6. Ränge nach Online-Zeit ---
 
@@ -1024,8 +1027,8 @@ class Bot(Koeder):
         if not cldbid:
             self.daten["seit"] = time.time()
         self.daten_sichern()
-        wer = tr_bot("von {name}", name=namen[0] or cldbid) if cldbid else tr_bot("von allen")
-        ereignis(tr_bot("Webseite ({von}): Online-Zeit {wer} auf null gesetzt.", von=von, wer=wer))
+        wer = tr_bot("of {name}", name=namen[0] or cldbid) if cldbid else tr_bot("of everyone")
+        ereignis(tr_bot("Website ({by}): Online time {who} set to zero.", by=von, who=wer))
         q, sgids = self.q, self.rang_gruppen()
         if q is None or not sgids:
             return
@@ -1037,13 +1040,13 @@ class Bot(Koeder):
                         geduldig(q, "servergroupdelclient", {"sgid": sgid, "cldbid": m["cldbid"]})
                         weg += 1
         except QueryError as e:
-            log(tr_bot("Ränge zurücksetzen: Nicht alle Rang-Gruppen weggenommen ({e}). Online-Leute korrigiert der "
-                       "Bot selbst.", e=e))
+            log(tr_bot("Resetting ranks: Not all rank groups were removed ({error}). The bot fixes people who are "
+                       "online itself.", error=e))
         except (OSError, ValueError) as e:
-            log(tr_bot("Ränge zurücksetzen: TS-Server nicht erreichbar ({e}).", e=e))
+            log(tr_bot("Resetting ranks: TS server not reachable ({error}).", error=e))
         self.gruppen_zeit = 0
-        ereignis(tr_bot("Ränge zurückgesetzt ({wer}): 1 Rang-Gruppe weggenommen.", wer=wer) if weg == 1 else
-                 tr_bot("Ränge zurückgesetzt ({wer}): {n} Rang-Gruppen weggenommen.", wer=wer, n=weg))
+        ereignis(tr_bot("Ranks reset ({who}): 1 rank group removed.", who=wer) if weg == 1 else
+                 tr_bot("Ranks reset ({who}): {n} rank groups removed.", who=wer, n=weg))
 
     def rang_gruppen(self):
         """Servergruppen-IDs der Stufen von unten nach oben, oder None, solange nicht alle im TeamSpeak angelegt sind."""
@@ -1060,9 +1063,8 @@ class Bot(Koeder):
         if sgids is None:
             if self.rang_job:
                 return   # richtet sie gerade ein
-            self.warn_once("raenge-gruppen", tr_bot("Ränge: Die Rang-Gruppen fehlen im TeamSpeak. Auf der Webseite unter "
-                                             "Bot → Ränge bei „Einstellungen der Ränge“ auf Speichern "
-                                             "drücken, dann legt der Bot sie an."))
+            self.warn_once("raenge-gruppen", tr_bot("Ranks: The rank groups are missing in TeamSpeak. On the "
+                                                    "website, press Save under Bot → Ranks and the bot creates them."))
             return
         alle = set(sgids)
         stufen = r["stufen"]
@@ -1084,14 +1086,14 @@ class Bot(Koeder):
                     self.q.cmd("servergroupaddclient", {"sgid": sgid, "cldbid": cldbid})
             except QueryError as e:
                 self.rang_fehler[cldbid] = now
-                log(tr_bot("Ränge: Konnte den Rang von {client_nickname} nicht ändern: {e}", client_nickname=c.get('client_nickname'), e=e))
+                log(tr_bot("Ranks: Could not change the rank of {client_nickname}: {error}", client_nickname=c.get('client_nickname'), error=e))
                 continue
             if cldbid not in self.daten["zeiten"]:
                 continue
             # Nur bei einem echten Aufstieg feiern, nicht wenn jemand den Rang von Hand weggenommen hatte.
             if 0 <= stufe and stufe > eintrag.get("rang", -1):
                 name = c.get("client_nickname", "")
-                ereignis(tr_bot("Rang: {name} ist jetzt {name2}.", name=name, name2=stufen[stufe].get('name')))
+                ereignis(tr_bot("Rank: {name} is now {name2}.", name=name, name2=stufen[stufe].get('name')))
                 if r.get("ankuendigen") and r.get("text"):
                     self.ankuendigen(c, str(r["text"]).replace("{name}", name)
                                      .replace("{rang}", str(stufen[stufe].get("name", "")))
@@ -1120,9 +1122,9 @@ class Bot(Koeder):
                 if sgid in vorhanden:
                     time.sleep(1)
                     q.cmd("servergroupdel", {"sgid": sgid, "force": 1})
-                    ereignis(tr_bot("Ränge: Gruppe „{sgid}“ gelöscht.", sgid=vorhanden.pop(sgid)))
+                    ereignis(tr_bot("Ranks: Group “{sgid}” deleted.", sgid=vorhanden.pop(sgid)))
             for i, st in enumerate(list(stufen) if anlegen else []):
-                self.rang_job = {"stand": tr_bot("Rang {n} von {max}", n=i + 1, max=len(stufen))}
+                self.rang_job = {"stand": tr_bot("Rank {n} of {max}", n=i + 1, max=len(stufen))}
                 name = rang_gruppe_name(st)
                 sgid = str(st.get("sgid") or "")
                 if sgid not in vorhanden:
@@ -1133,8 +1135,8 @@ class Bot(Koeder):
                     antwort = q.cmd("servergroupcopy", {"ssgid": guest, "tsgid": 0, "name": name, "type": 1})
                     sgid = neue_gruppen_id(q, "server", antwort, name)
                     if not sgid:
-                        raise ValueError(tr_bot("der TS-Server hat keine Gruppen-ID zurückgegeben ({antwort})", antwort=antwort))
-                    log(tr_bot("Ränge: Gruppe „{name}“ angelegt (ID {sgid}).", name=name, sgid=sgid))
+                        raise ValueError(tr_bot("the TS server returned no group ID ({response})", response=antwort))
+                    log(tr_bot("Ranks: Group “{name}” created (ID {sgid}).", name=name, sgid=sgid))
                 elif vorhanden[sgid] != name:
                     q.cmd("servergrouprename", {"sgid": sgid, "name": name})
                 st["sgid"] = int(sgid)
@@ -1159,18 +1161,18 @@ class Bot(Koeder):
                                                  "permnegated": 0, "permskip": 0})
                 fertig += 1
         except QueryError as e:
-            log(tr_bot("Ränge: Beim Einrichten der Gruppen ging etwas nicht: {e}", e=e))
+            log(tr_bot("Ranks: Something went wrong while setting up the groups: {error}", error=e))
         except (OSError, ValueError) as e:
-            log(tr_bot("Ränge: Gruppen einrichten abgebrochen ({e}).", e=e))
+            log(tr_bot("Ranks: Group setup aborted ({error}).", error=e))
         finally:
             self.rang_job = None
         try:
             save_settings(self.s)
         except OSError as e:
-            log(tr_bot("Ränge: Konnte die Gruppen-IDs nicht in manage.json speichern: {e}", e=e))
+            log(tr_bot("Ranks: Could not save the group IDs in manage.json: {error}", error=e))
         self.gruppen_zeit = 0  # gleich neu holen, damit Bot und Webseite die Gruppen kennen
         if anlegen:
-            ereignis(tr_bot("Ränge: {fertig} von {anzahl} Gruppen im TeamSpeak eingerichtet.", fertig=fertig, anzahl=len(stufen)))
+            ereignis(tr_bot("Ranks: {done} of {count} groups set up in TeamSpeak.", done=fertig, count=len(stufen)))
 
     # --- 7. Eigene Räume ---
 
@@ -1196,10 +1198,10 @@ class Bot(Koeder):
             elif now - self.leer_seit.setdefault(cid, now) >= grenze:
                 try:
                     self.q.cmd("channeldelete", {"cid": cid, "force": 0})
-                    ereignis(tr_bot("Raum „{titel}“ war leer und ist gelöscht.", titel=raum.get('titel')))
+                    ereignis(tr_bot("Room “{title}” was empty and has been deleted.", title=raum.get('titel')))
                 except QueryError as e:
                     if e.code != 768:  # 768 „invalid channelID“: war schon weg
-                        log(tr_bot("Konnte den leeren Raum /{cid} nicht löschen: {e}", cid=cid, e=e))
+                        log(tr_bot("Could not delete the empty room /{cid}: {error}", cid=cid, error=e))
                         self.leer_seit[cid] = now  # in einer Weile nochmal
                         continue
                 del raeume[cid]
@@ -1215,8 +1217,9 @@ class Bot(Koeder):
         geaendert = False
         knopf = channel_ref(channels, r.get("knopf_cid")) if r.get("aktiv") else None
         if r.get("aktiv") and not knopf:
-            self.warn_once("raeume-knopf", tr_bot("Eigene Räume: Den Knopf-Channel gibt es nicht. Auf der Webseite unter "
-                                           "Bot → Funktionen → Eigene Räume auf Speichern drücken, dann legt der Bot ihn an."))
+            self.warn_once("raeume-knopf", tr_bot("Own rooms: The button channel does not exist. On the website, "
+                                                  "press Save under Bot → Features → Own rooms and the bot creates "
+                                                  "it."))
         if knopf:
             for client in leute:
                 if client["cid"] != knopf:
@@ -1265,22 +1268,21 @@ class Bot(Koeder):
         if gruppen and self.client_gruppen(client) & self.gruppen_ids(gruppen):
             return None
         if stufe == -1:
-            self.warn_once("raeume-rang", tr_bot("Eigene Räume: Den Rang „{ab_rang}“ gibt es nicht mehr. Auf der "
-                                                 "Webseite unter Bot → Funktionen → Eigene Räume einen anderen "
-                                                 "wählen.", ab_rang=r.get('ab_rang')))
-        oder = tr_bot(" oder in der Gruppe {gruppen}", gruppen=' / '.join(gruppen)) if gruppen else ""
+            self.warn_once("raeume-rang", tr_bot("Own rooms: The rank “{from_rank}” no longer exists. Pick another "
+                                                 "one on the website under Bot → Features → Own rooms.", from_rank=r.get('ab_rang')))
+        oder = tr_bot(" or in the group {groups}", groups=' / '.join(gruppen)) if gruppen else ""
         if stufe is None or stufe < 0:
             if not gruppen:
-                return tr_bot("Eigene Channels sind gerade nicht freigegeben.")
-            return tr_bot("Einen eigenen Channel gibt es nur in der Gruppe {gruppen}.", gruppen=' / '.join(gruppen))
+                return tr_bot("Own channels are not enabled right now.")
+            return tr_bot("Own channels are only for the group {groups}.", groups=' / '.join(gruppen))
         sekunden = (self.daten["zeiten"].get(client.get("client_database_id") or "") or {}).get("sekunden", 0)
         if self.rang(sekunden) >= stufe:
             return None
         st = self.s["raenge"]["stufen"][stufe]
         fehlt = max(0.0, minuten(st.get("stunden")) * 3600 - sekunden)
         rest = f"{math.ceil(fehlt / 60)} Minuten" if fehlt < 3600 else f"{math.ceil(fehlt / 3600)} h"
-        return (tr_bot("Einen eigenen Channel gibt es ab Rang {name}{oder}. Dir fehlen noch {rest} online, dann bist "
-                       "du dabei. Bis bald! 🙂", name=st.get('name'), oder=oder, rest=rest))
+        return (tr_bot("Your own channel starts at rank {name}{alternative}. You still need {remaining} online, then "
+                       "you're in. See you soon! 🙂", name=st.get('name'), alternative=oder, remaining=rest))
 
     @staticmethod
     def knopf_icon(channels, knopf):
@@ -1312,7 +1314,7 @@ class Bot(Koeder):
         eigener = next((cid for cid, raum in raeume.items() if cldbid and raum.get("besitzer") == cldbid), None)
         if eigener:
             self.verschieben(client, eigener)
-            self.nachricht(client, tr_bot("Du hast schon einen eigenen Raum, ich habe dich hineingeschoben."))
+            self.nachricht(client, tr_bot("You already have your own room, I moved you into it."))
             return False
         titel = self.raum_name(client, channels, knopf)
         try:
@@ -1322,11 +1324,11 @@ class Bot(Koeder):
                                                    "channel_flag_semi_permanent": 1})
             cid = str((antwort or [{}])[0].get("cid") or "")
             if not cid.isdigit():
-                raise QueryError(0, tr_bot("keine Channel-ID zurückbekommen"))
+                raise QueryError(0, tr_bot("got no channel ID back"))
         except QueryError as e:
-            log(tr_bot("Eigene Räume: Konnte für {name} keinen Raum anlegen: {e}", name=name, e=e))
+            log(tr_bot("Own rooms: Could not create a room for {name}: {error}", name=name, error=e))
             self.verschieben(client, zurueck)
-            self.nachricht(client, tr_bot("Ich konnte gerade keinen Raum für dich anlegen. Versuch es bitte später noch einmal."))
+            self.nachricht(client, tr_bot("I could not create a room for you just now. Please try again later."))
             return False
         raeume[cid] = {"besitzer": cldbid, "name": name, "titel": titel, "seit": time.time()}
         self.verschieben(client, cid)
@@ -1335,13 +1337,13 @@ class Bot(Koeder):
             try:
                 self.q.cmd("setclientchannelgroup", {"cgid": cgid, "cid": cid, "cldbid": cldbid})
             except QueryError as e:
-                log(tr_bot("Eigene Räume: Konnte {name} nicht zum {besitzer_gruppe} machen: {e}", name=name, besitzer_gruppe=BESITZER_GRUPPE, e=e))
+                log(tr_bot("Own rooms: Could not make {name} the {owner_group}: {error}", name=name, owner_group=BESITZER_GRUPPE, error=e))
         # Die „needed“-Rechte des Bots wieder herausnehmen, sonst darf der Besitzer nichts ändern. Dazu bekommt der Raum
         # das Icon des Knopf-Channels (z. B. das Voice-Icon), sonst sieht er im Baum so leer aus. Hochladen dürfen dort
         # nur Admins, dafür gibt es den Upload-Channel.
         threading.Thread(target=self.channels_einrichten, args=([cid], self.knopf_icon(channels, knopf), True),
                          daemon=True).start()
-        ereignis(tr_bot("Raum „{titel}“ für {name} angelegt.", titel=titel, name=name))
+        ereignis(tr_bot("Room “{title}” created for {name}.", title=titel, name=name))
         return True
 
     def raum_einrichten(self, cids):
@@ -1374,7 +1376,7 @@ class Bot(Koeder):
                 antwort = q.cmd("channelgroupadd", {"name": BESITZER_GRUPPE, "type": 1})
                 cgid = neue_gruppen_id(q, "channel", antwort, BESITZER_GRUPPE)
                 if not cgid:
-                    raise ValueError(tr_bot("der TS-Server hat keine Gruppen-ID zurückgegeben ({antwort})", antwort=antwort))
+                    raise ValueError(tr_bot("the TS server returned no group ID ({response})", response=antwort))
                 ereignis(f"Channelgruppe „{BESITZER_GRUPPE}“ angelegt.")
             r["besitzer_cgid"] = int(cgid)
             save_settings(self.s)
@@ -1399,9 +1401,9 @@ class Bot(Koeder):
                         else:
                             g["rechte"].pop(werte["permsid"], None)
         except QueryError as e:
-            log(tr_bot("Eigene Räume: Die Gruppe „{besitzer_gruppe}“ einrichten ging nicht: {e}", besitzer_gruppe=BESITZER_GRUPPE, e=e))
+            log(tr_bot("Own rooms: Setting up the group “{owner_group}” failed: {error}", owner_group=BESITZER_GRUPPE, error=e))
         except (OSError, ValueError) as e:
-            log(tr_bot("Eigene Räume: Gruppe einrichten abgebrochen ({e}).", e=e))
+            log(tr_bot("Own rooms: Group setup aborted ({error}).", error=e))
 
     # --- 8. Rechte der Gruppen (Seite Gruppen) ---
 
@@ -1456,7 +1458,7 @@ class Bot(Koeder):
             for gruppe, perm, befehl, werte in befehle:
                 q = self.q
                 if q is None:
-                    fehler.append(tr_bot("TS-Server nicht verbunden"))
+                    fehler.append(tr_bot("TS server not connected"))
                     break
                 gesendet += 1
                 try:
@@ -1469,17 +1471,17 @@ class Bot(Koeder):
                 except QueryError as err:
                     fehler.append(f"{gruppe['name']}: {perm} ({err})")
                 except (OSError, ValueError) as err:
-                    fehler.append(tr_bot("TS-Server nicht erreichbar ({err})", err=err))
+                    fehler.append(tr_bot("TS server not reachable ({error})", error=err))
                     break
                 finally:
                     with self.rechte_sperre:
                         self.rechte_job["offen"] -= 1
             with self.rechte_sperre:
                 self.rechte_job["offen"] -= len(befehle) - gesendet
-            text = (tr_bot("Rechte für „{titel}“ übertragen: {fertig} von 1 Änderung.", titel=titel, fertig=fertig) if len(befehle) == 1 else
-                    tr_bot("Rechte für „{titel}“ übertragen: {fertig} von {anzahl} Änderungen.", titel=titel, fertig=fertig, anzahl=len(befehle)))
+            text = (tr_bot("Permissions for “{title}” transferred: {done} of 1 change.", title=titel, done=fertig) if len(befehle) == 1 else
+                    tr_bot("Permissions for “{title}” transferred: {done} of {count} changes.", title=titel, done=fertig, count=len(befehle)))
             if fehler:
-                text += tr_bot(" Nicht geklappt: ") + "; ".join(fehler[:4]) + (" …" if len(fehler) > 4 else "")
+                text += tr_bot(" Failed: ") + "; ".join(fehler[:4]) + (" …" if len(fehler) > 4 else "")
                 self.rechte_fehler = text
             ereignis(text)
 
@@ -1495,15 +1497,15 @@ class Bot(Koeder):
             kanal["passwort"] = info["channel_flag_password"] == "1"
             if kanal["passwort"] == bool(werte["channel_password"]):
                 return None
-            return (tr_bot("Passwort entfernen hat der TS-Server nicht übernommen") if kanal["passwort"] else
-                    tr_bot("Passwort setzen hat der TS-Server nicht übernommen"))
+            return (tr_bot("The TS server did not remove the password") if kanal["passwort"] else
+                    tr_bot("The TS server did not set the password"))
         if "channel_maxclients" not in info:
             return None
         unbegrenzt = info.get("channel_flag_maxclients_unlimited") == "1" or num(info, "channel_maxclients") < 0
         kanal["plaetze"] = None if unbegrenzt else num(info, "channel_maxclients")
         if kanal["plaetze"] == werte.get("channel_maxclients"):
             return None
-        return tr_bot("Höchstzahl hat der TS-Server nicht übernommen (jetzt: {plaetze})", plaetze=kanal['plaetze'] or tr_bot('unbegrenzt'))
+        return tr_bot("The TS server did not accept the max. number of people (now: {slots})", slots=kanal['plaetze'] or tr_bot('unlimited'))
 
     # --- 9. Neue Channels nach Vorlage (Einstellungen) ---
 
@@ -1549,11 +1551,11 @@ class Bot(Koeder):
                         continue
                     time.sleep(1)
                     q.cmd(befehl, werte)
-                ereignis(tr_bot("Neuer Channel „{name}“ nach der Vorlage eingestellt.", name=name))
+                ereignis(tr_bot("New channel “{name}” set up from the template.", name=name))
             except QueryError as err:
-                log(tr_bot("Neuer Channel „{name}“: Vorlage setzen ging nicht: {err}", name=name, err=err))
+                log(tr_bot("New channel “{name}”: Applying the template failed: {error}", name=name, error=err))
             except (OSError, ValueError) as err:
-                log(tr_bot("Neuer Channel „{name}“: TS-Server nicht erreichbar ({err}).", name=name, err=err))
+                log(tr_bot("New channel “{name}”: TS server not reachable ({error}).", name=name, error=err))
                 return
 
     def channels_einrichten(self, cids, icon_crc=None, kein_upload=False):
@@ -1586,7 +1588,7 @@ class Bot(Koeder):
                         q.cmd(befehl, werte)
                     except QueryError as err:
                         if befehl == "channeladdperm" or rechte:
-                            log(tr_bot("Channel /{cid}: {befehl} {permsid} ging nicht: {err}", cid=cid, befehl=befehl, permsid=werte.get('permsid'), err=err))
+                            log(tr_bot("Channel /{cid}: {command} {permsid} failed: {error}", cid=cid, command=befehl, permsid=werte.get('permsid'), error=err))
             except (OSError, ValueError) as err:
-                log(tr_bot("Channel /{cid} einrichten: TS-Server nicht erreichbar ({err}).", cid=cid, err=err))
+                log(tr_bot("Setting up channel /{cid}: TS server not reachable ({error}).", cid=cid, error=err))
                 return

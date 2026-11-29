@@ -27,11 +27,11 @@ def read_varint(f):
     for i in range(5):
         b = f.read(1)
         if not b:
-            raise OSError(tr_bot("Verbindung beendet"))
+            raise OSError(tr_bot("Connection closed"))
         n |= (b[0] & 0x7F) << (7 * i)
         if not b[0] & 0x80:
             return n
-    raise ValueError(tr_bot("ungültige Antwort"))
+    raise ValueError(tr_bot("invalid answer"))
 
 
 def minecraft_status(adresse):
@@ -137,7 +137,7 @@ OEFFNER = urllib.request.build_opener(_OhneUmleitung)
 def anfrage(url, schluessel, method="GET", data=None, groesse=1_000_000):
     """JSON an eine https-Adresse schicken (Schlüssel als Bearer-Token) und die Antwort als JSON zurückgeben."""
     if not str(url).lower().startswith("https://"):
-        raise ValueError(tr_bot("nur https-Adressen"))
+        raise ValueError(tr_bot("https addresses only"))
     req = urllib.request.Request(
         url, method=method, data=json.dumps(data).encode() if data is not None else None,
         headers={"Authorization": f"Bearer {schluessel}", "Accept": "application/json",
@@ -173,7 +173,7 @@ class Panel:
                 zustand = teil.get("current_state") or teil.get("state")
                 if zustand:
                     return str(zustand).lower()
-        raise ValueError(tr_bot("unbekannte Antwort vom Panel: {data}", data=str(data)[:200]))
+        raise ValueError(tr_bot("unknown answer from the panel: {data}", data=str(data)[:200]))
 
     def power(self, server_id, signal_name):
         self.request("POST", f"/api/client/servers/{server_id}/power", {"signal": signal_name})
@@ -231,4 +231,4 @@ class Skript:
             return zustand
         if isinstance(d.get("laeuft"), bool):
             return "running" if d["laeuft"] else "offline"
-        raise ValueError(tr_bot("das Skript sagt nicht, ob der Server läuft ({\"laeuft\": true} fehlt)"))
+        raise ValueError(tr_bot("the script does not say whether the server is running ({\"laeuft\": true} is missing)"))

@@ -146,7 +146,7 @@ def zertifikat_erzeugen(name="TS Verwaltung", tage=3650):
     em = b"\x00\x01" + b"\xff" * (laenge - len(digest) - 3) + b"\x00" + digest
     signatur = pow(int.from_bytes(em, "big"), k["d"], k["n"]).to_bytes(laenge, "big")
     if pow(int.from_bytes(signatur, "big"), k["e"], k["n"]) != int.from_bytes(em, "big"):
-        raise ValueError(tr_bot("Signatur stimmt nicht"))
+        raise ValueError(tr_bot("Signature does not match"))
     zert = _seq(tbs, SHA256_RSA, _tlv(0x03, b"\x00" + signatur))
     return _pem("CERTIFICATE", zert), _pem("RSA PRIVATE KEY", schluessel), fingerabdruck(zert)
 

@@ -139,7 +139,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
             return True
         with SPERRE:
             FEHLVERSUCHE.setdefault(schluessel, []).append(jetzt)
-        log(tr_bot("Webseite: {name} hat beim Bestätigen ein falsches Passwort eingegeben.", name=self.konto.get("name")))
+        log(tr_bot("Website: {name} entered a wrong password when confirming.", name=self.konto.get("name")))
         time.sleep(1)
         return False
 
@@ -200,10 +200,10 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
     @staticmethod
     def fehlgeschlagen(text):
         """Ob eine Rückmeldung nach einem Fehler klingt (dann bleibt die Seitenleiste offen)."""
-        return sprache.beginnt_wie(text, ("Nicht ", "Noch nicht", "Bitte", "Dein Passwort", "Der API-Key", "Der Port",
-                                           "Der Fingerabdruck", "Die Adresse", "Unbekannt", "Diese ", "Eine echte",
-                                           "Bei „", "Der Name", "Kein", "Dieses", "Einen", "Im Schlüssel",
-                                           "Die Channels", "TS-Server nicht", "Zum Anlegen", "Ohne Panel", "Dein Passwort"))
+        return sprache.beginnt_wie(text, ("Not ", "Please", "Your password", "The API key", "The port", "The fingerprint",
+                                           "The address", "The name", "The key", "The script", "The hours", "The channels",
+                                           "Unknown", "This ", "A real", "A game", "A panel", "With “", "Without a", "No ",
+                                           "I don't", "I don’t", "TS server not", "To create", "Two "))
 
     def gleiche_herkunft(self):
         """
@@ -263,11 +263,11 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         except (ConnectionError, TimeoutError, ssl.SSLError):
             pass
         except Exception:
-            log(tr_bot("Webseite: Fehler bei {pfad}, Einzelheiten:", pfad=self.path.split("?")[0][:80]))
+            log(tr_bot("Website: Error at {path}, details:", path=self.path.split("?")[0][:80]))
             log(traceback.format_exc().rstrip())
             if not self.gesendet:
-                self.antwort(500, seite(tr("Fehler"), "<p>" + tr("Da ist etwas schiefgegangen. Was genau, steht in der "
-                                                                  "Konsole des Bots.") + "</p>"))
+                self.antwort(500, seite(tr("Error"), "<p>" + tr("Something went wrong. The bot's console says what "
+                                                                 "exactly.") + "</p>"))
 
     def anfrage_get(self):
         sprache.setzen("")
@@ -284,7 +284,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         if pfad == "/skript.js":
             return self.antwort(200, SKRIPT, [("Cache-Control", "max-age=86400")], typ="text/javascript; charset=utf-8")
         if pfad not in SEITEN_PFADE:
-            return self.antwort(404, seite(tr("Nicht gefunden"), f"<p>{tr('Nicht gefunden')}.</p>"))
+            return self.antwort(404, seite(tr("Not found"), f"<p>{tr('Not found')}.</p>"))
         token, daten = self.sitzung()
         if not token:
             vergessen = "vergessen" in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, keep_blank_values=True)
@@ -301,7 +301,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
     def anfrage_post(self):
         sprache.setzen("")
         if not self.gleiche_herkunft():
-            return self.antwort(403, tr("Nicht erlaubt."), typ="text/plain; charset=utf-8")
+            return self.antwort(403, tr("Not allowed."), typ="text/plain; charset=utf-8")
         if self.path == "/icons":
             return self.icons_hochladen()  # Dateien, größer als die anderen Formulare
         # Nur Zahlen von 0 bis 20000 annehmen: Bei -1 würde read() sonst bis zum Ende der Verbindung lesen.
@@ -359,7 +359,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         elif self.path == "/spieleserver/abfrage":
             # Fragen des Assistenten (Serverliste, Adresse prüfen …): Antwort als JSON statt einer neuen Seite.
             if not self.ist_admin():
-                return self.antwort(403, json.dumps({"ok": False, "text": tr("Nur für den Admin.")}), typ="application/json")
+                return self.antwort(403, json.dumps({"ok": False, "text": tr("Admin only.")}), typ="application/json")
             return self.antwort(200, json.dumps(self.spiele_abfrage(roh), ensure_ascii=False),
                                 typ="application/json; charset=utf-8")
         elif self.path == "/konto":
@@ -381,7 +381,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
             versuche = {k: [t for t in FEHLVERSUCHE.get(k, []) if now - t < 900] for k in schluessel}
             FEHLVERSUCHE.update(versuche)
         if len(versuche[ip]) >= 5 or len(versuche[schluessel[1]]) >= 10:
-            return self.antwort(429, self.login_seite(tr("Zu viele Fehlversuche. Bitte in 15 Minuten nochmal."), name))
+            return self.antwort(429, self.login_seite(tr("Too many failed attempts. Please try again in 15 minutes."), name))
         konto = self.anmelden_pruefen(name, form.get("passwort", ""))
         if konto is None:
             with SPERRE:
@@ -392,22 +392,22 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
             # keine Steuerzeichen, sonst könnte er Zeilen in der Konsole vortäuschen. Nach der Sperre kommt nichts
             # mehr dazu, so bleibt die Konsole auch bei vielen Versuchen lesbar.
             sauber = re.sub(r"[\x00-\x1f\x7f-\x9f]", "", name) or "(leer)"
-            log(tr_bot("Webseite: Anmeldung als „{name}“ von {ip} fehlgeschlagen.", name=sauber, ip=ip))
+            log(tr_bot("Website: Sign-in as “{name}” from {ip} failed.", name=sauber, ip=ip))
             if ip_zu or konto_zu:
                 # Auch unter Aktivität, die sehen alle Konten. Die Adresse deshalb nur in der Konsole.
                 wer = f"Adresse {ip}" if ip_zu else f"Konto „{sauber}“"
-                log(tr_bot("Webseite: {wer} für 15 Minuten gesperrt.", wer=wer))
-                ereignis(tr_bot("Webseite: Zu viele falsche Passwörter bei der Anmeldung als „{sauber}“, für 15 "
-                                "Minuten gesperrt.", sauber=sauber), konsole=False)
+                log(tr_bot("Website: {who} locked for 15 minutes.", who=wer))
+                ereignis(tr_bot("Website: Too many wrong passwords when signing in as “{account}”, locked for 15 "
+                                "minutes.", account=sauber), konsole=False)
             time.sleep(1)
-            return self.antwort(401, self.login_seite(tr("Name oder Passwort falsch."), name))
+            return self.antwort(401, self.login_seite(tr("Wrong name or password."), name))
         token = secrets.token_urlsafe(32)
         with SPERRE:
             for alt in [t for t, d in SITZUNGEN.items() if d["bis"] < now]:
                 del SITZUNGEN[alt]
             SITZUNGEN[token] = {"bis": now + SITZUNG_STUNDEN * 3600, "meldung": "", "name": konto["name"],
                                 "stand": konto.get("stand", 0)}
-        log(tr_bot("Webseite: {name} hat sich angemeldet.", name=konto["name"]))
+        log(tr_bot("Website: {name} signed in.", name=konto["name"]))
         sicher = "; Secure" if self.https else ""
         self.weiter([("Set-Cookie", f"sitzung={token}; HttpOnly; SameSite=Strict; Path=/; "
                                     f"Max-Age={SITZUNG_STUNDEN * 3600}{sicher}")])
@@ -432,9 +432,9 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
                                      neues_passwort=True)
                         save_settings(self.bot.s)
                 if konto is not None:
-                    ereignis(tr_bot("Webseite: Erste Anmeldung mit dem Einmal-Code.") if erststart else
-                             tr_bot("Webseite: „{name}“ hat sich mit einem Einmal-Code angemeldet, alle anderen "
-                                    "Geräte sind abgemeldet.", name=konto['name']))
+                    ereignis(tr_bot("Website: First sign-in with the one-time code.") if erststart else
+                             tr_bot("Website: “{name}” signed in with a one-time code, all other devices are signed "
+                                    "out.", name=konto['name']))
                     return konto
         admin_name = str(w.get("admin_name") or "admin")
         klartext = str(w.get("passwort") or "")
@@ -451,7 +451,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
                              neues_passwort=True)
                 w["passwort"] = ""
                 save_settings(self.bot.s)
-            log(tr_bot("Admin-Passwort übernommen. Es steht jetzt nur noch verschlüsselt in manage.json."))
+            log(tr_bot("Admin password applied. It is now only stored encrypted in manage.json."))
             return konto
         with SPERRE:
             konto = self.finde_konto(name)
@@ -465,20 +465,20 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         was = form.get("was")
         recht = AKTION_RECHT.get(was)
         if recht is None:
-            return tr("Unbekannte Aktion.")
+            return tr("Unknown action.")
         if not self.darf(recht):
-            return tr("Das darfst du nicht.")
+            return tr("You're not allowed to do that.")
         wer = self.konto["name"]
         befehle = {"server_start": "start", "server_neustart": "restart", "server_stopp": "stop"}
         if was in befehle:
             srv = next((s for s in self.bot.s["spieleserver"] if s.get("name") == form.get("server")), None)
             if srv is None:
-                return tr("Diesen Spieleserver kenne ich nicht.")
+                return tr("I don't know this game server.")
             return self.bot.server_befehl(srv, befehle[was], von=wer)
 
         q = self.bot.q
         if q is None:
-            return tr("Nicht mit dem TS-Server verbunden.")
+            return tr("Not connected to the TS server.")
         name = form.get("name", "")
         nachricht = form.get("text", "").strip()
         ids = {k: form.get(k, "") for k in ("clid", "cid", "sgid", "cldbid")}
@@ -497,18 +497,18 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
                 musikbot = next((c for c in stand.get("clients", []) if self.bot.ist_musikbot(c)), None)
                 heimat = find_channel(stand.get("channels", []), m.get("heimat_channel"))
                 if musikbot is None:
-                    return tr("Der Musikbot ist gerade nicht auf dem Server.")
+                    return tr("The music bot is not on the server right now.")
                 if heimat is None:
-                    return tr("Den Heimat-Channel „{heimat_channel}“ finde ich nicht.", heimat_channel=m.get('heimat_channel'))
+                    return tr("I can't find the home channel “{home_channel}”.", home_channel=m.get('heimat_channel'))
                 q.cmd("clientmove", {"clid": musikbot["clid"], "cid": heimat})
                 musikbot["cid"] = heimat
-                text = tr("Musikbot zurück nach {heimat_channel} geholt.", heimat_channel=m.get('heimat_channel'))
+                text = tr("Music bot brought back to {home_channel}.", home_channel=m.get('heimat_channel'))
             elif was in ("gruppe_geben", "gruppe_nehmen") and self.gruppe_gesperrt(ids["sgid"]):
                 # Auch hier prüfen, nicht nur im Menü: Ein Formular lässt sich von Hand nachbauen.
                 return self.gruppe_gesperrt(ids["sgid"])
             elif was == "gruppe_geben" and ids["sgid"].isdigit() and ids["cldbid"].isdigit():
                 q.cmd("servergroupaddclient", {"sgid": ids["sgid"], "cldbid": ids["cldbid"]})
-                text = tr("{name} ist jetzt in der Gruppe {gruppe}.", name=name, gruppe=gruppe)
+                text = tr("{name} is now in the group {group}.", name=name, group=gruppe)
                 self.bot.gruppen_zeit = 0
                 # Gleich richtig anzeigen (z. B. „schon drin“ in der Liste zum „+“), nicht erst nach der nächsten Runde.
                 liste = (self.bot.gruppen_stand or {}).get("mitglieder", {}).setdefault(ids["sgid"], [])
@@ -516,30 +516,30 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
                     liste.append({"cldbid": ids["cldbid"], "client_nickname": name})
             elif was == "gruppe_nehmen" and ids["sgid"].isdigit() and ids["cldbid"].isdigit():
                 q.cmd("servergroupdelclient", {"sgid": ids["sgid"], "cldbid": ids["cldbid"]})
-                text = tr("{name} ist nicht mehr in der Gruppe {gruppe}.", name=name, gruppe=gruppe)
+                text = tr("{name} is no longer in the group {group}.", name=name, group=gruppe)
                 self.bot.gruppen_zeit = 0
                 liste = (self.bot.gruppen_stand or {}).get("mitglieder", {}).get(ids["sgid"])
                 if liste is not None:
                     liste[:] = [m for m in liste if str(m.get("cldbid")) != ids["cldbid"]]
             elif was in ("anstupsen", "anschreiben") and not nachricht:
-                return tr("Bitte erst eine Nachricht eintippen.")
+                return tr("Please type a message first.")
             elif was == "anstupsen" and ids["clid"].isdigit():
                 q.cmd("clientpoke", {"clid": ids["clid"], "msg": nachricht[:100]})  # TeamSpeak erlaubt hier nur 100 Zeichen
                 text = f"{name} angestupst."
             elif was == "anschreiben" and ids["clid"].isdigit():
                 q.cmd("sendtextmessage", {"targetmode": 1, "target": ids["clid"], "msg": nachricht[:1000]})
-                text = tr("Nachricht an {name} geschickt.", name=name)
+                text = tr("Message sent to {name}.", name=name)
             elif was in ("kick_channel", "kick_server") and ids["clid"].isdigit():
                 # reasonid 4: aus dem Channel (landet im Standard-Channel), 5: vom Server
                 q.cmd("clientkick", {"clid": ids["clid"], "reasonid": 4 if was == "kick_channel" else 5})
-                text = tr("{name} aus dem Channel geworfen.", name=name) if was == "kick_channel" else tr("{name} vom Server geworfen.", name=name)
+                text = tr("{name} kicked from the channel.", name=name) if was == "kick_channel" else tr("{name} kicked from the server.", name=name)
             else:
-                return tr("Unbekannte Aktion.")
+                return tr("Unknown action.")
         except QueryError as err:
-            return tr("Hat nicht geklappt: {err}", err=err)
+            return tr("That didn't work: {error}", error=err)
         except (OSError, ValueError) as err:
-            return tr("TS-Server nicht erreichbar: {err}", err=err)
-        ereignis(tr_bot("Webseite ({name}): {inhalt}", name=wer, inhalt=text))
+            return tr("TS server not reachable: {error}", error=err)
+        ereignis(tr_bot("Website ({name}): {content}", name=wer, content=text))
         return text
 
     # --- Seiten ---
@@ -549,31 +549,32 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         hinweis = f"<p class=err>{e(fehler)}</p>" if fehler else ""
         kopf = f"{icon(logo(self.standard_farbe()))}"
         ts_an = self.bot.s["sicherheit"].get("ts_reset", True)
-        konsole = "<p class=hint>" + tr("<code>reset-password</code> in der Bot-Konsole eingeben, der Code steht darunter.") + "</p>"
+        konsole = "<p class=hint>" + tr("Type <code>reset-password</code> into the bot's console, the code shows up "
+                                        "below.") + "</p>"
         if modus == "vergessen":
-            ts = (f"<form method=post action=/vergessen class=lg-weg><b>{tr('Per Nachricht im TeamSpeak')}</b>"
-                  f"<small class=muted>{tr('Konto ist verknüpft und du bist im TeamSpeak online.')}</small>"
+            ts = (f"<form method=post action=/vergessen class=lg-weg><b>{tr('By TeamSpeak message')}</b>"
+                  f"<small class=muted>{tr('Account is linked and you are online in TeamSpeak.')}</small>"
                   f"<input type=text name=name value='{e(name)}' placeholder='{tr('Name')}' aria-label='{tr('Name')}' "
-                  f"autocomplete=username required autofocus><button class='btn primary wide'>{tr('Code schicken')}</button>"
+                  f"autocomplete=username required autofocus><button class='btn primary wide'>{tr('Send code')}</button>"
                   f"</form>" if ts_an else "")
-            inhalt = (f"<h1>{tr('Passwort vergessen')}</h1><p class=muted>{tr('Der Code gilt 15 Minuten und nur einmal.')}</p>{ts}"
-                      f"<div class=lg-weg><b>{tr('Aus der Konsole des Bots')}</b>{konsole}</div>"
-                      f"<a class='btn leise wide' href=/>{tr('Zurück zur Anmeldung')}</a>")
+            inhalt = (f"<h1>{tr('Forgot password')}</h1><p class=muted>{tr('The code works once, for 15 minutes.')}</p>{ts}"
+                      f"<div class=lg-weg><b>{tr('From the bot’s console')}</b>{konsole}</div>"
+                      f"<a class='btn leise wide' href=/>{tr('Back to sign in')}</a>")
         else:
             gesendet = modus == "gesendet"
-            titel = tr("Code eingeben") if gesendet else tr("TS Verwaltung")
-            unter = (tr("Ist das Konto verknüpft und du online, hast du jetzt eine Nachricht.") if gesendet else
-                     tr("Melde dich mit deinem Konto an."))
-            feld = tr("Code aus der Nachricht") if gesendet else tr("Passwort")
-            unten = (f"<a class='linkknopf' href=/?vergessen>{tr('Keine Nachricht? Anderer Weg')}</a>" if gesendet else
-                     f"<a class='linkknopf' href=/?vergessen>{tr('Passwort vergessen?')}</a>")
+            titel = tr("Enter code") if gesendet else tr("TS Admin")
+            unter = (tr("If the account is linked and you are online, you now have a message.") if gesendet else
+                     tr("Sign in with your account."))
+            feld = tr("Code from the message") if gesendet else tr("Password")
+            unten = (f"<a class='linkknopf' href=/?vergessen>{tr('No message? Other way')}</a>" if gesendet else
+                     f"<a class='linkknopf' href=/?vergessen>{tr('Forgot password?')}</a>")
             inhalt = (f"<h1>{titel}</h1><p class=muted>{unter}</p>"
                       f"<form method=post action=/login><input type=text name=name value='{e(name)}' placeholder='{tr('Name')}' "
                       f"aria-label='{tr('Name')}' autocomplete=username required{'' if name else ' autofocus'}>"
                       f"<input type={'text' if gesendet else 'password'} name=passwort placeholder='{feld}' aria-label='{feld}' "
                       f"autocomplete={'one-time-code' if gesendet else 'current-password'} required{' autofocus' if name else ''}>"
-                      f"<button class=\"btn primary wide\">{tr('Anmelden')}</button></form>{hinweis}<p class=lg-fuss>{unten}</p>")
-        return seite(tr("TS Verwaltung"), f"<div class=login><div class='panel hl'>{kopf}{inhalt}</div></div>",
+                      f"<button class=\"btn primary wide\">{tr('Sign in')}</button></form>{hinweis}<p class=lg-fuss>{unten}</p>")
+        return seite(tr("TS Admin"), f"<div class=login><div class='panel hl'>{kopf}{inhalt}</div></div>",
                      farbe=self.standard_farbe())
 
     @staticmethod
@@ -603,20 +604,20 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
                            f"<div class=kids>{links}</div></details>")
         if daten:
             menschen = sum(1 for c in daten["clients"] if self.bot.ist_mensch(c))
-            status = "<span class='dot good'></span>" + tr("verbunden · {n} online", n=menschen)
+            status = "<span class='dot good'></span>" + tr("connected · {n} online", n=menschen)
             servername = daten["servername"]
         else:
-            status, servername = "<span class='dot bad'></span>" + tr("nicht verbunden"), "TS-Server"
+            status, servername = "<span class='dot bad'></span>" + tr("not connected"), "TS-Server"
         buchstabe = next((ch for ch in servername if ch.isalnum()), "T").upper()
         name = self.konto["name"]
         ich = next((ch for ch in name if ch.isalnum()), "?").upper()
-        return (f"<aside class=side id=seitenleiste><a class=brand href=/>{icon(logo(self.farbe()))}<b>{tr('TS Verwaltung')}</b></a>"
+        return (f"<aside class=side id=seitenleiste><a class=brand href=/>{icon(logo(self.farbe()))}<b>{tr('TS Admin')}</b></a>"
                 f"<div class=srv><span class=sq>{e(buchstabe)}</span><div><b>{e(servername)}</b><small>{status}</small></div></div>"
-                f"<nav aria-label='{tr('Menü')}'>{''.join(gruppen)}</nav>"
+                f"<nav aria-label='{tr('Menu')}'>{''.join(gruppen)}</nav>"
                 f"<div class=side-ende>"
                 f"<div class='me{' on' if pfad == '/konto' else ''}'><a href=/konto><span class='av weiss'>{e(ich)}</span>"
-                f"<span><b>{e(name)}</b><small>{tr('Mein Konto')} · {'Admin' if admin else tr('Freund')}</small></span></a>"
-                f"<form method=post action=/logout><button class=ibtn title='{tr('Abmelden')}' aria-label='{tr('Abmelden')}'>{li('raus')}"
+                f"<span><b>{e(name)}</b><small>{tr('My account')} · {'Admin' if admin else tr('Friend')}</small></span></a>"
+                f"<form method=post action=/logout><button class=ibtn title='{tr('Sign out')}' aria-label='{tr('Sign out')}'>{li('raus')}"
                 f"</button></form></div></div></aside>")
 
     def dashboard(self, pfad, meldung, sitzung):
@@ -629,7 +630,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         einrichtung = (1, self.erstes_passwort_formular()) if self.konto.get("neues_passwort") else None
         if einrichtung:
             schritt, inhalt = einrichtung
-            titel, gruppe = tr("Eigenes Passwort"), tr("Mein Konto")
+            titel, gruppe = tr("Own password"), tr("My account")
         else:
             titel = tr(SEITEN[pfad][0])
             gruppe = tr(menue_gruppe(pfad, self.ist_admin()))
@@ -645,16 +646,16 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
             else:
                 inhalt = teile[pfad](daten)
         jetzt = time.localtime()
-        datum = tr("{tag}., {datum}. {monat}", tag=tr(WOCHENTAGE[jetzt.tm_wday])[:2], datum=jetzt.tm_mday,
-                   monat=tr(MONATE[jetzt.tm_mon - 1]))
-        live = (f"<span class=live><span class='dot good'></span>{tr('verbunden')}</span>" if daten else
-                f"<span class='live bad'><span class='dot bad'></span>{tr('nicht verbunden')}</span>")
-        kopf = (f"<header class=kopf><label for=menue class='ibtn mobil' aria-label='{tr('Menü öffnen')}'>{li('menue')}</label>"
+        datum = tr("{day}, {month} {date}", day=tr(WOCHENTAGE[jetzt.tm_wday])[:2], date=jetzt.tm_mday,
+                   month=tr(MONATE[jetzt.tm_mon - 1]))
+        live = (f"<span class=live><span class='dot good'></span>{tr('connected')}</span>" if daten else
+                f"<span class='live bad'><span class='dot bad'></span>{tr('not connected')}</span>")
+        kopf = (f"<header class=kopf><label for=menue class='ibtn mobil' aria-label='{tr('Open menu')}'>{li('menue')}</label>"
                 f"<div class=titel><span class=crumb>{e(gruppe)}</span><h1>{e(titel)}</h1></div>"
                 f"<div class=meta><span>{datum}</span>{live}</div></header>")
         toast = f"<div class=toast role=status>{e(meldung)}</div>" if meldung else ""
         # Das Kästchen „menue“ klappt auf dem Handy die Seitenleiste auf, ganz ohne Skript.
-        return seite(f"{titel} · {tr('TS Verwaltung')}",
+        return seite(f"{titel} · {tr('TS Admin')}",
                      f"<input type=checkbox id=menue class=menue-an aria-hidden=true tabindex=-1>"
                      f"<div class=app>{self.seitenleiste(pfad, daten)}<label for=menue class=menue-zu aria-hidden=true></label>"
                      f"<main>{self.verbindung_hinweis()}{self.update_band()}{kopf}{inhalt}</main></div>{toast}", SKRIPT,
@@ -666,11 +667,11 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         if v["verbunden"] or time.time() - v["seit"] < 60 or (self.ist_admin() and self.einrichtung_schritt()):
             return ""
         if self.ist_admin():
-            weiter = tr("Hat sich die interne Adresse geändert? <a href='/verbindung'>Unter Verwaltung → Verbindung "
-                        "die neue eintragen</a>.")
+            weiter = tr("Did the internal address change? <a href='/verbindung'>Enter the new one under Admin → "
+                        "Connection</a>.")
         else:
-            weiter = tr("Sag dem Admin Bescheid, vielleicht hat sich die Adresse des TS-Servers geändert.")
-        return (f"<div class=warnband>{tr('Keine Verbindung zum TS-Server seit {zeit} Uhr: {grund}', zeit=uhrzeit(v['seit']), grund=e(v['grund']))} "
+            weiter = tr("Tell the admin, maybe the TS server's address changed.")
+        return (f"<div class=warnband>{tr('No connection to the TS server since {time}: {reason}', time=uhrzeit(v['seit']), reason=e(v['grund']))} "
                 f"{weiter}</div>")
 
     def server_daten(self):
@@ -690,12 +691,12 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
 
     def nicht_verbunden(self):
         if self.bot.q is not None:
-            hinweis = tr("Verbindung steht, die ersten Daten kommen gleich. Die Seite lädt sich von selbst neu.")
+            hinweis = tr("Connected, the first data is on its way. The page reloads by itself.")
         else:
-            hinweis = tr("Der Bot versucht es alle 60 Sekunden weiter. Was genau los ist, steht in der Konsole.")
+            hinweis = tr("The bot keeps trying every 60 seconds. The console says what exactly is wrong.")
             if self.ist_admin():
-                hinweis += " " + tr("Die Adresse des TS-Servers kannst du unter Verwaltung → Verbindung ändern.")
-        return (f"<section class=panel><div class=ph><h2>{tr('TS-Server nicht erreichbar')}</h2></div>"
+                hinweis += " " + tr("You can change the TS server's address under Admin → Connection.")
+        return (f"<section class=panel><div class=ph><h2>{tr('TS server not reachable')}</h2></div>"
                 f"<p class=muted>{hinweis}</p></section>")
 
     @staticmethod
@@ -745,13 +746,13 @@ def https_kontext():
             text_zert, text_schluessel, _ = zertifikat_erzeugen()
             schreiben(schluessel, text_schluessel, geheim=True)
             schreiben(zert, text_zert)
-            log(tr_bot("Zertifikat für https erzeugt (webseite_zertifikat.pem und webseite_schluessel.pem)."))
+            log(tr_bot("Certificate for https created (webseite_zertifikat.pem and webseite_schluessel.pem)."))
         kontext = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         kontext.minimum_version = ssl.TLSVersion.TLSv1_2
         kontext.load_cert_chain(zert, schluessel)
         return kontext, fingerabdruck_aus_datei(zert)
     except (OSError, ValueError, IndexError, ssl.SSLError) as err:
-        log(tr_bot("Zertifikat für https geht nicht ({fehler}).", fehler=err))
+        log(tr_bot("Certificate for https does not work ({error}).", error=err))
         return None, ""
 
 
@@ -774,14 +775,14 @@ def start_webseite(bot, settings):
         if kontext is None:
             # Ohne https keine Webseite: Passwörter und der API-Key dürfen nie unverschlüsselt durchs Netz.
             return {"port": port, "https": True, "fingerabdruck": "",
-                    "fehler": tr("Kein Zertifikat für https. webseite_zertifikat.pem und webseite_schluessel.pem löschen "
-                              "und den Bot neu starten, dann erzeugt er neue.")}
+                    "fehler": tr("No certificate for https. Delete webseite_zertifikat.pem and "
+                                 "webseite_schluessel.pem and restart the bot, then it creates new ones.")}
         try:
             server = WebServer((os.environ.get("HAMBOT_BIND") or "0.0.0.0", port), Webseite)
         except OSError as err:
             return {"port": port, "https": True, "fingerabdruck": fingerabdruck,
-                    "fehler": tr("Port {port} ist belegt oder nicht erlaubt ({strerror}). Anderen Port mit "
-                                 "HAMBOT_PORT wählen.", port=port, strerror=err.strerror or err)}
+                    "fehler": tr("Port {port} is in use or not allowed ({strerror}). Choose another port with "
+                                 "HAMBOT_PORT.", port=port, strerror=err.strerror or err)}
         # Der Handshake läuft erst im Thread der Anfrage, damit ein langsamer Besucher nicht alle aufhält.
         server.socket = kontext.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
         Webseite.https = True

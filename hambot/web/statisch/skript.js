@@ -22,7 +22,7 @@ function im_weg(s){for(var i=0;i<andere.length;i++){var o=andere[i][1];if(!teil(
 function pruefen(){var s=boxen.filter(function(b){return b.checked}).map(function(b){return b.value});
 boxen.forEach(function(b){var t=b.checked?s.filter(function(v){return v!==b.value}):s.concat([b.value]),w=im_weg(t);
 b.parentNode.classList.toggle('gesperrt',!!w);
-b.parentNode.title=w?TR('Geht nicht zusammen mit „{name}“: TeamSpeak arbeitet mit Stufen. Erst dort ändern oder andere Häkchen setzen.',{name:w}):''})}
+b.parentNode.title=w?TR('Doesn\'t work together with “{name}”: TeamSpeak works with levels. Change it there first or set other ticks.',{name:w}):''})}
 boxen.forEach(function(b){b.addEventListener('click',function(ev){if(b.parentNode.classList.contains('gesperrt'))ev.preventDefault()});
 b.addEventListener('change',pruefen)});pruefen()});
 document.querySelectorAll('.leiter[data-mengen]').forEach(function(z){
@@ -32,7 +32,7 @@ function teil(a,b){return a.every(function(x){return b.indexOf(x)>=0})}
 function pruefen(){boxen.forEach(function(b){var s=menge(b,!b.checked),w=null;
 boxen.forEach(function(o){var t=menge(o,o.checked);if(o!==b&&!w&&!teil(s,t)&&!teil(t,s))w=o.dataset.name});
 b.parentNode.classList.toggle('gesperrt',!!w);
-b.parentNode.title=w?TR('Geht nicht zusammen mit „{name}“: TeamSpeak arbeitet mit Stufen. Von zwei Gruppen muss eine überall dürfen, wo die andere darf.',{name:w}):''})}
+b.parentNode.title=w?TR('Doesn\'t work together with “{name}”: TeamSpeak works with levels. Of two groups one has to be allowed everywhere the other one is.',{name:w}):''})}
 boxen.forEach(function(b){b.addEventListener('click',function(ev){if(b.parentNode.classList.contains('gesperrt'))ev.preventDefault()});
 b.addEventListener('change',pruefen)});z.pruefen=pruefen;pruefen()});
 document.querySelectorAll('[data-vorlage]').forEach(function(k){k.addEventListener('click',function(){
@@ -87,24 +87,24 @@ var ADR=/^[A-Za-z0-9.-]+:\d{1,5}$/,ALLE='__alle';
 var ebene=document.createElement('div'),popEbene=document.createElement('div');popEbene.id='pop-ebene';
 document.body.appendChild(ebene);document.body.appendChild(popEbene);
 
-var SPIELE={steam:{t:TR('Steam-Spiel'),s:TR('Enshrouded, Valheim, Palworld, ARK und andere'),a:TR('Spielerzahl über die Steam-Abfrage')},
-  minecraft:{t:'Minecraft',s:TR('Java Edition'),a:TR('Spielerzahl über den Minecraft-Status')},
-  anderes:{t:TR('Anderes Spiel'),s:TR('Ohne Spielerzahl'),a:TR('Ob er läuft, sagt das Panel oder dein Skript')}};
-var HOSTS={kinetic:{t:TR('Kinetic Panel'),ic:'wolke',s:TR('Gemieteter Server bei Kinetic. Starten, Neustarten und Stoppen über die Kinetic-Schnittstelle')},
-  panel:{t:TR('Eigenes Panel'),ic:'server',s:TR('Pterodactyl oder Pelican, zum Beispiel bei dir zu Hause. Dieselbe Schnittstelle wie Kinetic')},
-  skript:{t:TR('Eigenes Skript'),ic:'code',s:TR('Der Bot ruft eine Adresse auf, wenn jemand startet oder stoppt. Für Docker, AMP, Crafty oder Home Assistant')},
-  status:{t:TR('Nur Status'),ic:'auge',s:TR('Kein Starten und Stoppen. Der Bot zeigt nur, ob er läuft und wie viele spielen')}};
-var CH=[['status','Status-Channel',TR('Der Bot benennt ihn jede Minute um, z. B. „Enshrouded: 3/16“')],
-  ['start','Start-Channel',TR('Wer reingeht, startet den Server')],['neustart','Neustart-Channel',TR('Wer reingeht, startet den Server neu')],
-  ['stopp','Stopp-Channel',TR('Wer reingeht, stoppt ihn, aber nur, wenn gerade niemand spielt')]];
-var SCHRITTE=[TR('Spiel'),'Hosting',TR('Verbindung'),'TeamSpeak',TR('Prüfen')];
+var SPIELE={steam:{t:TR('Steam game'),s:TR('Enshrouded, Valheim, Palworld, ARK and others'),a:TR('Player count via the Steam query')},
+  minecraft:{t:'Minecraft',s:TR('Java Edition'),a:TR('Player count via the Minecraft status')},
+  anderes:{t:TR('Other game'),s:TR('Without player count'),a:TR('The panel or your script says whether it is running')}};
+var HOSTS={kinetic:{t:TR('Kinetic Panel'),ic:'wolke',s:TR('Rented server at Kinetic. Start, restart and stop via the Kinetic API')},
+  panel:{t:TR('Own panel'),ic:'server',s:TR('Pterodactyl or Pelican, for example at home. The same API as Kinetic')},
+  skript:{t:TR('Own script'),ic:'code',s:TR('The bot calls an address when someone starts or stops. For Docker, AMP, Crafty or Home Assistant')},
+  status:{t:TR('Status only'),ic:'auge',s:TR('No starting and stopping. The bot only shows whether it is running and how many play')}};
+var CH=[['status','Status-Channel',TR('The bot renames it every minute, e.g. “Enshrouded: 3/16”')],
+  ['start','Start-Channel',TR('Whoever enters starts the server')],['neustart','Neustart-Channel',TR('Whoever enters restarts the server')],
+  ['stopp','Stopp-Channel',TR('Whoever enters stops it, but only when nobody is playing')]];
+var SCHRITTE=[TR('Game'),'Hosting',TR('Connection'),'TeamSpeak',TR('Check')];
 var PFAD={};D.channels.forEach(function(c){PFAD[c[0]]=c[1]});
 var kineticPanel=function(){return D.panels.find(function(p){return p.kinetic})};
 var eigenePanels=function(){return D.panels.filter(function(p){return !p.kinetic})};
 
 function bot(daten){var b=new URLSearchParams(daten);
   return fetch('/spieleserver/abfrage',{method:'POST',body:b,credentials:'same-origin'}).then(function(r){return r.json()})
-  .catch(function(){return {ok:false,text:TR('Keine Antwort vom Bot. Bitte die Seite neu laden.')}})}
+  .catch(function(){return {ok:false,text:TR('No answer from the bot. Please reload the page.')}})}
 
 var w=null,gpop=null;
 function leer(){return {modus:'neu',alt:'',schritt:0,besucht:0,spiel:null,name:'',host:null,panel:'',sid:'',sidHand:'',adresse:'',
@@ -119,38 +119,38 @@ function opt(name,wert,titel,text,o){o=o||{};
   +(o.aus&&o.grund?'<span class="grund">'+o.grund+'</span>':'')+'</span>'+(o.zu?'<span class="zu">'+o.zu+'</span>':'')+'</span></label>'}
 
 function schrittSpiel(){
-  return '<div class="wz-teil"><h3>'+TR('Welches Spiel läuft darauf?')+'</h3><p class="hilfe">'+TR('Davon hängt ab, wie der Bot die Spielerzahl abfragt')+'</p>'
+  return '<div class="wz-teil"><h3>'+TR('Which game runs on it?')+'</h3><p class="hilfe">'+TR('This decides how the bot queries the player count')+'</p>'
   +'<div class="optionen drei">'+Object.keys(SPIELE).map(function(k){var v=SPIELE[k];return opt('spiel',k,v.t,v.s+'. '+v.a,{gewaehlt:w.spiel===k})}).join('')+'</div></div>'
-  +'<div class="wz-teil"><label class="feld"><span>'+TR('Name')+'</span><input type="text" id="wz-name" maxlength="24" value="'+esc(w.name)+'" placeholder="'+TR('z. B. Valheim')+'" autocomplete="off">'
-  +'<small>'+TR('So heißt er im TeamSpeak und hier · {n} von 24 Zeichen',{n:'<span data-live="zeichen">'+w.name.length+'</span>'})+'</small></label></div>'}
+  +'<div class="wz-teil"><label class="feld"><span>'+TR('Name')+'</span><input type="text" id="wz-name" maxlength="24" value="'+esc(w.name)+'" placeholder="'+TR('e.g. Valheim')+'" autocomplete="off">'
+  +'<small>'+TR('That\'s its name in TeamSpeak and here · {n} of 24 characters',{n:'<span data-live="zeichen">'+w.name.length+'</span>'})+'</small></label></div>'}
 
 function schrittHosting(){
   var k=kineticPanel(),n=eigenePanels().length;
-  return '<div class="wz-teil"><h3>'+TR('Wer startet und stoppt den Server?')+'</h3><p class="hilfe">'+TR('Mit Steuerung legt der Bot im TeamSpeak auch Start- und Stopp-Channels an')+'</p>'
+  return '<div class="wz-teil"><h3>'+TR('Who starts and stops the server?')+'</h3><p class="hilfe">'+TR('With control the bot also creates start and stop channels in TeamSpeak')+'</p>'
   +'<div class="optionen zwei-sp">'
-  +opt('host','kinetic',HOSTS.kinetic.t+' '+(k?'<span class="pill ok">'+TR('Verbunden')+'</span>':'<span class="count">noch nicht verbunden</span>'),HOSTS.kinetic.s,{icon:HOSTS.kinetic.ic,gewaehlt:w.host==='kinetic'})
+  +opt('host','kinetic',HOSTS.kinetic.t+' '+(k?'<span class="pill ok">'+TR('Connected')+'</span>':'<span class="count">noch nicht verbunden</span>'),HOSTS.kinetic.s,{icon:HOSTS.kinetic.ic,gewaehlt:w.host==='kinetic'})
   +opt('host','panel',HOSTS.panel.t+(n?' <span class="count">'+n+' verbunden</span>':''),HOSTS.panel.s,{icon:HOSTS.panel.ic,gewaehlt:w.host==='panel'})
   +opt('host','skript',HOSTS.skript.t,HOSTS.skript.s,{icon:HOSTS.skript.ic,gewaehlt:w.host==='skript'})
-  +opt('host','status',HOSTS.status.t,HOSTS.status.s,{icon:HOSTS.status.ic,gewaehlt:w.host==='status',aus:w.spiel==='anderes',grund:TR('Bei „Anderes Spiel“ gäbe es dann nichts abzufragen')})
-  +'</div></div><p class="hint u-m0">'+TR('Selbst gehostet? Mit Pterodactyl oder Pelican nimm „Eigenes Panel“. Ohne Panel geht „Eigenes Skript“ oder „Nur Status“.')+'</p>'}
+  +opt('host','status',HOSTS.status.t,HOSTS.status.s,{icon:HOSTS.status.ic,gewaehlt:w.host==='status',aus:w.spiel==='anderes',grund:TR('With “Other game” there would be nothing to query then')})
+  +'</div></div><p class="hint u-m0">'+TR('Self-hosted? With Pterodactyl or Pelican pick “Own panel”. Without a panel use “Own script” or “Status only”.')+'</p>'}
 
 function neuesPanelKasten(){var np=w.neuesPanel,kin=w.host==='kinetic';
   return '<div class="kasten"><div class="felder">'
   +(kin?'':'<label class="feld"><span>'+TR('Name')+'</span><input type="text" id="np-name" maxlength="24" value="'+esc(np.name)+'" placeholder="Homelab"></label>')
-  +'<label class="feld"><span>'+TR('Adresse')+'</span><input type="text" id="np-url" maxlength="200" value="'+esc(np.url)+'" placeholder="https://panel.example.org"></label>'
-  +'<label class="feld"><span>'+TR('Schlüssel')+'</span><input type="password" id="np-key" maxlength="300" value="'+esc(np.key)+'" placeholder="ptlc_…" autocomplete="off">'
-  +'<small>'+TR('Im Panel unter Account, API Credentials')+'</small></label></div>'
-  +'<p class="hint u-m0">'+(kin?TR('Den Schlüssel legst du auf kineticpanel.net unter Account Settings, API credentials an.'):
-   TR('Der Bot muss das Panel erreichen können. Läuft er nicht bei dir im Netz, braucht das Panel eine https-Adresse von außen mit gültigem Zertifikat, z. B. über einen Cloudflare-Tunnel.'))
-  +' '+TR('Die Seite zeigt den Schlüssel danach nie wieder an.')+'</p>'
+  +'<label class="feld"><span>'+TR('Address')+'</span><input type="text" id="np-url" maxlength="200" value="'+esc(np.url)+'" placeholder="https://panel.example.org"></label>'
+  +'<label class="feld"><span>'+TR('Key')+'</span><input type="password" id="np-key" maxlength="300" value="'+esc(np.key)+'" placeholder="ptlc_…" autocomplete="off">'
+  +'<small>'+TR('In the panel under Account, API Credentials')+'</small></label></div>'
+  +'<p class="hint u-m0">'+(kin?TR('You create the key on kineticpanel.net under Account Settings, API credentials.'):
+   TR('The bot has to reach the panel. If it isn\'t on your network, the panel needs an https address from outside with a valid certificate, e.g. via a Cloudflare tunnel.'))
+  +' '+TR('The page never shows the key again.')+'</p>'
   +(np.fehler?'<p class="fehler">'+esc(np.fehler)+'</p>':'')
   +'<div><button type="button" class="btn primary" data-a="np-verbinden">Verbinden</button></div></div>'}
 
 function panelWahl(){
   var liste=eigenePanels(),html='<div class="wz-teil"><label class="feld"><span>'+TR('Panel')+'</span><select id="wz-panel">'
   +liste.map(function(p){return '<option value="'+esc(p.id)+'"'+(w.panel===p.id?' selected':'')+'>'+esc(p.name)+' · '+esc(p.host)+'</option>'}).join('')
-  +'<option value="__neu"'+(w.panel==='__neu'?' selected':'')+'>'+TR('Neues Panel verbinden …')+'</option></select>'
-  +'<small>'+TR('Verbundene Panels stehen unter Verwaltung → Verbindung')+'</small></label>';
+  +'<option value="__neu"'+(w.panel==='__neu'?' selected':'')+'>'+TR('Connect new panel …')+'</option></select>'
+  +'<small>'+TR('Connected panels are under Admin → Connection')+'</small></label>';
   if(w.panel==='__neu')html+=neuesPanelKasten();
   return html+'</div>'}
 
@@ -158,39 +158,39 @@ function serverListe(){
   var id=panelId(),p=D.panels.find(function(x){return x.id===id});if(!p)return '';
   var l=w.liste[id];if(!l){l=w.liste[id]={laedt:true};bot({was:'server_liste',panel:id}).then(function(a){w&&(w.liste[id]=a.ok?{server:a.server}:{fehler:a.text});if(a.ok===false)w.sidOffen=true;zeichnen()})}
   var schon=function(s){return D.server.some(function(x){return x.steuerung==='panel'&&x.panel===id&&x.panel_server_id===s.id&&x.name!==w.alt})};
-  var zeilen=l.laedt?'<p class="muted u-m0">'+TR('Lädt die Server aus dem Panel …')+'</p>':l.fehler?'<p class="fehler">'+esc(l.fehler)+'</p>':
-    !l.server.length?'<p class="muted u-m0">'+TR('In diesem Konto ist kein Server.')+'</p>':
+  var zeilen=l.laedt?'<p class="muted u-m0">'+TR('Loading the servers from the panel …')+'</p>':l.fehler?'<p class="fehler">'+esc(l.fehler)+'</p>':
+    !l.server.length?'<p class="muted u-m0">'+TR('There is no server in this account.')+'</p>':
     '<div class="optionen liste">'+l.server.map(function(s){var aus=schon(s);
-      return opt('sid',s.id,esc(s.name),s.ip?esc(s.ip+':'+s.port):TR('Keine Adresse im Panel'),{aus:aus,grund:TR('Ist hier schon angelegt'),zu:esc(s.id),gewaehlt:w.sid===s.id})}).join('')+'</div>';
-  return '<div class="wz-teil"><h3>'+(w.host==='kinetic'?TR('Welcher Server aus deinem Kinetic-Konto?'):TR('Welcher Server aus „{name}“?',{name:esc(p.name)}))+'</h3>'
-  +'<p class="hilfe">'+TR('Die Liste kommt direkt aus dem Panel. Die Server-ID musst du nicht abtippen')+'</p>'+zeilen
-  +'<details class="klappe"'+(w.sidHand||w.sidOffen?' open':'')+'><summary>'+ic('rechts')+TR('Server-ID von Hand eingeben')+'</summary>'
+      return opt('sid',s.id,esc(s.name),s.ip?esc(s.ip+':'+s.port):TR('No address in the panel'),{aus:aus,grund:TR('Already added here'),zu:esc(s.id),gewaehlt:w.sid===s.id})}).join('')+'</div>';
+  return '<div class="wz-teil"><h3>'+(w.host==='kinetic'?TR('Which server from your Kinetic account?'):TR('Which server from “{name}”?',{name:esc(p.name)}))+'</h3>'
+  +'<p class="hilfe">'+TR('The list comes straight from the panel. You don\'t have to type the server ID')+'</p>'+zeilen
+  +'<details class="klappe"'+(w.sidHand||w.sidOffen?' open':'')+'><summary>'+ic('rechts')+TR('Enter server ID by hand')+'</summary>'
   +'<div class="kasten"><label class="feld"><span>Server-ID</span><input type="text" id="wz-sid" maxlength="40" value="'+esc(w.sidHand)+'" placeholder="1a2b3c4d">'
-  +'<small>'+TR('Aus der Adresszeile im Panel: …/server/1a2b3c4d')+'</small></label></div></details></div>'}
+  +'<small>'+TR('From the address bar in the panel: …/server/1a2b3c4d')+'</small></label></div></details></div>'}
 
 function skriptTeil(){var t=w.skriptTest;
-  return '<div class="wz-teil"><h3>'+TR('Wohin schickt der Bot die Befehle?')+'</h3>'
-  +'<p class="hilfe">'+TR('Beim Starten, Neustarten und Stoppen schickt der Bot eine Anfrage an diese Adresse. Was dann passiert, entscheidet dein Skript')+'</p>'
-  +'<div class="felder"><label class="feld"><span>'+TR('Adresse')+'</span><input type="text" id="sk-url" maxlength="200" value="'+esc(w.skript.url)+'" placeholder="https://homelab.example.org/ts-bot"></label>'
-  +'<label class="feld"><span>'+TR('Schlüssel')+'</span><input type="password" id="sk-key" maxlength="200" value="'+esc(w.skript.key)+'" autocomplete="off" placeholder="'+(w.skript.gespeichert?TR('Gespeichert. Leer lassen, um ihn zu behalten'):TR('Denkst du dir aus'))+'">'
-  +'<small>'+TR('Dein Skript prüft ihn. Die Seite zeigt ihn nie wieder an')+'</small></label></div>'
+  return '<div class="wz-teil"><h3>'+TR('Where does the bot send the commands?')+'</h3>'
+  +'<p class="hilfe">'+TR('When starting, restarting and stopping, the bot sends a request to this address. Your script decides what happens then')+'</p>'
+  +'<div class="felder"><label class="feld"><span>'+TR('Address')+'</span><input type="text" id="sk-url" maxlength="200" value="'+esc(w.skript.url)+'" placeholder="https://homelab.example.org/ts-bot"></label>'
+  +'<label class="feld"><span>'+TR('Key')+'</span><input type="password" id="sk-key" maxlength="200" value="'+esc(w.skript.key)+'" autocomplete="off" placeholder="'+(w.skript.gespeichert?TR('Saved. Leave empty to keep it'):TR('You make it up'))+'">'
+  +'<small>'+TR('Your script checks it. The page never shows it again')+'</small></label></div>'
   +'<pre class="code"><b>POST</b> '+esc(w.skript.url||'https://homelab.example.org/ts-bot')+'\nAuthorization: Bearer ••••••••\n{"aktion": "start", "server": "'+esc(w.name||'Valheim')+'"}\n\n'
-  +'<b>aktion</b> '+TR('start, restart, stop oder status')+'\n'+'<b>Antwort</b> '+TR('auf status: {"laeuft": true}')+'</pre>'
-  +'<div class="wz-zeile u-ai-center"><button type="button" class="btn" data-a="sk-test">'+ic('senden')+TR('Anfrage „status“ schicken')+'</button>'
+  +'<b>aktion</b> '+TR('start, restart, stop or status')+'\n'+'<b>Antwort</b> '+TR('on status: {"laeuft": true}')+'</pre>'
+  +'<div class="wz-zeile u-ai-center"><button type="button" class="btn" data-a="sk-test">'+ic('senden')+TR('Send “status” request')+'</button>'
   +'<span class="ergebnis '+(t?(t.ok?'gut':'schlecht'):'')+'">'+(t?ic(t.ok?'haken':'x')+esc(t.text):'')+'</span></div></div>'}
 
 function adressTeil(){if(w.spiel==='anderes')return '';var p=w.pruefung,pflicht=w.host==='status';
-  return '<div class="wz-teil"><h3>'+TR('Wo fragt der Bot die Spielerzahl ab?')+'</h3>'
-  +'<div class="wz-zeile"><label class="feld"><span>'+TR('Adresse mit Query-Port')+(pflicht?'':' <span class="dim">('+TR('freiwillig')+')</span>')+'</span>'
+  return '<div class="wz-teil"><h3>'+TR('Where does the bot query the player count?')+'</h3>'
+  +'<div class="wz-zeile"><label class="feld"><span>'+TR('Address with query port')+(pflicht?'':' <span class="dim">('+TR('optional')+')</span>')+'</span>'
   +'<input type="text" id="wz-adr" maxlength="100" value="'+esc(w.adresse)+'" placeholder="'+(w.spiel==='minecraft'?'203.0.113.10:25565':'203.0.113.10:15637')+'">'
-  +'<small>'+(w.spiel==='minecraft'?TR('Bei Minecraft derselbe Port wie zum Spielen, meist 25565'):TR('Bei Steam-Spielen meist der Spiel-Port plus 1. Steht im Panel unter Network'))+(w.vorschlag?' '+TR('· aus dem Panel vorgeschlagen'):'')+'</small></label>'
-  +'<button type="button" class="btn" data-a="pruefen">'+TR('Prüfen')+'</button></div>'
+  +'<small>'+(w.spiel==='minecraft'?TR('For Minecraft the same port as for playing, usually 25565'):TR('For Steam games usually the game port plus 1. In the panel under Network'))+(w.vorschlag?' '+TR('· suggested by the panel'):'')+'</small></label>'
+  +'<button type="button" class="btn" data-a="pruefen">'+TR('Check')+'</button></div>'
   +'<span id="wz-adr-erg" class="ergebnis '+(p?(p.ok?'gut':'schlecht'):'')+'" aria-live="polite">'+(p?ic(p.ok?'haken':'x')+esc(p.text):'')+'</span>'
-  +(w.host!=='kinetic'?'<p class="hint u-m0">'+TR('Läuft der Server bei dir zu Hause und der Bot woanders, muss der Query-Port von außen erreichbar sein (bei Steam-Spielen UDP). Im selben Netz reicht die interne Adresse.')+'</p>':'')+'</div>'}
+  +(w.host!=='kinetic'?'<p class="hint u-m0">'+TR('If the server runs at your home and the bot somewhere else, the query port has to be reachable from outside (UDP for Steam games). On the same network the internal address is enough.')+'</p>':'')+'</div>'}
 
 function schrittVerbindung(){var html='';
   if(w.host==='panel')html+=panelWahl();
-  if(w.host==='kinetic'&&!kineticPanel())html+='<div class="wz-teil"><h3>'+TR('Kinetic verbinden')+'</h3>'+neuesPanelKasten()+'</div>';
+  if(w.host==='kinetic'&&!kineticPanel())html+='<div class="wz-teil"><h3>'+TR('Connect Kinetic')+'</h3>'+neuesPanelKasten()+'</div>';
   else if(w.host==='kinetic'||(w.host==='panel'&&w.panel!=='__neu'&&w.panel))html+=serverListe();
   if(w.host==='skript')html+=skriptTeil();
   if(html&&w.spiel!=='anderes')html+='<hr class="wz-trenner">';
@@ -198,77 +198,77 @@ function schrittVerbindung(){var html='';
 
 var mitSteuerung=function(){return w.host!=='status'};
 var chAktiv=function(k){return k==='status'||mitSteuerung()};
-function tsBaum(){var n=w.name||TR('Neuer Server'),z=[];
+function tsBaum(){var n=w.name||TR('New server'),z=[];
   if(D.spacer)z.push('<div class="ts-z spacer">'+esc(D.spacer_name)+'</div>');
   D.server.forEach(function(s){if(s.name===w.alt||!s.titel)return;z.push('<div class="ts-z e1">'+ic('mic','ci')+'<span class="nm">'+esc(s.titel)+'</span></div>')});
-  var titel={status:TR('⚪ {name}: wird abgefragt',{name:n}),start:TR('▶ {name} starten',{name:n}),neustart:TR('🔄 {name} neu starten',{name:n}),stopp:TR('⏹ {name} stoppen',{name:n})},hatStatus=w.ch.status!=='0';
+  var titel={status:TR('⚪ {name}: checking',{name:n}),start:TR('▶ Start {name}',{name:n}),neustart:TR('🔄 Restart {name}',{name:n}),stopp:TR('⏹ Stop {name}',{name:n})},hatStatus=w.ch.status!=='0';
   CH.forEach(function(c){var k=c[0];if(!chAktiv(k)||w.ch[k]==='0')return;var neu=w.ch[k]==='neu';
     var name=neu?titel[k]:(PFAD[w.ch[k]]||'').split('/').pop();
     z.push('<div class="ts-z '+(k==='status'||!hatStatus?'e1':'e2')+' '+(neu?'neu':'da')+'">'+ic('mic','ci')+'<span class="nm">'+esc(name)+'</span><span class="tg">'+(neu?'neu':'')+'</span></div>')});
-  return '<div class="ts-baum" aria-label="'+TR('Vorschau im TeamSpeak')+'"><div class="kopfz">'+ic('auge')+TR('So sieht es danach im TeamSpeak aus')+'</div>'+z.join('')+'</div>'}
+  return '<div class="ts-baum" aria-label="'+TR('Preview in TeamSpeak')+'"><div class="kopfz">'+ic('auge')+TR('This is how it will look in TeamSpeak')+'</div>'+z.join('')+'</div>'}
 
-function gName(g){return g===ALLE?TR('Alle auf dem Server'):g}
-function gruppenText(){return !w.gruppen.length?TR('Niemand, nur über die Webseite'):w.gruppen.map(gName).join(', ')}
-function gruppenHinweis(){if(!w.gruppen.length)return TR('Noch keine Gruppe. Dann startet ihn nur, wer auf der Webseite das Recht dazu hat');
-  if(w.gruppen.indexOf(ALLE)>=0)return TR('Jeder, der in den Start-Channel geht, startet den Server');
-  return TR('Nur diese Gruppen starten ihn über den Start-Channel. Auf der Webseite gelten die Rechte der Konten')}
+function gName(g){return g===ALLE?TR('Everyone on the server'):g}
+function gruppenText(){return !w.gruppen.length?TR('Nobody, only via the website'):w.gruppen.map(gName).join(', ')}
+function gruppenHinweis(){if(!w.gruppen.length)return TR('No group yet. Then only those with the right on the website start it');
+  if(w.gruppen.indexOf(ALLE)>=0)return TR('Everyone who enters the start channel starts the server');
+  return TR('Only these groups start it via the start channel. On the website the account permissions apply')}
 function gruppenChips(){return w.gruppen.map(function(g){return '<span class="gchip'+(g===ALLE?' alle':'')+'">'+esc(gName(g))
   +'<button type="button" class="gchip-x" data-gr-weg="'+esc(g)+'" aria-label="'+esc(gName(g))+' entfernen">'+ic('x')+'</button></span>'}).join('')
-  +'<button type="button" class="gchip-plus" data-a="gr-plus" aria-haspopup="listbox" aria-expanded="'+(gpop?'true':'false')+'">'+ic('plus')+(w.gruppen.length?TR('Gruppe'):TR('Gruppe hinzufügen'))+'</button>'}
+  +'<button type="button" class="gchip-plus" data-a="gr-plus" aria-haspopup="listbox" aria-expanded="'+(gpop?'true':'false')+'">'+ic('plus')+(w.gruppen.length?TR('Group'):TR('Add group'))+'</button>'}
 
 function schrittTeamspeak(){
-  var opts=function(k){var l=[['neu',TR('Neu anlegen')],['0',TR('Keiner')]].concat(D.channels);var wert=chAktiv(k)?w.ch[k]:'0';
+  var opts=function(k){var l=[['neu',TR('Create new')],['0',TR('None')]].concat(D.channels);var wert=chAktiv(k)?w.ch[k]:'0';
     return l.map(function(o){return '<option value="'+esc(o[0])+'"'+(wert===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')};
-  var zeilen=CH.map(function(c){var a=chAktiv(c[0]);return '<div class="ch-z'+(a?'':' aus')+'"><div><b>'+c[1]+'</b><small>'+(a?c[2]:TR('Gibt es nur mit Steuerung'))+'</small></div>'
+  var zeilen=CH.map(function(c){var a=chAktiv(c[0]);return '<div class="ch-z'+(a?'':' aus')+'"><div><b>'+c[1]+'</b><small>'+(a?c[2]:TR('Only exists with control'))+'</small></div>'
     +'<select data-ch="'+c[0]+'" aria-label="'+c[1]+'"'+(a?'':' disabled')+'>'+opts(c[0])+'</select></div>'}).join('');
-  var eltern=(D.spacer?[['spacer',TR('Unter dem Spacer „{name}“ (oberste Ebene)',{name:D.spacer_name})]]:[]).concat([['0',TR('Oberste Ebene')]],D.channels);
-  var links='<div class="wz-teil"><h3>'+TR('Channels im TeamSpeak')+'</h3><div class="ch-liste">'+zeilen+'</div>'
-  +'<label class="feld"><span>'+TR('Liegen unter')+'</span><select id="wz-eltern">'+eltern.map(function(o){return '<option value="'+esc(o[0])+'"'+(w.eltern===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select>'
-  +'<small>'+TR('Neue Channels entstehen dort, vorhandene verschiebt der Bot dorthin')+'</small></label></div>';
-  if(mitSteuerung())links+='<hr class="wz-trenner"><div class="wz-teil"><h3>'+TR('Starten per TeamSpeak')+'</h3><div class="start-reihe">'
-  +'<div class="feld"><span id="gr-l">'+TR('Wer darf per TeamSpeak starten')+'</span><div class="gr-chips" id="gr-chips" role="group" aria-labelledby="gr-l">'+gruppenChips()+'</div>'
+  var eltern=(D.spacer?[['spacer',TR('Under the spacer “{name}” (top level)',{name:D.spacer_name})]]:[]).concat([['0',TR('Top level')]],D.channels);
+  var links='<div class="wz-teil"><h3>'+TR('Channels in TeamSpeak')+'</h3><div class="ch-liste">'+zeilen+'</div>'
+  +'<label class="feld"><span>'+TR('Located under')+'</span><select id="wz-eltern">'+eltern.map(function(o){return '<option value="'+esc(o[0])+'"'+(w.eltern===o[0]?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select>'
+  +'<small>'+TR('New channels are created there, the bot moves existing ones there')+'</small></label></div>';
+  if(mitSteuerung())links+='<hr class="wz-trenner"><div class="wz-teil"><h3>'+TR('Start via TeamSpeak')+'</h3><div class="start-reihe">'
+  +'<div class="feld"><span id="gr-l">'+TR('Who may start via TeamSpeak')+'</span><div class="gr-chips" id="gr-chips" role="group" aria-labelledby="gr-l">'+gruppenChips()+'</div>'
   +'<small id="gr-hinweis">'+esc(gruppenHinweis())+'</small></div>'
-  +'<label class="feld"><span>Pause nach einem Start</span><input type="number" id="wz-pause" min="0" step="1" value="'+esc(w.pause)+'"><small>'+TR('Minuten bis zum nächsten Start')+'</small></label></div></div>';
+  +'<label class="feld"><span>Pause nach einem Start</span><input type="number" id="wz-pause" min="0" step="1" value="'+esc(w.pause)+'"><small>'+TR('Minutes until the next start')+'</small></label></div></div>';
   return '<div class="ts-raster"><div class="ts-links">'+links+'</div><div class="ts-rechts">'+tsBaum()+'</div></div>'}
 
 function steuerText(){
   if(w.host==='kinetic'||w.host==='panel'){var p=D.panels.find(function(x){return x.id===panelId()}),l=w.liste[panelId()]||{};
     var s=(l.server||[]).find(function(x){return x.id===w.sid});
     return [HOSTS[w.host].t+(w.host==='panel'&&p?' · '+p.name:''),s?s.name+' · '+s.id:'Server-ID '+(w.sid||w.sidHand)]}
-  if(w.host==='skript')return [TR('Eigenes Skript'),w.skript.url];
-  return [TR('Nur Status'),TR('Kein Starten und Stoppen')]}
+  if(w.host==='skript')return [TR('Own script'),w.skript.url];
+  return [TR('Status only'),TR('No starting and stopping')]}
 var neueChannels=function(){return CH.filter(function(c){return chAktiv(c[0])&&w.ch[c[0]]==='neu'}).length};
 function schrittPruefen(){var st=steuerText(),n=neueChannels(),p=w.pruefung,checks=[];
-  var reihe=function(t,wert,klein,s){return '<div><dt>'+t+'</dt><dd>'+wert+(klein?'<small>'+klein+'</small>':'')+'</dd><button type="button" class="aendern" data-geh="'+s+'">'+TR('Ändern')+'</button></div>'};
-  if(w.spiel!=='anderes'&&w.adresse)checks.push(p&&p.ok?['',TR('Server antwortet unter {adresse}',{adresse:w.adresse})]:['offen',TR('Adresse noch nicht geprüft. Der Bot fragt nach dem Anlegen jede Minute')]);
-  if(w.host==='skript')checks.push(w.skriptTest&&w.skriptTest.ok?['',TR('Dein Skript antwortet')]:['offen',TR('Skript noch nicht getestet')]);
-  var unter=w.eltern==='spacer'?D.spacer_name:w.eltern==='0'?TR('oberste Ebene'):PFAD[w.eltern]||'';
-  return '<div class="wz-teil"><h3>'+TR('Alles richtig?')+'</h3><dl class="zus u-m0">'
-  +reihe(TR('Name'),esc(w.name),'',0)+reihe(TR('Spiel'),SPIELE[w.spiel].t,SPIELE[w.spiel].a,0)+reihe(TR('Steuerung'),esc(st[0]),esc(st[1]),1)
-  +(w.spiel!=='anderes'?reihe(TR('Spielerzahl'),w.adresse?esc(w.adresse):'<span class="muted">'+TR('Keine Adresse')+'</span>',w.adresse?'':TR('Status kommt dann nur vom Panel'),2):'')
-  +reihe('Channels',n?TR('{n} neu unter „{wo}“',{n:n,wo:esc(unter)}):TR('Keine neuen'),'',3)
-  +(mitSteuerung()?reihe(TR('Starten per TS'),esc(gruppenText()),TR('Danach {n} Minuten Pause',{n:esc(w.pause)}),3):'')
+  var reihe=function(t,wert,klein,s){return '<div><dt>'+t+'</dt><dd>'+wert+(klein?'<small>'+klein+'</small>':'')+'</dd><button type="button" class="aendern" data-geh="'+s+'">'+TR('Change')+'</button></div>'};
+  if(w.spiel!=='anderes'&&w.adresse)checks.push(p&&p.ok?['',TR('Server answers at {address}',{address:w.adresse})]:['offen',TR('Address not checked yet. After creating, the bot asks every minute')]);
+  if(w.host==='skript')checks.push(w.skriptTest&&w.skriptTest.ok?['',TR('Your script answers')]:['offen',TR('Script not tested yet')]);
+  var unter=w.eltern==='spacer'?D.spacer_name:w.eltern==='0'?TR('top level'):PFAD[w.eltern]||'';
+  return '<div class="wz-teil"><h3>'+TR('All correct?')+'</h3><dl class="zus u-m0">'
+  +reihe(TR('Name'),esc(w.name),'',0)+reihe(TR('Game'),SPIELE[w.spiel].t,SPIELE[w.spiel].a,0)+reihe(TR('Control'),esc(st[0]),esc(st[1]),1)
+  +(w.spiel!=='anderes'?reihe(TR('Player count'),w.adresse?esc(w.adresse):'<span class="muted">'+TR('No address')+'</span>',w.adresse?'':TR('Status then only comes from the panel'),2):'')
+  +reihe('Channels',n?TR('{n} new under “{where}”',{n:n,where:esc(unter)}):TR('No new ones'),'',3)
+  +(mitSteuerung()?reihe(TR('Start via TS'),esc(gruppenText()),TR('Then a {n} minute pause',{n:esc(w.pause)}),3):'')
   +'</dl></div>'+(checks.length?'<ul class="pruefliste">'+checks.map(function(c){return '<li class="'+c[0]+'">'+ic(c[0]?'info':'haken')+esc(c[1])+'</li>'}).join('')+'</ul>':'')}
 
 var RENDER=[schrittSpiel,schrittHosting,schrittVerbindung,schrittTeamspeak,schrittPruefen];
 
 function fehlt(i){
-  if(i===0){if(!w.spiel)return TR('Bitte ein Spiel wählen');if(!w.name.trim())return TR('Bitte einen Namen eintragen');
-    var n=w.name.trim().toLowerCase();if(D.server.some(function(s){return s.name.toLowerCase()===n&&s.name!==w.alt}))return TR('Einen Spieleserver „{name}“ gibt es schon',{name:w.name.trim()})}
-  if(i===1&&!w.host)return TR('Bitte wählen, wer den Server steuert');
+  if(i===0){if(!w.spiel)return TR('Please choose a game');if(!w.name.trim())return TR('Please enter a name');
+    var n=w.name.trim().toLowerCase();if(D.server.some(function(s){return s.name.toLowerCase()===n&&s.name!==w.alt}))return TR('A game server “{name}” already exists',{name:w.name.trim()})}
+  if(i===1&&!w.host)return TR('Please choose who controls the server');
   if(i===2){
-    if(w.host==='kinetic'||w.host==='panel'){if(panelId()==='__neu'||!panelId())return TR('Erst das Panel verbinden');
-      if(!w.sid&&!/^[A-Za-z0-9_-]{1,40}$/.test(w.sidHand.trim()))return TR('Bitte einen Server aus der Liste wählen')}
-    if(w.host==='skript'){if(!/^https:\/\/\S{4,}$/i.test(w.skript.url))return TR('Die Adresse fürs Skript muss mit https:// anfangen');
-      if(!w.skript.key&&!w.skript.gespeichert)return TR('Bitte den Schlüssel fürs Skript eintragen')}
-    if(w.host==='status'&&w.spiel!=='anderes'&&!w.adresse.trim())return TR('Ohne Panel braucht der Bot die Adresse, sonst sieht er nichts');
-    if(w.spiel!=='anderes'&&w.adresse.trim()&&!ADR.test(w.adresse.trim()))return TR('Die Adresse bitte als IP:Port schreiben, z. B. 203.0.113.10:15637')}
+    if(w.host==='kinetic'||w.host==='panel'){if(panelId()==='__neu'||!panelId())return TR('Connect the panel first');
+      if(!w.sid&&!/^[A-Za-z0-9_-]{1,40}$/.test(w.sidHand.trim()))return TR('Please choose a server from the list')}
+    if(w.host==='skript'){if(!/^https:\/\/\S{4,}$/i.test(w.skript.url))return TR('The script address has to start with https://');
+      if(!w.skript.key&&!w.skript.gespeichert)return TR('Please enter the key for the script')}
+    if(w.host==='status'&&w.spiel!=='anderes'&&!w.adresse.trim())return TR('Without a panel the bot needs the address, otherwise it sees nothing');
+    if(w.spiel!=='anderes'&&w.adresse.trim()&&!ADR.test(w.adresse.trim()))return TR('Please write the address as IP:port, e.g. 203.0.113.10:15637')}
   return ''}
 
 function oeffnen(daten){w=daten;
   ebene.innerHTML='<div class="scrim" data-a="zu"></div><aside class="dialog wz" role="dialog" aria-modal="true" aria-labelledby="wz-titel">'
-  +'<div class="panel-kopf"><div class="oben"><h2 id="wz-titel">'+(w.modus==='neu'?TR('Neuer Spieleserver'):TR('{name} bearbeiten',{name:esc(w.alt)}))+'</h2>'
-  +'<button type="button" class="ibtn" data-a="zu" aria-label="'+TR('Schließen')+'">'+ic('x')+'</button></div>'
+  +'<div class="panel-kopf"><div class="oben"><h2 id="wz-titel">'+(w.modus==='neu'?TR('New game server'):TR('Edit {name}',{name:esc(w.alt)}))+'</h2>'
+  +'<button type="button" class="ibtn" data-a="zu" aria-label="'+TR('Close')+'">'+ic('x')+'</button></div>'
   +(w.modus==='neu'?'<ol class="schritte" id="wz-schritte"></ol>':'<div class="seg" role="tablist" id="wz-tabs"></div>')+'</div>'
   +'<div class="wz-body" id="wz-body"></div><div class="fuss wz-fuss" id="wz-fuss"></div></aside>';
   zeichnen(true)}
@@ -277,16 +277,16 @@ function zeichnen(fokus){if(!w)return;popZu(false);
   var body=$('#wz-body'),oben=body.scrollTop;
   if(w.modus==='neu')$('#wz-schritte').innerHTML=SCHRITTE.map(function(t,i){
     var kl=i===w.schritt?'on':(i<w.besucht||i<w.schritt)?'fertig':'',inhalt='<span>'+(kl==='fertig'?ic('haken'):i+1)+'</span><span class="lb">'+t+'</span>';
-    return '<li class="'+kl+'">'+(kl==='fertig'?'<button type="button" data-geh="'+i+'" aria-label="'+TR('Zurück zu {schritt}',{schritt:t})+'">'+inhalt+'</button>':inhalt)+'</li>'}).join('');
+    return '<li class="'+kl+'">'+(kl==='fertig'?'<button type="button" data-geh="'+i+'" aria-label="'+TR('Back to {step}',{step:t})+'">'+inhalt+'</button>':inhalt)+'</li>'}).join('');
   else $('#wz-tabs').innerHTML=SCHRITTE.slice(0,4).map(function(t,i){return '<button type="button" role="tab" data-geh="'+i+'"'+(i===w.schritt?' aria-current="page" aria-selected="true"':'')+'>'+t+'</button>'}).join('');
   body.innerHTML=RENDER[w.schritt]();body.scrollTop=fokus?0:oben;fussZeichnen();
   if(fokus){var f=body.querySelector('input:checked:not([disabled]),input[type=text]');f&&f.focus({preventScroll:true})}}
 
 function fussZeichnen(){var f=fehlt(w.schritt),letzter=w.schritt===SCHRITTE.length-1,feh=w.fehler?'<span class="fehler u-as-center">'+esc(w.fehler)+'</span>':'';
   $('#wz-fuss').innerHTML=w.modus==='neu'
-    ?(w.schritt>0?'<button type="button" class="btn links" data-a="zurueck">'+TR('Zurück')+'</button>':'<button type="button" class="btn links" data-a="zu">'+TR('Abbrechen')+'</button>')
-     +feh+'<button type="button" class="btn primary" data-a="'+(letzter?'anlegen':'weiter')+'"'+(f?' aria-disabled="true"':'')+'>'+(letzter?TR('Spieleserver anlegen'):TR('Weiter'))+'</button>'
-    :'<button type="button" class="btn links" data-a="zu">'+TR('Abbrechen')+'</button>'+feh+'<button type="button" class="btn primary" data-a="speichern">'+TR('Änderungen speichern')+'</button>'}
+    ?(w.schritt>0?'<button type="button" class="btn links" data-a="zurueck">'+TR('Back')+'</button>':'<button type="button" class="btn links" data-a="zu">'+TR('Cancel')+'</button>')
+     +feh+'<button type="button" class="btn primary" data-a="'+(letzter?'anlegen':'weiter')+'"'+(f?' aria-disabled="true"':'')+'>'+(letzter?TR('Create game server'):TR('Next'))+'</button>'
+    :'<button type="button" class="btn links" data-a="zu">'+TR('Cancel')+'</button>'+feh+'<button type="button" class="btn primary" data-a="speichern">'+TR('Save changes')+'</button>'}
 
 function zu(){popZu(false);w=null;ebene.innerHTML=''}
 function weiter(){var f=fehlt(w.schritt);if(f){w.fehler=f;fussZeichnen();return}
@@ -317,14 +317,14 @@ function popTreffer(){var such=gpop.such.trim().toLowerCase(),frei=function(g){r
   return {alle:w.gruppen.indexOf(ALLE)<0&&frei(ALLE)?[ALLE]:[],gruppen:D.gruppen.filter(frei),raenge:D.raenge.filter(frei)}}
 function popZeichnen(){var t=popTreffer(),flach=t.alle.concat(t.gruppen,t.raenge),n=0;gpop.aktiv=Math.min(gpop.aktiv,Math.max(0,flach.length-1));
   var zeile=function(g){var i=n++;return '<button type="button" role="option" class="gp-z'+(i===gpop.aktiv?' an':'')+(g===ALLE?' alle':'')+'" data-gr-dazu="'+esc(g)+'" id="gp-'+i+'"'+(i===gpop.aktiv?' aria-selected="true"':'')+'>'
-    +(g===ALLE?ic('leute'):'')+'<span>'+esc(gName(g))+'</span>'+(g===ALLE?'<small>'+TR('ohne Einschränkung')+'</small>':'')+'</button>'};
+    +(g===ALLE?ic('leute'):'')+'<span>'+esc(gName(g))+'</span>'+(g===ALLE?'<small>'+TR('without restriction')+'</small>':'')+'</button>'};
   var teil=function(titel,l){return l.length?(titel?'<div class="gp-titel">'+titel+'</div>':'')+l.map(zeile).join(''):''};
   var l=$('#gp-liste');if(!l)return;
-  l.innerHTML=flach.length?teil('',t.alle)+teil(TR('Gruppen'),t.gruppen)+teil(TR('Ränge'),t.raenge):'<p class="gp-leer">'+(gpop.such?TR('Keine Gruppe mit „{name}“',{name:esc(gpop.such)}):TR('Alle Gruppen sind schon gewählt'))+'</p>';
+  l.innerHTML=flach.length?teil('',t.alle)+teil(TR('Groups'),t.gruppen)+teil(TR('Ranks'),t.raenge):'<p class="gp-leer">'+(gpop.such?TR('No group matching “{name}”',{name:esc(gpop.such)}):TR('All groups are already picked'))+'</p>';
   var a=document.getElementById('gp-'+gpop.aktiv);a&&a.scrollIntoView({block:'nearest'});$('#gp-such').setAttribute('aria-activedescendant',flach.length?'gp-'+gpop.aktiv:'')}
 function popAuf(){gpop={such:'',aktiv:0};
-  popEbene.innerHTML='<div class="gpop" id="gpop" role="dialog" aria-label="'+TR('Gruppe hinzufügen')+'"><label class="suche">'+ic('suche')
-  +'<input type="search" id="gp-such" placeholder="'+TR('Gruppe suchen')+'" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="gp-liste"></label>'
+  popEbene.innerHTML='<div class="gpop" id="gpop" role="dialog" aria-label="'+TR('Add group')+'"><label class="suche">'+ic('suche')
+  +'<input type="search" id="gp-such" placeholder="'+TR('Search group')+'" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="gp-liste"></label>'
   +'<div class="gp-liste" id="gp-liste" role="listbox" aria-label="Gruppen"></div></div>';
   popZeichnen();popLage();var p=$('.gchip-plus');p&&p.setAttribute('aria-expanded','true');$('#gp-such').focus()}
 function popLage(){var knopf=$('.gchip-plus'),pop=$('#gpop');if(!knopf||!pop)return;
@@ -340,10 +340,10 @@ function gruppeDazu(g){if(g===ALLE){w.gruppen=[ALLE];gruppenAuffrischen();popZu(
 /* Rückfrage beim Löschen: mit Schalter für die Channels, deshalb eigener Dialog statt confirm() */
 function loeschen(name){
   ebene.innerHTML='<div class="scrim" data-a="zu"></div><div class="frage" role="alertdialog" aria-modal="true" aria-labelledby="fr-t">'
-  +'<h2 id="fr-t">'+TR('{name} löschen?',{name:esc(name)})+'</h2><p>'+TR('Der Bot fragt ihn danach nicht mehr ab. Am Spieleserver selbst ändert sich nichts.')+'</p>'
+  +'<h2 id="fr-t">'+TR('Delete {name}?',{name:esc(name)})+'</h2><p>'+TR('The bot stops querying it. Nothing changes on the game server itself.')+'</p>'
   +'<form method="post" action="/spieleserver" id="fr-form"><input type="hidden" name="was" value="loeschen"><input type="hidden" name="alt" value="'+esc(name)+'">'
-  +'<label class="schalter"><input type="checkbox" name="channels_loeschen" value="1"><span class="spur"></span><span>'+TR('Seine Channels im TeamSpeak auch löschen')+'</span></label>'
-  +'<div class="fuss"><button type="button" class="btn" data-a="zu">'+TR('Abbrechen')+'</button><button class="btn gefahr">'+TR('Löschen')+'</button></div></form></div>';
+  +'<label class="schalter"><input type="checkbox" name="channels_loeschen" value="1"><span class="spur"></span><span>'+TR('Also delete its channels in TeamSpeak')+'</span></label>'
+  +'<div class="fuss"><button type="button" class="btn" data-a="zu">'+TR('Cancel')+'</button><button class="btn gefahr">'+TR('Delete')+'</button></div></form></div>';
   $('#fr-form .btn.gefahr').focus()}
 
 document.addEventListener('click',function(ev){var t=ev.target;
@@ -359,7 +359,7 @@ document.addEventListener('click',function(ev){var t=ev.target;
   if(was==='zu')zu();else if(was==='weiter')weiter();else if(was==='zurueck'){w.fehler='';w.schritt--;zeichnen(true)}
   else if(was==='anlegen'||was==='speichern')absenden();
   else if(was==='gr-plus')gpop?popZu(true):popAuf();
-  else if(was==='pruefen'){var adr=w.adresse.trim();if(!ADR.test(adr)){w.pruefung={ok:false,text:TR('Bitte als IP:Port schreiben, z. B. 203.0.113.10:15637')};zeichnen();return}
+  else if(was==='pruefen'){var adr=w.adresse.trim();if(!ADR.test(adr)){w.pruefung={ok:false,text:TR('Please write it as IP:port, e.g. 203.0.113.10:15637')};zeichnen();return}
     el.classList.add('arbeitet');bot({was:'adresse',spiel:w.spiel,adresse:adr}).then(function(r){if(!w)return;w.pruefung={ok:r.ok,text:r.text,adresse:adr};zeichnen()})}
   else if(was==='sk-test'){el.classList.add('arbeitet');bot({was:'skript',skript_url:w.skript.url.trim(),skript_key:w.skript.key,alt:w.alt,name:w.name}).then(function(r){if(!w)return;w.skriptTest=r;zeichnen()})}
   else if(was==='np-verbinden'){var np=w.neuesPanel;el.classList.add('arbeitet');
@@ -466,12 +466,12 @@ document.addEventListener('click',function(ev){var b=ev.target.closest('.stepper
 (function(){
 document.querySelectorAll('form[data-entwurf]').forEach(function(f){
   var leiste=document.createElement('div');leiste.className='speicherleiste';leiste.hidden=true;leiste.setAttribute('role','status');
-  leiste.innerHTML='<span></span><button type=button class="btn leise">'+TR('Verwerfen')+'</button><button type=button class="btn primary">'+TR('Speichern')+'</button>';
+  leiste.innerHTML='<span></span><button type=button class="btn leise">'+TR('Discard')+'</button><button type=button class="btn primary">'+TR('Save')+'</button>';
   document.body.appendChild(leiste);
   function zaehlen(){var namen={};[].forEach.call(f.elements,function(x){if(!x.name||!geaendert(x))return;
     // Schalter mit gleichem Namen zählen einzeln, eine Leiter aus Chips zählt als ein Feld.
     namen[x.type==='checkbox'&&!x.closest('[data-leiter]')?x.name+'='+x.value:x.name]=1});
-    var n=Object.keys(namen).length;leiste.hidden=!n;leiste.querySelector('span').textContent=n===1?TR('1 Änderung nicht gespeichert'):TR('{n} Änderungen nicht gespeichert',{n:n});
+    var n=Object.keys(namen).length;leiste.hidden=!n;leiste.querySelector('span').textContent=n===1?TR('1 change not saved'):TR('{n} changes not saved',{n:n});
     return n}
   f.addEventListener('input',zaehlen);f.addEventListener('change',zaehlen);
   leiste.querySelectorAll('button')[0].addEventListener('click',function(){f.reset();
@@ -494,13 +494,13 @@ document.addEventListener('click',function(ev){var b=ev.target.closest('[data-ei
 (function(){var sl=document.getElementById('rang-schublade');if(!sl)return;var aktiv=null,vorher=null;
 function feld(z,n){return z.querySelector('input[name='+n+']')}
 function zeigen(z){['stufe_name','stufe_stunden'].forEach(function(n){var w=feld(z,n).value,el=z.querySelector('[data-zeigt='+n+']');
-  if(!el)return;if(n==='stufe_stunden'){var x=parseFloat(w.replace(',','.'));el.textContent=isNaN(x)?'?':x.toLocaleString(document.documentElement.lang||'de')}else el.textContent=w||TR('(ohne Namen)')})}
+  if(!el)return;if(n==='stufe_stunden'){var x=parseFloat(w.replace(',','.'));el.textContent=isNaN(x)?'?':x.toLocaleString(document.documentElement.lang||'de')}else el.textContent=w||TR('(no name)')})}
 function oeffnen(z){if(aktiv)aktiv.classList.remove('on');aktiv=z;z.classList.add('on');
   vorher={stufe_name:feld(z,'stufe_name').value,stufe_stunden:feld(z,'stufe_stunden').value};
   sl.querySelectorAll('[data-spiegel]').forEach(function(i){i.value=feld(z,i.dataset.spiegel).value});
   sl.querySelector('h2').textContent=vorher.stufe_name;var b=z.querySelector('.abz').innerHTML;
   sl.querySelectorAll('.abz-gross').forEach(function(a){a.innerHTML=b});
-  sl.querySelector('.leute-info').textContent=TR('{leute} mit diesem Rang. Ändern sich die Stunden, rechnet der Bot alle neu ein.',{leute:z.dataset.leute});
+  sl.querySelector('.leute-info').textContent=TR('{people} with this rank. If the hours change, the bot recalculates everyone.',{people:z.dataset.leute});
   document.querySelectorAll('form[data-rang-index] input[name=index]').forEach(function(i){i.value=z.dataset.rang});
   hbLeiste(sl,true);sl.querySelector('[data-spiegel]').focus({preventScroll:true})}
 function zu(zurueck){if(!aktiv)return;if(zurueck)Object.keys(vorher).forEach(function(n){var f=feld(aktiv,n);
@@ -539,16 +539,16 @@ function stand(feld){var cs=chips(feld),an=cs.filter(function(c){return c.checke
   if(an.length===cs.length-1&&!cs[cs.length-1].checked)return 'ohne_gast';return ''}
 function reden(){var r=f.querySelector('input[name=reden]');return r?r.checked:true}
 function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function und(n){return n.length>1?n.slice(0,-1).join(', ')+' '+TR('und')+' '+n[n.length-1]:(n[0]||TR('niemand'))}
+function und(n){return n.length>1?n.slice(0,-1).join(', ')+' '+TR('and')+' '+n[n.length-1]:(n[0]||TR('nobody'))}
 function satz(){var p=f.querySelector('[data-satz]');if(!p)return;
   var r=chips('rein'),ra=r.filter(function(c){return c.checked}),h=chips('hochladen'),ha=h.filter(function(c){return c.checked});
-  var t=ra.length===r.length?TR('Alle dürfen rein'):TR('Nur <b>{rein}</b> dürfen rein',{rein:esc(und(ra.map(function(c){return c.dataset.name})))});
+  var t=ra.length===r.length?TR('Everyone may join'):TR('Only <b>{rein}</b> may join',{rein:esc(und(ra.map(function(c){return c.dataset.name})))});
   var pw=f.querySelector('input[name=passwort]'),weg=f.querySelector('input[name=passwort_weg]'),pl=f.querySelector('input[name=plaetze]');
   var mitPw=(pw&&pw.value)||(f.dataset.pw==='1'&&!(weg&&weg.checked)),extra=[];
-  if(mitPw)extra.push(TR('mit Passwort'));if(pl&&parseInt(pl.value,10)>0)extra.push(TR('höchstens {plaetze} Leute',{plaetze:parseInt(pl.value,10)}));
+  if(mitPw)extra.push(TR('with password'));if(pl&&parseInt(pl.value,10)>0)extra.push(TR('at most {slots} people',{slots:parseInt(pl.value,10)}));
   if(extra.length)t+=' ('+extra.join(', ')+')';
-  t+=reden()?TR(', alle dürfen reden.')+' ':TR(', niemand darf reden.')+' ';
-  t+=ha.length===h.length?TR('Dateien hochladen dürfen alle.'):TR('Dateien hochladen dürfen {hoch}',{hoch:esc(und(ha.map(function(c){return c.dataset.name})))})+'.';
+  t+=reden()?TR(', everyone may talk.')+' ':TR(', nobody may talk.')+' ';
+  t+=ha.length===h.length?TR('Everyone may upload files.'):TR('Uploading files: {hoch}',{hoch:esc(und(ha.map(function(c){return c.dataset.name})))})+'.';
   p.innerHTML=t}
 function wahl(){var sw=f.querySelector('[data-schnellwahl]');if(!sw)return;var jetzt={rein:stand('rein'),hochladen:stand('hochladen'),stumm:!reden()},treffer=null;
   sw.querySelectorAll('button').forEach(function(b){var v=JSON.parse(b.dataset.schnell);b.removeAttribute('aria-current');
@@ -585,10 +585,10 @@ function stufen(){return [].slice.call(ol.querySelectorAll('li.stk[data-stufe]')
 function ordnen(){ol.querySelectorAll('.luecke').forEach(function(l){l.remove()});
   stufen().forEach(function(st,i){var leer=!st.querySelector('.rchip:not(.zu)');
     if(leer&&!st.classList.contains('neu')){st.remove();return}
-    if(!leer)st.classList.remove('neu');var ph=st.querySelector('.st-leer');if(leer&&!ph)st.querySelector('.st-chips').insertAdjacentHTML('beforeend','<span class=st-leer>'+TR('Gruppe hierher ziehen')+'</span>');
+    if(!leer)st.classList.remove('neu');var ph=st.querySelector('.st-leer');if(leer&&!ph)st.querySelector('.st-chips').insertAdjacentHTML('beforeend','<span class=st-leer>'+TR('Drag a group here')+'</span>');
     if(!leer&&ph)ph.remove()});
   stufen().forEach(function(st,i){st.querySelector('.st-n').textContent=i+1;
-    var l=document.createElement('li');l.className='luecke';l.innerHTML='<button type=button class=zone aria-label="'+TR('Neue Stufe hier')+'">'+PLUS+'</button>';st.before(l)});
+    var l=document.createElement('li');l.className='luecke';l.innerHTML='<button type=button class=zone aria-label="'+TR('New level here')+'">'+PLUS+'</button>';st.before(l)});
   var wert=JSON.stringify(stufen().map(function(st){return [].slice.call(st.querySelectorAll('.rchip[data-key]')).map(function(c){return c.dataset.key})}).filter(function(x){return x.length}));
   if(feld.value!==wert){feld.value=wert;feld.dispatchEvent(new Event('input',{bubbles:true}))}}
 function neueStufe(vor){var st=document.createElement('li');st.className='kkarte stk neu';st.dataset.stufe='';
@@ -600,10 +600,10 @@ ol.addEventListener('click',function(ev){var z=ev.target.closest('.luecke .zone'
   var mb=ev.target.closest('[data-stufenmenue]');
   if(mb){ev.stopPropagation();var offen=ol.querySelector('.stufen-menue');zuMenue();var chip=mb.closest('.rchip');if(offen&&offen.parentNode===chip)return;
     var st=chip.closest('li.stk'),alle=stufen(),i=alle.indexOf(st),allein=st.querySelectorAll('.rchip:not(.zu)').length===1,guestHier=!!st.querySelector('.rchip.fest');
-    var m=document.createElement('div');m.className='stufen-menue';m.innerHTML='<button type=button data-z=hoch'+(i<=0?' disabled':'')+'>'+TR('Eine Stufe höher')+'</button>'
-      +'<button type=button data-z=runter'+(i>=alle.length-1?' disabled':'')+'>'+TR('Eine Stufe tiefer')+'</button>'
-      +'<button type=button data-z=neu-oben'+(allein?' disabled':'')+'>'+TR('Eigene Stufe darüber')+'</button>'
-      +'<button type=button data-z=neu-unten'+(allein||guestHier?' disabled':'')+'>'+TR('Eigene Stufe darunter')+'</button>';chip.appendChild(m);return}
+    var m=document.createElement('div');m.className='stufen-menue';m.innerHTML='<button type=button data-z=hoch'+(i<=0?' disabled':'')+'>'+TR('One level up')+'</button>'
+      +'<button type=button data-z=runter'+(i>=alle.length-1?' disabled':'')+'>'+TR('One level down')+'</button>'
+      +'<button type=button data-z=neu-oben'+(allein?' disabled':'')+'>'+TR('Own level above')+'</button>'
+      +'<button type=button data-z=neu-unten'+(allein||guestHier?' disabled':'')+'>'+TR('Own level below')+'</button>';chip.appendChild(m);return}
   var zb=ev.target.closest('.stufen-menue button');
   if(zb){var chip2=zb.closest('.rchip'),st2=chip2.closest('li.stk'),a=stufen(),j=a.indexOf(st2),art=zb.dataset.z;zuMenue();
     if(art==='hoch')hinein(chip2,a[j-1]);else if(art==='runter')hinein(chip2,a[j+1]);

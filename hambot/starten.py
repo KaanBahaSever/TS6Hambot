@@ -44,21 +44,22 @@ def passwort_zuruecksetzen(name=""):
     w = settings["webseite"]
     konten = w.get("konten") or []
     if not any(k.get("admin") for k in konten):
-        konsole(tr_bot("Es gibt noch kein Konto. Starte den Bot: Der Einmal-Code für die erste Anmeldung steht dann oben in "
-                "der Konsole."))
+        konsole(tr_bot("There is no account yet. Start the bot: the one-time code for the first sign-in is shown at "
+                       "the top of the console."))
         return 1
     name = str(name or w.get("admin_name") or "admin").strip()
     konto = next((k for k in konten if str(k.get("name", "")).lower() == name.lower()), None)
     if konto is None:
-        konsole(tr_bot("Kein Konto „{name}“. Vorhandene Konten: {konten}", name=name, konten=', '.join(str(k.get('name')) for k in konten)))
+        konsole(tr_bot("No account “{name}”. Existing accounts: {accounts}", name=name, accounts=', '.join(str(k.get('name')) for k in konten)))
         return 1
     code = einmal_code_erzeugen(konto["name"], "reset", RESET_MINUTEN, gruppen=2)
     adresse = dashboard_adresse(settings, None)
     konsole(STRICH)
-    konsole(tr_bot("  Einmal-Code für „{name}“:  {code}", name=konto['name'], code=code))
-    konsole(tr_bot("  Gilt {reset_minuten} Minuten und nur einmal. Im Dashboard ({adresse}) bei Name „{name}“", reset_minuten=RESET_MINUTEN, adresse=adresse, name=konto['name']))
-    konsole(tr_bot("  anmelden und den Code ins Passwort-Feld eintippen. Danach legst du ein neues Passwort fest,"))
-    konsole(tr_bot("  alle anderen Geräte werden abgemeldet. Nach 5 falschen Versuchen gilt der Code nicht mehr."))
+    konsole(tr_bot("  One-time code for “{name}”:  {code}", name=konto['name'], code=code))
+    konsole(tr_bot("  Valid for {reset_minutes} minutes and only once. In the dashboard ({address}) with name "
+                   "“{name}”", reset_minutes=RESET_MINUTEN, address=adresse, name=konto['name']))
+    konsole(tr_bot("  sign in and type the code into the password field. Then you set a new password,"))
+    konsole(tr_bot("  all other devices are signed out. After 5 wrong tries the code stops working."))
     konsole(STRICH)
     return 0
 
@@ -80,9 +81,9 @@ def ts_zertifikat(ordner="", neu=False):
         # sehen nur Bot und TS-Server (docker-compose.yml), deshalb dort lesbar, sonst bleibt es bei nur für mich.
         if os.environ.get("HAMBOT_DOCKER"):
             os.chmod(schluessel, 0o644)
-        konsole(tr_bot("Zertifikat für die Web Query des TS-Servers erzeugt."))
+        konsole(tr_bot("Certificate for the TS server's Web Query created."))
     else:
-        konsole(tr_bot("Zertifikat für die Web Query ist schon da (neu erzeugen: ts-zertifikat --neu)."))
+        konsole(tr_bot("The certificate for the Web Query already exists (create a new one: ts-zertifikat --neu)."))
     # Docker: Der Bot hat im internen Netz eine feste Adresse (docker-compose.yml). Die kommt auf die Allowlist des
     # TS-Servers, damit er ihn nicht für Spam hält. 127.0.0.1 und ::1 stehen dort normalerweise schon.
     erlaubt = str(os.environ.get("HAMBOT_ALLOWLIST") or "").split()
@@ -91,9 +92,9 @@ def ts_zertifikat(ordner="", neu=False):
         schreiben(liste, "".join(f"{ip}\n" for ip in ["127.0.0.1", "::1"] + erlaubt))
         konsole(f"  Allowlist:    {liste} ({', '.join(erlaubt)})")
     konsole(f"  Zertifikat:   {zert}")
-    konsole(tr_bot("  Schlüssel:    {schluessel}", schluessel=schluessel))
+    konsole(tr_bot("  Key:          {key}", key=schluessel))
     konsole(f"  Fingerabdruck (SHA-256): {fingerabdruck_aus_datei(zert)}")
-    konsole(tr_bot("  Beim TS-Server eintragen (Startbefehl oder Umgebung):"))
+    konsole(tr_bot("  Add to the TS server (start command or environment):"))
     konsole(f"    --query-https-enable --query-https-certificate {zert} --query-https-private-key {schluessel}")
     konsole("    oder TSSERVER_QUERY_HTTPS_ENABLED=1, TSSERVER_QUERY_HTTPS_CERT und TSSERVER_QUERY_HTTPS_PRIVATE_KEY")
     return 0
@@ -113,7 +114,7 @@ def befehl(argumente):
     if was in ("hilfe", "help", "-h", "--help"):
         konsole(HILFE)
         return 0
-    konsole(tr_bot("Unbekannter Befehl „{was}“.", was=was))
+    konsole(tr_bot("Unknown command “{what}”.", what=was))
     konsole(HILFE)
     return 2
 
@@ -161,7 +162,7 @@ def umgebung_uebernehmen(settings):
         try:
             neu = art(wert)
         except ValueError:
-            log(tr_bot("{umgebung} ist keine gültige Angabe, wird nicht benutzt.", umgebung=umgebung))
+            log(tr_bot("{env} is not a valid value and will not be used.", env=umgebung))
             continue
         if settings.get(schluessel) != neu:
             settings[schluessel] = neu
@@ -174,7 +175,7 @@ def umgebung_uebernehmen(settings):
                 settings.update(webquery_fingerabdruck=fp, webquery_https=True)
                 geaendert = True
         except (OSError, ValueError, IndexError):
-            log(tr_bot("Zertifikat des TS-Servers ({zert}) lässt sich nicht lesen.", zert=zert))
+            log(tr_bot("The TS server certificate ({cert}) can't be read.", cert=zert))
     if geaendert:
         from .grundlagen import save_settings
         save_settings(settings)
@@ -188,19 +189,19 @@ def startblock(settings, web, code):
     konsole(f"TS6Hambot {VERSION}   Python {platform.python_version()} · Daten: {DATEN_ORDNER}")
     konsole(STRICH)
     if web and web["fehler"]:
-        konsole(tr_bot("  Problem: Die Webseite startet nicht. {fehler}", fehler=web['fehler']))
+        konsole(tr_bot("  Problem: The website does not start. {error}", error=web['fehler']))
     elif code:
-        konsole(tr_bot("  Erster Start: Noch 3 Schritte bis zum fertigen Bot"))
+        konsole(tr_bot("  First start: 3 steps to a ready bot"))
         konsole()
-        konsole(tr_bot("  1. Im Browser öffnen    {adresse}", adresse=adresse))
-        konsole(tr_bot("     Der Browser warnt einmal, weil der Bot sein Zertifikat selbst ausstellt."))
+        konsole(tr_bot("  1. Open in the browser    {address}", address=adresse))
+        konsole(tr_bot("     The browser warns once because the bot signs its own certificate."))
         if web and web["fingerabdruck"]:
-            konsole(tr_bot("     Fingerabdruck zum Vergleichen:  {fingerabdruck}", fingerabdruck=kurz(web['fingerabdruck'])))
+            konsole(tr_bot("     Fingerprint to compare:  {fingerprint}", fingerprint=kurz(web['fingerabdruck'])))
         konsole()
         konsole(f"  2. Anmelden             Name {w.get('admin_name') or 'admin'}   Einmal-Code {code}")
-        konsole(tr_bot("     Der Code gilt 24 Stunden und nur einmal. Danach legst du ein Passwort fest."))
+        konsole(tr_bot("     The code is valid for 24 hours and only once. After that you set a password."))
         konsole()
-        konsole(tr_bot("  3. Die Einrichtung im Browser führt dich durch den Rest."))
+        konsole(tr_bot("  3. The setup in the browser guides you through the rest."))
     else:
         konsole(f"  Dashboard     {adresse}")
         if web and web["fingerabdruck"]:
@@ -209,14 +210,14 @@ def startblock(settings, web, code):
             konsole(f"  TS-Server     {settings['ts_adresse']}:{settings.get('webquery_port')} "
                     f"({'verschlüsselt' if settings.get('webquery_https') is not False else 'unverschlüsselt'})")
         else:
-            konsole(tr_bot("  TS-Server     noch nicht eingerichtet, im Dashboard anmelden"))
-        an = [t for k, t in (("afk", "AFK-Mover"), ("begruessung", tr_bot("Begrüßung")), ("raenge", tr_bot("Ränge")),
-                             ("raeume", tr_bot("Eigene Räume")), ("twitch", "Twitch")) if settings[k].get("aktiv")]
+            konsole(tr_bot("  TS server     not set up yet, sign in to the dashboard"))
+        an = [t for k, t in (("afk", "AFK-Mover"), ("begruessung", tr_bot("Welcome message")), ("raenge", tr_bot("Ranks")),
+                             ("raeume", tr_bot("Own rooms")), ("twitch", "Twitch")) if settings[k].get("aktiv")]
         konsole(f"  Funktionen    {', '.join(an) if an else 'noch keine an'}")
         konten = w.get("konten") or []
         admins = sum(1 for k in konten if k.get("admin"))
         konsole(f"  Konten        {admins} Admin{'s' if admins != 1 else ''}, {len(konten) - admins} weitere")
-        konsole(tr_bot("  Passwort vergessen? In dieser Konsole: reset-password admin"))
+        konsole(tr_bot("  Forgot your password? In this console: reset-password admin"))
     konsole(STRICH)
 
 
@@ -238,8 +239,8 @@ def main():
     eingerichtet = str(settings.get("api_key") or "").strip() and str(settings.get("ts_adresse") or "").strip()
     if not eingerichtet and not w.get("aktiv"):
         # Ohne Webseite gibt es keine Einrichtung, dann nur von Hand in manage.json.
-        log(tr_bot("In manage.json fehlen noch ts_adresse und api_key für die Web Query des TS-Servers. Trag sie ein oder "
-            "schalte die Webseite an (webseite → aktiv), dann führt dich die Einrichtung im Browser durch."))
+        log(tr_bot("manage.json still lacks ts_adresse and api_key for the TS server's Web Query. Add them or turn "
+                   "on the website (webseite → aktiv), then the setup in the browser guides you."))
         sys.exit(1)
 
     # Stopp aus dem Panel oder von Docker (SIGTERM) sauber beenden.
@@ -254,10 +255,10 @@ def main():
     startblock(settings, web, code)
     threading.Thread(target=konsole_lesen, daemon=True).start()
     if web and not web["fehler"]:
-        log(tr_bot("Webseite läuft (https, Port {port}).", port=web['port']) if web["https"] else
-            tr_bot("Webseite läuft ohne https, nur auf diesem Rechner: http://127.0.0.1:{port}", port=web['port']))
+        log(tr_bot("Website is running (https, port {port}).", port=web['port']) if web["https"] else
+            tr_bot("Website is running without https, only on this computer: http://127.0.0.1:{port}", port=web['port']))
     if not eingerichtet:
-        log(tr_bot("Warte auf die Einrichtung im Browser …"))
+        log(tr_bot("Waiting for the setup in the browser …"))
     # Das allgemeine Python-Egg von Pterodactyl zeigt den Server erst als „Running“, wenn dieser Text erscheint.
     # Unser eigenes Egg (HAMBOT_EGG) wartet auf „Bot läuft“.
     if os.environ.get("P_SERVER_UUID") and not os.environ.get("HAMBOT_EGG"):
@@ -271,4 +272,4 @@ def main():
         pass
     finally:
         bot.daten_sichern()  # Online-Zeiten seit dem letzten Sichern nicht verlieren
-    log(tr_bot("Bot beendet."))
+    log(tr_bot("Bot stopped."))

@@ -20,9 +20,9 @@ SPERRE = threading.Lock()
 
 
 # Was Freunde dürfen, pro Konto per Häkchen. Der Admin darf alles, Einstellungen und Konten nur er.
-RECHTE = [("spiele_start", merken("Spieleserver starten und neu starten")), ("spiele_stopp", merken("Spieleserver stoppen")),
-          ("musikbot", merken("Musikbot zurückholen")), ("leute", merken("Leute verschieben, anstupsen und anschreiben")),
-          ("verwalten", merken("Gruppen ändern und Leute rauswerfen"))]
+RECHTE = [("spiele_start", merken("Start and restart game servers")), ("spiele_stopp", merken("Stop game servers")),
+          ("musikbot", merken("Bring back the music bot")), ("leute", merken("Move, poke and message people")),
+          ("verwalten", merken("Change groups and kick people"))]
 AKTION_RECHT = {"server_start": "spiele_start", "server_neustart": "spiele_start", "server_stopp": "spiele_stopp",
                 "musikbot_holen": "musikbot", "verschieben": "leute", "anstupsen": "leute", "anschreiben": "leute",
                 "gruppe_geben": "verwalten", "gruppe_nehmen": "verwalten",
