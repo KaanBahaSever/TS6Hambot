@@ -7,613 +7,613 @@ import threading
 import time
 import urllib.parse
 
-from ..common import ereignis
-from ..permissions import (CHANNEL_LEITERN, IMMER, KANAL_VORLAGEN, leiter_rechnen, recht_wert, SPACER_RECHTE, STUMM,
-                      Unpassend)
-from ..query import geduldig, QueryError
-from ..helpers import channel_ref, ist_spacer, num
-from .accounts import SPERRE
-from .widgets import seitenreiter
-from .layout import avatar, CHANNEL_ICONS, dauer, e, lade_karte, icon, icon_fuer, li, pill, ts_icon, uhrzeit, versteckt
-from ..i18n import merken, tr, tr_bot
+from ..common import event
+from ..permissions import (CHANNEL_LADDERS, ALWAYS, CHANNEL_TEMPLATES, compute_ladder, permission_value, SPACER_PERMISSIONS, MUTED,
+                      Unsuitable)
+from ..query import patient, QueryError
+from ..helpers import channel_ref, is_spacer, num
+from .accounts import LOCK
+from .widgets import page_tabs
+from .layout import avatar, CHANNEL_ICONS, duration, e, loading_card, icon, icon_for, li, pill, ts_icon, time_of_day, hidden
+from ..i18n import mark, tr, tr_bot
 
 
-class ChannelSeiten:
+class ChannelPages:
     """Seite Channels: Channel-Baum und Rechte der Channels. Teil der Klasse Webseite (web/server.py)."""
 
-    def channels_seite(self, d):
+    def channels_page(self, d):
         if not d:
-            return self.nicht_verbunden()
+            return self.not_connected()
         # Keine Karte „Nachricht an alle“: Sie schrieb in den Server-Chat, und den zeigt der TS6-Client nicht an.
-        ansicht = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("view") or [""])[0]
-        if not self.ist_admin() or ansicht not in ("permissions", "all"):
-            ansicht = ""
-        reiter = seitenreiter("/channels", ansicht, [("", "Live"), ("permissions", tr("Permissions")), ("all", tr("All at a glance"))]
-                              if self.ist_admin() else [])
-        if ansicht:
-            return reiter + self.kanal_rechte_seite(d)
-        return f"{reiter}<section class=panel>{self.baum(d)}</section>"
+        view = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("view") or [""])[0]
+        if not self.is_admin() or view not in ("permissions", "all"):
+            view = ""
+        tab = page_tabs("/channels", view, [("", "Live"), ("permissions", tr("Permissions")), ("all", tr("All at a glance"))]
+                              if self.is_admin() else [])
+        if view:
+            return tab + self.channel_permissions_page(d)
+        return f"{tab}<section class=panel>{self.tree(d)}</section>"
 
-    def baum(self, d):
+    def tree(self, d):
         bot = self.bot
         channels, clients = d["channels"], d["clients"]
-        gruppen_namen = d["gruppen_namen"]
+        groups_names = d["groups_names"]
         # Ränge vergibt nur der Bot, deshalb stehen sie nicht zum Geben und Nehmen im Menü. Dazu der Köder und, für Freundes-Konten, die Gruppen, die nur das Admin-Konto vergibt.
-        regulaer = {g["sgid"] for g in d["gruppen"] if not self.gruppe_gesperrt(g["sgid"])}
-        channel_optionen = "".join(f"<option value={e(c['cid'])}>{e(c.get('channel_name', ''))}</option>" for c in channels
-                                   if not ist_spacer(c.get("channel_name", "")))
-        gruppen_optionen = "".join(f"<option value={e(g['sgid'])}>{e(g.get('name', ''))}</option>" for g in d["gruppen"]
-                                   if g["sgid"] in regulaer)
-        musik_name = str(bot.s["musikbot"].get("name") or "").lower()
+        regular = {g["sgid"] for g in d["groups"] if not self.group_locked(g["sgid"])}
+        channel_options = "".join(f"<option value={e(c['cid'])}>{e(c.get('channel_name', ''))}</option>" for c in channels
+                                   if not is_spacer(c.get("channel_name", "")))
+        groups_options = "".join(f"<option value={e(g['sgid'])}>{e(g.get('name', ''))}</option>" for g in d["groups"]
+                                   if g["sgid"] in regular)
+        music_name = str(bot.s["music_bot"].get("name") or "").lower()
 
-        kinder = collections.defaultdict(list)
+        children = collections.defaultdict(list)
         for c in channels:
-            kinder[c.get("pid", "0")].append(c)
-        leute = collections.defaultdict(list)
+            children[c.get("pid", "0")].append(c)
+        crowd = collections.defaultdict(list)
         for c in sorted(clients, key=lambda c: c.get("client_nickname", "").lower()):
-            leute[c["cid"]].append(c)
+            crowd[c["cid"]].append(c)
 
         def person(c):
             name, cldbid = c.get("client_nickname", ""), c.get("client_database_id", "")
-            meine = [s for s in bot.client_gruppen(c) if s in gruppen_namen]
-            abzeichen = "".join(icon(self.gruppen_icon(s, gruppen_namen[s]), titel=gruppen_namen[s]) for s in meine)
-            if musik_name and musik_name in name.lower():
-                bild = f"<div class='av img'>{icon('musikbot')}</div>"
+            my = [s for s in bot.client_groups(c) if s in groups_names]
+            emblem = "".join(icon(self.groups_icon(s, groups_names[s]), title=groups_names[s]) for s in my)
+            if music_name and music_name in name.lower():
+                image = f"<div class='av img'>{icon('music_bot')}</div>"
             else:
-                bild = avatar(name)
+                image = avatar(name)
             status = []
             if c.get("client_away") == "1":
                 status.append(f"<span class='tag warn'>{tr('away')}</span>")
             elif c.get("client_output_muted") == "1":
                 status.append(f"<span class='tag warn'>{tr('Sound off')}</span>")
-            inaktiv = dauer(num(c, "client_idle_time"))
-            unter = tr("idle for {idle}", idle=inaktiv) if inaktiv else tr("active")
-            entfernen = "".join(
-                f"<span class=chip>{icon(self.gruppen_icon(s, gruppen_namen[s]))}{e(gruppen_namen[s])}"
-                f"<form method=post action=/action>{versteckt(was='gruppe_nehmen', sgid=s, cldbid=cldbid, name=name)}"
-                f"<button class=x title='{tr('Remove from the group')}' aria-label='{tr('Remove from {name}', name=e(gruppen_namen[s]))}'>×</button></form></span>"
-                for s in meine if s in regulaer)
+            inactive = duration(num(c, "client_idle_time"))
+            nested = tr("idle for {idle}", idle=inactive) if inactive else tr("active")
+            remove = "".join(
+                f"<span class=chip>{icon(self.groups_icon(s, groups_names[s]))}{e(groups_names[s])}"
+                f"<form method=post action=/action>{hidden(op='take_group', sgid=s, cldbid=cldbid, name=name)}"
+                f"<button class=x title='{tr('Remove from the group')}' aria-label='{tr('Remove from {name}', name=e(groups_names[s]))}'>×</button></form></span>"
+                for s in my if s in regular)
             # Im Menü steht nur, was das angemeldete Konto darf.
-            teile = []
-            if self.darf("leute"):
+            parts = []
+            if self.may("crowd"):
                 # Bei „Nachricht“ entscheidet der gedrückte Knopf, ob angestupst oder geschrieben wird.
-                teile.append(f"""<form method=post action=/action>{versteckt(was='verschieben', clid=c['clid'], name=name)}<label>{tr('Move to')}</label>
-<div class=row><select name=cid>{channel_optionen}</select><button class="btn primary">{tr('Move')}</button></div></form>
-<form method=post action=/action>{versteckt(clid=c['clid'], name=name)}<label>{tr('Message')}</label>
+                parts.append(f"""<form method=post action=/action>{hidden(op='move', clid=c['clid'], name=name)}<label>{tr('Move to')}</label>
+<div class=row><select name=cid>{channel_options}</select><button class="btn primary">{tr('Move')}</button></div></form>
+<form method=post action=/action>{hidden(clid=c['clid'], name=name)}<label>{tr('Message')}</label>
 <input type=text name=text maxlength=1000 placeholder='Text' aria-label='{tr('Message to {name}', name=e(name))}' class='u-w-voll'>
-<div class=knoepfe><button class=btn name=was value=anstupsen title='{tr('Shows up as a pop-up, at most 100 characters')}'>{tr('Poke')}</button>
-<button class=btn name=was value=anschreiben title='{tr('Private message in the chat')}'>{tr('Write')}</button></div></form>""")
-            if self.darf("verwalten"):
-                in_gruppen = (f"<div><span class=lbl2>{tr('In these groups')}</span><div class=chips>{entfernen}</div></div>"
-                              if entfernen else "")
-                teile.append(f"""<form method=post action=/action>{versteckt(was='gruppe_geben', cldbid=cldbid, name=name)}<label>{tr('Give group')}</label>
-<div class=row><select name=sgid>{gruppen_optionen}</select><button class="btn primary">{tr('Give')}</button></div></form>
-{in_gruppen}
-<form method=post action=/action>{versteckt(clid=c['clid'], name=name)}<span class=lbl2>{tr('Kick')}</span>
-<div class=knoepfe><button class='btn gefahr' name=was value=kick_channel>{tr('From the channel')}</button>
-<button class='btn gefahr' name=was value=kick_server data-frage="{tr('Really kick from the server?')}">{tr('From the server')}</button></div></form>""")
-            menue = ""
-            if teile:
-                menue = (f"<details class=menu><summary title='{tr('Actions')}' aria-label='{tr('Actions for {name}', name=e(name))}'>⋮</summary>"
-                         f"<div class=pop>{''.join(teile)}</div></details>")
-            return (f"<div class=user>{bild}<div class=who><b>{e(name)}</b><small>{unter}</small></div>"
-                    f"{''.join(status)}<div class=badges>{abzeichen}</div>{menue}</div>")
+<div class=buttons><button class=btn name=op value=poke title='{tr('Shows up as a pop-up, at most 100 characters')}'>{tr('Poke')}</button>
+<button class=btn name=op value=message title='{tr('Private message in the chat')}'>{tr('Write')}</button></div></form>""")
+            if self.may("manage"):
+                in_groups = (f"<div><span class=lbl2>{tr('In these groups')}</span><div class=chips>{remove}</div></div>"
+                              if remove else "")
+                parts.append(f"""<form method=post action=/action>{hidden(op='give_group', cldbid=cldbid, name=name)}<label>{tr('Give group')}</label>
+<div class=row><select name=sgid>{groups_options}</select><button class="btn primary">{tr('Give')}</button></div></form>
+{in_groups}
+<form method=post action=/action>{hidden(clid=c['clid'], name=name)}<span class=lbl2>{tr('Kick')}</span>
+<div class=buttons><button class='btn danger' name=op value=kick_channel>{tr('From the channel')}</button>
+<button class='btn danger' name=op value=kick_server data-question="{tr('Really kick from the server?')}">{tr('From the server')}</button></div></form>""")
+            menu = ""
+            if parts:
+                menu = (f"<details class=menu><summary title='{tr('Actions')}' aria-label='{tr('Actions for {name}', name=e(name))}'>⋮</summary>"
+                         f"<div class=pop>{''.join(parts)}</div></details>")
+            return (f"<div class=user>{image}<div class=who><b>{e(name)}</b><small>{nested}</small></div>"
+                    f"{''.join(status)}<div class=badges>{emblem}</div>{menu}</div>")
 
-        def zweig(pid, tiefe):
-            teile = []
-            for ch in kinder.get(pid, []):
+        def branch(pid, depth):
+            parts = []
+            for ch in children.get(pid, []):
                 name = ch.get("channel_name", "")
-                if ist_spacer(name):
-                    teile.append("<div class=spacer></div>")
+                if is_spacer(name):
+                    parts.append("<div class=spacer></div>")
                     continue
-                drin = leute.get(ch["cid"], [])
-                ic = ts_icon(ch.get("channel_icon_id")) or icon_fuer(name, CHANNEL_ICONS, "channels")
-                anzahl = f"<span class=n>{len(drin)}</span>" if drin else ""
-                leer = "" if drin or kinder.get(ch["cid"]) else " empty"
-                personen = f"<div class=people>{''.join(person(c) for c in drin)}</div>" if drin else ""
-                teile.append(f"<div class='zweig t-{min(tiefe, 30)}'><div class='ch{leer}'>{icon(ic)}{e(name)}"
-                             f"<span class=id>/{e(ch['cid'])}</span>{anzahl}</div>{personen}</div>")
-                teile.append(zweig(ch["cid"], tiefe + 1))
-            return "".join(teile)
+                inside = crowd.get(ch["cid"], [])
+                ic = ts_icon(ch.get("channel_icon_id")) or icon_for(name, CHANNEL_ICONS, "channels")
+                count = f"<span class=n>{len(inside)}</span>" if inside else ""
+                blank = "" if inside or children.get(ch["cid"]) else " empty"
+                persons = f"<div class=people>{''.join(person(c) for c in inside)}</div>" if inside else ""
+                parts.append(f"<div class='branch t-{min(depth, 30)}'><div class='ch{blank}'>{icon(ic)}{e(name)}"
+                             f"<span class=id>/{e(ch['cid'])}</span>{count}</div>{persons}</div>")
+                parts.append(branch(ch["cid"], depth + 1))
+            return "".join(parts)
 
-        hinweis = ""
-        if self.darf("leute") or self.darf("verwalten"):
-            hinweis = "<p class=hint>" + tr("The ⋮ next to a name shows what you can do with that person.") + "</p>"
+        hint = ""
+        if self.may("crowd") or self.may("manage"):
+            hint = "<p class=hint>" + tr("The ⋮ next to a name shows what you can do with that person.") + "</p>"
         return (f"<div class=ph><h2>Channels</h2><span class=count>{tr('{n} online', n=len(clients))}</span></div>"
-                f"{hinweis}<div class=tree>{zweig('0', 0)}</div>")
+                f"{hint}<div class=tree>{branch('0', 0)}</div>")
 
     # --- Channel-Rechte: wer in welchen Channel darf und wo hochgeladen werden darf ---
 
-    def kanal_rechte_lesen(self):
+    def read_channel_permissions(self):
         """
         Startet das Lesen der Rechte aller Gruppen und aller Channels im Hintergrund. Das sind viele Befehle, deshalb
         einer pro Sekunde (Flood-Schutz), bei 30 Channels also etwa eine Minute. Ändert nichts.
         """
         if self.bot.q is None:
             return tr("Not connected to the TS server.")
-        with SPERRE:
-            if self.bot.lese_job or self.bot.rechte_job:
+        with LOCK:
+            if self.bot.read_job or self.bot.permissions_job:
                 return tr("The bot is already busy with permissions. Please wait until it is done.")
-            self.bot.lese_job = {"stand": tr_bot("Groups")}
-        threading.Thread(target=self.kanal_rechte_holen, daemon=True).start()
+            self.bot.read_job = {"snapshot": tr_bot("Groups")}
+        threading.Thread(target=self.fetch_channel_permissions, daemon=True).start()
         return (tr("The bot is now reading the permissions of all groups and channels, one request per second. This "
                    "takes about a minute, the page reloads by itself."))
 
-    def kanal_rechte_holen(self):
+    def fetch_channel_permissions(self):
         """Liest im Hintergrund (siehe kanal_rechte_lesen). Das Ergebnis steht danach unter Aktivität."""
-        vorher = self.bot.kanal_rechte
+        previous = self.bot.channel_permissions
         try:
-            text = self.kanal_rechte_holen_ohne_job()
+            text = self.fetch_channel_permissions_without_job()
         finally:
-            self.bot.lese_job = None
-        self.bot.lese_fehler = None if self.bot.kanal_rechte and self.bot.kanal_rechte is not vorher else text
-        ereignis(text)
+            self.bot.read_job = None
+        self.bot.read_error = None if self.bot.channel_permissions and self.bot.channel_permissions is not previous else text
+        event(text)
 
-    def kanal_rechte_holen_ohne_job(self):
-        vorher = self.bot.rechte
-        text = self.rechte_lesen(langsam=True)
-        if self.bot.rechte is vorher:  # hat nicht geklappt, text sagt warum
+    def fetch_channel_permissions_without_job(self):
+        previous = self.bot.permissions
+        text = self.read_permissions(slow=True)
+        if self.bot.permissions is previous:  # hat nicht geklappt, text sagt warum
             return text
         q = self.bot.q
         if q is None:
             return tr("Not connected to the TS server.")
-        kanaele, spacer = [], []
+        channels, spacer = [], []
         try:
-            liste_alle = geduldig(q, "channellist", flags=("-flags", "-limits"))
-            for i, c in enumerate(liste_alle):
-                self.bot.lese_job = {"stand": tr_bot("Channel {n} of {max}", n=i + 1, max=len(liste_alle))}
-                liste = geduldig(q, "channelpermlist", {"cid": c["cid"]}, flags=("-permsid",))
-                if ist_spacer(c.get("channel_name", "")):
-                    spacer.append({"art": "Kanal", "id": c["cid"], "key": "s" + c["cid"], "name": c.get("channel_name", ""),
-                                   "rechte": {p["permsid"]: p for p in liste if p.get("permsid")}})
+            list_all = patient(q, "channellist", flags=("-flags", "-limits"))
+            for i, c in enumerate(list_all):
+                self.bot.read_job = {"snapshot": tr_bot("Channel {n} of {max}", n=i + 1, max=len(list_all))}
+                items = patient(q, "channelpermlist", {"cid": c["cid"]}, flags=("-permsid",))
+                if is_spacer(c.get("channel_name", "")):
+                    spacer.append({"kind": "Kanal", "id": c["cid"], "key": "s" + c["cid"], "name": c.get("channel_name", ""),
+                                   "permissions": {p["permsid"]: p for p in items if p.get("permsid")}})
                     continue
                 # channellist schickt channel_flag_maxclients_unlimited meist nicht mit, dann heißt -1 (oder gar keine
                 # Angabe) unbegrenzt
-                unbegrenzt = (c.get("channel_flag_maxclients_unlimited") == "1" or c.get("channel_maxclients") in (None, "")
+                unlimited = (c.get("channel_flag_maxclients_unlimited") == "1" or c.get("channel_maxclients") in (None, "")
                               or num(c, "channel_maxclients") < 0)
-                kanaele.append({"art": "Kanal", "id": c["cid"], "key": "k" + c["cid"], "pid": c.get("pid", "0"),
-                                "name": c.get("channel_name", ""), "standard": c.get("channel_flag_default") == "1",
-                                "passwort": c.get("channel_flag_password") == "1",
-                                "plaetze": None if unbegrenzt else num(c, "channel_maxclients"),
-                                "rechte": {p["permsid"]: p for p in liste if p.get("permsid")}})
+                channels.append({"kind": "Kanal", "id": c["cid"], "key": "k" + c["cid"], "pid": c.get("pid", "0"),
+                                "name": c.get("channel_name", ""), "default": c.get("channel_flag_default") == "1",
+                                "password": c.get("channel_flag_password") == "1",
+                                "places": None if unlimited else num(c, "channel_maxclients"),
+                                "permissions": {p["permsid"]: p for p in items if p.get("permsid")}})
         except QueryError as err:
             return tr("Could not read the channel permissions: {error}", error=err)
         except (OSError, ValueError) as err:
             return tr("TS server not reachable: {error}", error=err)
-        self.bot.kanal_rechte = {"zeit": time.time(), "kanaele": kanaele, "spacer": spacer}
-        return (tr("Loaded permissions of {count} groups, {count2} channels and {count3} spacers.", count=len(self.bot.rechte['gruppen']), count2=len(kanaele), count3=len(spacer)))
+        self.bot.channel_permissions = {"time": time.time(), "channels": channels, "spacer": spacer}
+        return (tr("Loaded permissions of {count} groups, {count2} channels and {count3} spacers.", count=len(self.bot.permissions['groups']), count2=len(channels), count3=len(spacer)))
 
-    def steuer_hinweis(self, kanal):
+    def control_hint(self, channel):
         """
         Bei Start-, Neustart- und Stopp-Channels eines Spieleservers: Wer starten darf, prüft der Bot (Seite
         Spieleserver), nicht TeamSpeak. Reinklicken muss jeder können, sonst bekommt der Bot es gar nicht mit.
         """
-        channels = (self.bot.stand or {}).get("channels") or []
-        for srv in self.bot.s["spieleserver"]:
-            for key, satz in (("start_channel_id", merken("Whoever clicks in here starts “{name}”.")),
-                              ("neustart_channel_id", merken("Whoever clicks in here restarts “{name}”.")),
-                              ("stopp_channel_id", merken("Whoever clicks in here stops “{name}”."))):
-                if channel_ref(channels, srv.get(key)) == kanal["id"]:
-                    gruppen = ", ".join(srv.get("erlaubte_gruppen") or [])
-                    if srv.get("start_alle", not gruppen):
-                        wer = tr("Everyone may do that right now")
+        channels = (self.bot.snapshot or {}).get("channels") or []
+        for srv in self.bot.s["game_servers"]:
+            for key, sentence in (("start_channel_id", mark("Whoever clicks in here starts “{name}”.")),
+                              ("restart_channel_id", mark("Whoever clicks in here restarts “{name}”.")),
+                              ("stop_channel_id", mark("Whoever clicks in here stops “{name}”."))):
+                if channel_ref(channels, srv.get(key)) == channel["id"]:
+                    groups = ", ".join(srv.get("allowed_groups") or [])
+                    if srv.get("start_all", not groups):
+                        who = tr("Everyone may do that right now")
                     else:
-                        wer = tr("Only these may: {groups}", groups=e(gruppen)) if gruppen else tr("Nobody may do that via TeamSpeak right "
+                        who = tr("Only these may: {groups}", groups=e(groups)) if groups else tr("Nobody may do that via TeamSpeak right "
                                                                                                      "now")
-                    return (f"<p class=hint>{tr(satz, name=e(srv.get('name') or 'Server'))} {wer}, "
+                    return (f"<p class=hint>{tr(sentence, name=e(srv.get('name') or 'Server'))} {who}, "
                             f"{tr('change it under Game servers.')}</p>")
         return ""
 
     @staticmethod
-    def darf_in(g, kanal, power, needed):
+    def may_in(g, channel, power, needed):
         """Ob eine Gruppe in einen Channel darf bzw. dort hochladen: ihre Power reicht für die benötigte des Channels."""
-        return recht_wert(g, power) >= recht_wert(kanal, needed)
+        return permission_value(g, power) >= permission_value(channel, needed)
 
-    def kanal_plan(self, kanal, roh):
+    def channel_plan(self, channel, raw):
         """
         Rechnet aus den Häkchen eines Channels aus, welche Rechte sich ändern müssen: beim Channel selbst, aber auch bei
         den Gruppen und anderen Channels, weil die Stufen über alle Channels zusammenpassen müssen. Die Ränge bekommen
         immer die Werte von Guest. Gibt eine Liste von (Gruppe oder Channel, Recht, Wert oder None) zurück. Passen die
         Häkchen nicht, kommt ValueError.
         """
-        def feld(name):
-            return (roh.get(name) or [""])[0].strip()
+        def field(name):
+            return (raw.get(name) or [""])[0].strip()
 
-        _, server, guest, _ = self.rechte_teile()
-        raenge = [g for g in self.bot.rechte["gruppen"] if g["geschuetzt"] == "rang"]
-        kanaele = self.bot.kanal_rechte["kanaele"]
-        alle = {x["key"]: x for x in server + raenge + kanaele}
-        soll = collections.defaultdict(dict)   # Schlüssel von Gruppe oder Channel -> {Recht: Wert oder None}
-        ziele = [k["key"] for k in kanaele]
-        for key, text, power, needed, hoechstens in CHANNEL_LEITERN:
-            gewaehlt = {x for wert in roh.get(key, []) for x in wert.split()}
-            wer = {}
+        _, server, guest, _ = self.permissions_parts()
+        ranks = [g for g in self.bot.permissions["groups"] if g["protected"] == "rank"]
+        channels = self.bot.channel_permissions["channels"]
+        all_items = {x["key"]: x for x in server + ranks + channels}
+        wanted = collections.defaultdict(dict)   # Schlüssel von Gruppe oder Channel -> {Recht: Wert oder None}
+        targets = [k["key"] for k in channels]
+        for key, text, power, needed, at_most in CHANNEL_LADDERS:
+            chosen = {x for value in raw.get(key, []) for x in value.split()}
+            who = {}
             for g in server:
-                wer[g["key"]] = {k["key"] for k in kanaele if k is not kanal and self.darf_in(g, k, power, needed)}
+                who[g["key"]] = {k["key"] for k in channels if k is not channel and self.may_in(g, k, power, needed)}
                 # Admins dürfen immer, und in den Standard-Channel kommt jeder, der auf den Server kommt.
-                if g["key"] in gewaehlt or recht_wert(g, power) >= IMMER or key == "rein" and kanal["standard"]:
-                    wer[g["key"]].add(kanal["key"])
+                if g["key"] in chosen or permission_value(g, power) >= ALWAYS or key == "join" and channel["default"]:
+                    who[g["key"]].add(channel["key"])
             try:
-                stufen, noetig = leiter_rechnen(wer, ziele, {g["key"]: recht_wert(g, power) for g in server},
-                                                {k["key"]: recht_wert(k, needed) for k in kanaele}, hoechstens)
-            except Unpassend as err:
-                a, b = (alle[k]["name"] for k in err.args[:2])
-                nur_a, nur_b = (f"in „{alle[k]['name']}“" + (" hochladen" if key == "hochladen" else "") if k else ""
-                                for k in err.args[2:])
+                levels, need = compute_ladder(who, targets, {g["key"]: permission_value(g, power) for g in server},
+                                                {k["key"]: permission_value(k, needed) for k in channels}, at_most)
+            except Unsuitable as err:
+                a, b = (all_items[k]["name"] for k in err.args[:2])
+                only_a, only_b = ((tr("upload in “{name}”", name=all_items[k]["name"]) if key == "upload" else
+                                   tr("enter “{name}”", name=all_items[k]["name"])) if k else "" for k in err.args[2:])
                 raise ValueError(tr("“{a}” may {only_a}, “{b}” may not. But “{b}” may {only_b}, “{a}” may not. "
                                     "TeamSpeak can't do that: it works with levels, of two groups one has to be "
-                                    "allowed everywhere the other one is.", a=a, only_a=nur_a, b=b, only_b=nur_b)) from None
+                                    "allowed everywhere the other one is.", a=a, only_a=only_a, b=b, only_b=only_b)) from None
             for g in server:
-                soll[g["key"]][power] = stufen[g["key"]] or None
-            for k in kanaele:
-                soll[k["key"]][needed] = noetig[k["key"]] or None
+                wanted[g["key"]][power] = levels[g["key"]] or None
+            for k in channels:
+                wanted[k["key"]][needed] = need[k["key"]] or None
             if guest:
-                for r in raenge:
-                    soll[r["key"]][power] = stufen[guest["key"]] or None
+                for r in ranks:
+                    wanted[r["key"]][power] = levels[guest["key"]] or None
 
         # Alle sehen, wer drin ist. Reden dürfen alle, außer der Channel ist stumm (z. B. AFK).
-        soll[kanal["key"]]["i_channel_needed_subscribe_power"] = None
-        stumm = ("reden" not in roh) if "reden_feld" in roh else ("stumm" in roh)
-        soll[kanal["key"]]["i_client_needed_talk_power"] = STUMM if stumm else None
+        wanted[channel["key"]]["i_channel_needed_subscribe_power"] = None
+        silent = ("talk" not in raw) if "talk_field" in raw else ("silent" in raw)
+        wanted[channel["key"]]["i_client_needed_talk_power"] = MUTED if silent else None
         # Sprech-Power am Channel selbst gilt für jeden darin und hebelt die Grenze aus, deshalb immer weg.
-        soll[kanal["key"]]["i_client_talk_power"] = None
+        wanted[channel["key"]]["i_client_talk_power"] = None
         # Passwort und Höchstzahl (der Standard-Channel kann beides nicht haben)
-        if not kanal["standard"]:
-            passwort = (roh.get("passwort") or [""])[0][:100]
-            if "passwort_weg" in roh and kanal["passwort"]:
-                soll[kanal["key"]]["passwort"] = {"channel_password": ""}
-            elif passwort:
-                soll[kanal["key"]]["passwort"] = {"channel_password": passwort}
-            plaetze = feld("plaetze")
-            if plaetze != feld("plaetze_vorher") and (plaetze.isdigit() and int(plaetze) > 0 or not plaetze):
-                soll[kanal["key"]]["plaetze"] = ({"channel_maxclients": min(int(plaetze), 1000),
-                                                  "channel_flag_maxclients_unlimited": 0} if plaetze
+        if not channel["default"]:
+            password = (raw.get("password") or [""])[0][:100]
+            if "password_gone" in raw and channel["password"]:
+                wanted[channel["key"]]["password"] = {"channel_password": ""}
+            elif password:
+                wanted[channel["key"]]["password"] = {"channel_password": password}
+            places = field("places")
+            if places != field("places_previous") and (places.isdigit() and int(places) > 0 or not places):
+                wanted[channel["key"]]["places"] = ({"channel_maxclients": min(int(places), 1000),
+                                                  "channel_flag_maxclients_unlimited": 0} if places
                                                  else {"channel_flag_maxclients_unlimited": 1})
 
-        aenderungen = []
-        for k, rechte in soll.items():
-            ziel = alle[k]
-            for perm, w in rechte.items():
-                ist = ziel["rechte"].get(perm)
+        changes = []
+        for k, permissions in wanted.items():
+            target = all_items[k]
+            for perm, w in permissions.items():
+                actual = target["permissions"].get(perm)
                 if isinstance(w, dict):
-                    aenderungen.append((ziel, perm, w))
-                elif w is None and ist is not None:
-                    aenderungen.append((ziel, perm, None))
-                elif w is not None and (ist is None or ist.get("permvalue") != str(w) or ist.get("permnegated") == "1"):
-                    aenderungen.append((ziel, perm, w))
-        return aenderungen
+                    changes.append((target, perm, w))
+                elif w is None and actual is not None:
+                    changes.append((target, perm, None))
+                elif w is not None and (actual is None or actual.get("permvalue") != str(w) or actual.get("permnegated") == "1"):
+                    changes.append((target, perm, w))
+        return changes
 
-    def kanal_aendern(self, roh):
+    def change_channel(self, raw):
         """Formulare der Channel-Rechte. Nur für den Admin. Gibt (Meldung, Adresse für danach) zurück."""
-        was = (roh.get("was") or [""])[0]
-        key = (roh.get("k") or [""])[0].strip()[:20]
-        zurueck = f"/channels?view=permissions&k={urllib.parse.quote(key)}" if key else "/channels?view=permissions"
-        if was == "lesen":
-            return self.kanal_rechte_lesen(), zurueck
-        if was not in ("speichern", "spacer_sperren", "spacer_entsperren"):
-            return tr("Unknown action."), zurueck
+        op = (raw.get("op") or [""])[0]
+        key = (raw.get("k") or [""])[0].strip()[:20]
+        back = f"/channels?view=permissions&k={urllib.parse.quote(key)}" if key else "/channels?view=permissions"
+        if op == "read":
+            return self.read_channel_permissions(), back
+        if op not in ("save", "block_spacer", "unlock_spacer"):
+            return tr("Unknown action."), back
         if self.bot.q is None:
-            return tr("Not connected to the TS server."), zurueck
-        if not self.bot.rechte or not self.bot.kanal_rechte:
-            return tr("Please load the permissions first."), zurueck
-        if self.bot.lese_job:
-            return tr("The bot is still reading the permissions. Please wait until it is done."), zurueck
-        if was in ("spacer_sperren", "spacer_entsperren"):
-            return self.spacer_aendern(was == "spacer_sperren", key), "/channels?view=permissions#spacer"
-        kanal = next((k for k in self.bot.kanal_rechte["kanaele"] if k["key"] == key), None)
-        if kanal is None:
+            return tr("Not connected to the TS server."), back
+        if not self.bot.permissions or not self.bot.channel_permissions:
+            return tr("Please load the permissions first."), back
+        if self.bot.read_job:
+            return tr("The bot is still reading the permissions. Please wait until it is done."), back
+        if op in ("block_spacer", "unlock_spacer"):
+            return self.change_spacer(op == "block_spacer", key), "/channels?view=permissions#spacer"
+        channel = next((k for k in self.bot.channel_permissions["channels"] if k["key"] == key), None)
+        if channel is None:
             return tr("I don't know this channel. Please reload the permissions."), "/channels?view=permissions"
         try:
-            aenderungen = self.kanal_plan(kanal, roh)
+            changes = self.channel_plan(channel, raw)
         except ValueError as err:
-            return tr("Not saved: {error}", error=err), zurueck
+            return tr("Not saved: {error}", error=err), back
         # Beim Wechsel auf einen anderen Channel speichert die Seite selbst und geht danach dorthin.
-        weiter = (roh.get("weiter") or [""])[0].strip()[:20]
-        if weiter[1:].isdigit() and weiter[0] == "k":
-            zurueck = f"/channels?view=permissions&k={weiter}"
-        if not aenderungen:
-            return ("" if weiter else tr("Nothing changed.")), zurueck
-        self.bot.rechte_vormerken(aenderungen, kanal["name"])
-        n = len(aenderungen)
+        proceed = (raw.get("proceed") or [""])[0].strip()[:20]
+        if proceed[1:].isdigit() and proceed[0] == "k":
+            back = f"/channels?view=permissions&k={proceed}"
+        if not changes:
+            return ("" if proceed else tr("Nothing changed.")), back
+        self.bot.queue_permissions(changes, channel["name"])
+        n = len(changes)
         text = (tr("Channel “{name}” saved (1 change). The bot transfers it to the TS server in the background, you "
-                   "can keep going.", name=kanal["name"]) if n == 1 else
+                   "can keep going.", name=channel["name"]) if n == 1 else
                 tr("Channel “{name}” saved ({n} changes). The bot transfers them to the TS server in the background, "
-                   "you can keep going.", name=kanal["name"], n=n))
-        ereignis(tr_bot("Website ({name}): {content}", name=self.konto["name"], content=text))
-        return text, zurueck
+                   "you can keep going.", name=channel["name"], n=n))
+        event(tr_bot("Website ({name}): {content}", name=self.account["name"], content=text))
+        return text, back
 
     @staticmethod
-    def spacer_titel(sp):
+    def spacer_title(sp):
         """„[cspacer]Public“ wird zu „Public“, ein Spacer nur aus Strichen bleibt Striche."""
         rest = re.sub(r"^\[[^\]]*spacer[^\]]*\]", "", sp["name"], flags=re.I).strip()
         return rest or tr("Empty spacer /{id}", id=sp['id'])
 
     @staticmethod
-    def spacer_offen(sp):
+    def spacer_open(sp):
         """Was an einem Spacer noch geht (Texte aus SPACER_RECHTE). Leer heißt: ganz gesperrt."""
-        return [text for perm, text, wert in SPACER_RECHTE if recht_wert(sp, perm) < wert]
+        return [text for perm, text, value in SPACER_PERMISSIONS if permission_value(sp, perm) < value]
 
-    def spacer_aendern(self, sperren, key):
+    def change_spacer(self, block, key):
         """Vorlage „Gesperrt“ auf einen Spacer (key) oder alle („alle“) anwenden bzw. wieder herausnehmen."""
-        alle = self.bot.kanal_rechte.get("spacer") or []
-        ziele = alle if key == "alle" else [sp for sp in alle if sp["key"] == key]
-        if not ziele:
+        all_items = self.bot.channel_permissions.get("spacer") or []
+        targets = all_items if key == "everyone" else [sp for sp in all_items if sp["key"] == key]
+        if not targets:
             return tr("I don't know this spacer. Please reload the permissions.")
-        aenderungen = []
-        for sp in ziele:
-            for perm, _, wert in SPACER_RECHTE:
-                if sperren and recht_wert(sp, perm) != wert:
-                    aenderungen.append((sp, perm, wert))
-                elif not sperren and perm in sp["rechte"]:
-                    aenderungen.append((sp, perm, None))
-        wen = tr("all spacers") if key == "alle" else tr("Spacer “{name}”", name=self.spacer_titel(ziele[0]))
-        if not aenderungen:
-            return tr("{whom}: nothing to change.", whom=wen[0].upper() + wen[1:])
-        self.bot.rechte_vormerken(aenderungen, wen)
+        changes = []
+        for sp in targets:
+            for perm, _, value in SPACER_PERMISSIONS:
+                if block and permission_value(sp, perm) != value:
+                    changes.append((sp, perm, value))
+                elif not block and perm in sp["permissions"]:
+                    changes.append((sp, perm, None))
+        whom = tr("all spacers") if key == "everyone" else tr("Spacer “{name}”", name=self.spacer_title(targets[0]))
+        if not changes:
+            return tr("{whom}: nothing to change.", whom=whom[0].upper() + whom[1:])
+        self.bot.queue_permissions(changes, whom)
         text = (tr("Locked: {whom} ({count} changes). The bot transfers them to the TS server in the background.",
-                   whom=wen, count=len(aenderungen)) if sperren else
+                   whom=whom, count=len(changes)) if block else
                 tr("Unlocked: {whom} ({count} changes). The bot transfers them to the TS server in the background.",
-                   whom=wen, count=len(aenderungen)))
-        ereignis(tr_bot("Website ({name}): {content}", name=self.konto["name"], content=text))
+                   whom=whom, count=len(changes)))
+        event(tr_bot("Website ({name}): {content}", name=self.account["name"], content=text))
         return text
 
-    def spacer_karte(self, spacer):
+    def spacer_card(self, spacer):
         """Übersicht der Spacer mit Vorlage „Gesperrt“: niemand kommt rein, schiebt hinein, bearbeitet oder löscht."""
         if not spacer:
             return ("<section class=panel id=spacer><div class=ph><h2>Spacer</h2></div><p class='muted u-m0'>"
                     + tr("No spacers found.") + "</p></section>")
 
-        def knopf(was, key, text, art="btn klein"):
-            return (f"<form method=post action=/channels>{versteckt(was=was, k=key)}"
-                    f"<button class='{art}'>{text}</button></form>")
+        def button(op, key, text, kind="btn klein"):
+            return (f"<form method=post action=/channels>{hidden(op=op, k=key)}"
+                    f"<button class='{kind}'>{text}</button></form>")
 
-        zeilen = ""
+        lines = ""
         for sp in spacer:
-            offen = self.spacer_offen(sp)
-            if not offen:
-                status, aktion = pill(tr("locked"), "ok"), knopf("spacer_entsperren", sp["key"], tr("Unlock"))
+            is_open = self.spacer_open(sp)
+            if not is_open:
+                status, action = pill(tr("locked"), "ok"), button("unlock_spacer", sp["key"], tr("Unlock"))
             else:
-                status = f"<span class=muted>{tr('open: {what}', what=e(', '.join(tr(x) for x in offen)))}</span>"
-                aktion = knopf("spacer_sperren", sp["key"], tr("Lock"))
-            zeilen += f"<tr><td>{e(self.spacer_titel(sp))}</td><td>{status}</td><td>{aktion}</td></tr>"
-        alle_zu = all(not self.spacer_offen(sp) for sp in spacer)
-        oben = "" if alle_zu else knopf("spacer_sperren", "alle", tr("Lock all"), "btn primary klein")
-        return (f"<section class=panel id=spacer><div class=ph><h2>Spacer</h2><span class=count>{len(spacer)}</span>{oben}</div>"
+                status = f"<span class=muted>{tr('open: {what}', what=e(', '.join(tr(x) for x in is_open)))}</span>"
+                action = button("block_spacer", sp["key"], tr("Lock"))
+            lines += f"<tr><td>{e(self.spacer_title(sp))}</td><td>{status}</td><td>{action}</td></tr>"
+        close_all = all(not self.spacer_open(sp) for sp in spacer)
+        top = "" if close_all else button("block_spacer", "everyone", tr("Lock all"), "btn primary klein")
+        return (f"<section class=panel id=spacer><div class=ph><h2>Spacer</h2><span class=count>{len(spacer)}</span>{top}</div>"
                 f"<p class=hint>{tr('Locked means: nobody gets in, nobody can delete them. To delete, unlock first.')}</p>"
-                f"<div class=breit-scroll><table class='tabelle matrix'><thead><tr><th>Spacer</th><th>{tr('State')}</th><th></th>"
-                f"</tr></thead><tbody>{zeilen}</tbody></table></div></section>")
+                f"<div class=wide-scroll><table class='table matrix'><thead><tr><th>Spacer</th><th>{tr('State')}</th><th></th>"
+                f"</tr></thead><tbody>{lines}</tbody></table></div></section>")
 
     # --- Channel-Rechte: Baum wie im TeamSpeak links, rechts ein Satz in Klartext, Schnellwahl und Reihen ---
 
     @staticmethod
-    def stufen_von(server, power):
+    def levels_from(server, power):
         """
         Die Gruppen als Leiter für ein Recht (Reinkommen oder Hochladen): nach ihrer Power absteigend, gleiche Power
         heißt gleiche Stufe. Was ein Channel erlaubt, ist immer eine solche Stufe und alles darüber (TeamSpeak vergleicht
         nur Zahlen). Deshalb lassen die Chips nur so etwas zu, und es kann keinen Widerspruch geben.
         """
-        stufen = collections.OrderedDict()
-        for g in sorted(server, key=lambda g: -recht_wert(g, power)):
-            stufen.setdefault(recht_wert(g, power), []).append(g)
-        return list(stufen.values())
+        levels = collections.OrderedDict()
+        for g in sorted(server, key=lambda g: -permission_value(g, power)):
+            levels.setdefault(permission_value(g, power), []).append(g)
+        return list(levels.values())
 
-    def leiter_chips(self, kanal, server, key, power, needed):
-        fest_alle = key == "rein" and kanal["standard"]
+    def ladder_chips(self, channel, server, key, power, needed):
+        fixed_all = key == "join" and channel["default"]
         chips = []
-        for stufe in self.stufen_von(server, power):
-            wert = recht_wert(stufe[0], power)
-            fest = wert >= IMMER or fest_alle
-            an = fest or self.darf_in(stufe[0], kanal, power, needed)
-            namen = " · ".join(g["name"] for g in stufe) + (tr(" + ranks") if any(g["standard"] for g in stufe) else "")
-            schluessel = " ".join(g["key"] for g in stufe)
-            titel = tr("Always allowed") if wert >= IMMER else (tr("Everyone gets into the default channel") if fest else "")
-            chips.append(f"<label class='lchip{' fest' if fest else ''}'{f' title={chr(39)}{titel}{chr(39)}' if titel else ''}>"
-                         f"<input type=checkbox name={key} value='{e(schluessel)}' data-name='{e(namen)}'"
-                         f"{' checked' if an else ''}{' disabled' if fest else ''}>{li('schloss') if fest else ''}"
-                         f"{e(namen)}</label>")
-        return f"<div class=lchips data-leiter=hoch data-feld={key}>{''.join(chips)}</div>"
+        for level in self.levels_from(server, power):
+            value = permission_value(level[0], power)
+            fixed = value >= ALWAYS or fixed_all
+            on = fixed or self.may_in(level[0], channel, power, needed)
+            names = " · ".join(g["name"] for g in level) + (tr(" + ranks") if any(g["default"] for g in level) else "")
+            keyname = " ".join(g["key"] for g in level)
+            title = tr("Always allowed") if value >= ALWAYS else (tr("Everyone gets into the default channel") if fixed else "")
+            chips.append(f"<label class='lchip{' fest' if fixed else ''}'{f' title={chr(39)}{title}{chr(39)}' if title else ''}>"
+                         f"<input type=checkbox name={key} value='{e(keyname)}' data-name='{e(names)}'"
+                         f"{' checked' if on else ''}{' disabled' if fixed else ''}>{li('lock') if fixed else ''}"
+                         f"{e(names)}</label>")
+        return f"<div class=lchips data-ladder=up data-field={key}>{''.join(chips)}</div>"
 
-    def kanal_satz(self, kanal, server):
+    def channel_sentence(self, channel, server):
         """Was gerade gilt, in einem Satz (das Skript schreibt ihn beim Ändern neu)."""
-        def gruppen(power, needed):
-            n = [g["name"] + (tr(" (with ranks)") if g["standard"] else "") for g in server if self.darf_in(g, kanal, power, needed)]
+        def groups(power, needed):
+            n = [g["name"] + (tr(" (with ranks)") if g["default"] else "") for g in server if self.may_in(g, channel, power, needed)]
             return n, len(n) == len(server)
 
-        rein, alle = gruppen("i_channel_join_power", "i_channel_needed_join_power")
-        hoch, hoch_alle = gruppen("i_ft_file_upload_power", "i_ft_needed_file_upload_power")
-        und = lambda n: (", ".join(n[:-1]) + " und " + n[-1]) if len(n) > 1 else (n[0] if n else "niemand")
-        teile = [tr("Everyone may join") if alle or kanal["standard"] else tr("Only <b>{join}</b> may join", join=e(und(rein)))]
-        extra = [x for x in (tr("with password") if kanal["passwort"] else "",
-                             tr("at most {slots} people", slots=kanal['plaetze']) if kanal["plaetze"] is not None else "") if x]
+        join, all_items = groups("i_channel_join_power", "i_channel_needed_join_power")
+        up, up_all = groups("i_ft_file_upload_power", "i_ft_needed_file_upload_power")
+        and_text = lambda n: (", ".join(n[:-1]) + " und " + n[-1]) if len(n) > 1 else (n[0] if n else "nobody")
+        parts = [tr("Everyone may join") if all_items or channel["default"] else tr("Only <b>{join}</b> may join", join=e(and_text(join)))]
+        extra = [x for x in (tr("with password") if channel["password"] else "",
+                             tr("at most {slots} people", slots=channel['places']) if channel["places"] is not None else "") if x]
         if extra:
-            teile[0] += f" ({', '.join(extra)})"
-        reden = tr("nobody may talk") if recht_wert(kanal, "i_client_needed_talk_power") >= STUMM else tr("everyone may talk")
-        hoch_text = tr("Everyone may upload files") if hoch_alle else tr("Uploading files: {upload}", upload=e(und(hoch)))
-        return f"{teile[0]}, {reden}. {hoch_text}."
+            parts[0] += f" ({', '.join(extra)})"
+        talk = tr("nobody may talk") if permission_value(channel, "i_client_needed_talk_power") >= MUTED else tr("everyone may talk")
+        up_text = tr("Everyone may upload files") if up_all else tr("Uploading files: {upload}", upload=e(and_text(up)))
+        return f"{parts[0]}, {talk}. {up_text}."
 
-    def kanal_baum(self, kanaele, kanal, d):
+    def channel_tree(self, channels, channel, d):
         """Channel-Baum wie im TeamSpeak: Sprechblasen (gelb mit Passwort, rot wenn voll), Leute unter ihrem Channel."""
-        kinder = collections.defaultdict(list)
-        ids = {k["id"] for k in kanaele}
-        for k in kanaele:
-            kinder[k["pid"] if k["pid"] in ids else "0"].append(k)
-        leute = collections.defaultdict(list)
+        children = collections.defaultdict(list)
+        ids = {k["id"] for k in channels}
+        for k in channels:
+            children[k["pid"] if k["pid"] in ids else "0"].append(k)
+        crowd = collections.defaultdict(list)
         for c in d.get("clients") or []:
             if str(c.get("client_type", "0")) == "0":
-                leute[str(c.get("cid"))].append(c.get("client_nickname", ""))
+                crowd[str(c.get("cid"))].append(c.get("client_nickname", ""))
 
-        def blase(k):
-            voll = k["plaetze"] is not None and len(leute[k["id"]]) >= k["plaetze"]
-            art = "b-voll" if voll else ("b-pw" if k["passwort"] else "b-offen")
-            return f"<svg class='blase {art}' viewBox='0 0 16 16' aria-hidden=true><use href='#i-blase'/></svg>"
+        def bubble(k):
+            voll = k["places"] is not None and len(crowd[k["id"]]) >= k["places"]
+            kind = "b-voll" if voll else ("b-pw" if k["password"] else "b-open")
+            return f"<svg class='bubble {kind}' viewBox='0 0 16 16' aria-hidden=true><use href='#i-bubble'/></svg>"
 
-        def zweig(pid, tiefe):
-            teile = []
-            for k in kinder.get(pid, []):
-                stumm = recht_wert(k, "i_client_needed_talk_power") >= STUMM
-                zeichen = ((f"<span title=Standard-Channel>{li('home')}</span>" if k["standard"] else "")
-                           + (f"<span title=Passwort>{li('schloss')}</span>" if k["passwort"] else "")
-                           + (f"<span title='Niemand darf reden'>{li('stumm')}</span>" if stumm else "")
-                           + (f"<span class=zahl title=Höchstzahl>{len(leute[k['id']])}/{k['plaetze']}</span>"
-                              if k["plaetze"] is not None else ""))
-                an = " on" if k is kanal else ""
-                teile.append(f"<a class='kz{an} t-{min(tiefe, 30)}' href='/channels?view=permissions&k={k['key']}' "
-                             f"data-name='{e(k['name'].lower())}'{' aria-current=page' if an else ''}>{blase(k)}"
-                             f"<span class=nm>{e(k['name'])}</span><span class=zeichen>{zeichen}</span></a>")
-                teile += [f"<div class='cl{' stumm' if stumm else ''} t-{min(tiefe + 1, 30)}'><span class=ava></span>"
-                          f"<span class=nm>{e(n)}</span></div>" for n in leute[k["id"]]]
-                teile.append(zweig(k["id"], tiefe + 1))
-            return "".join(teile)
+        def branch(pid, depth):
+            parts = []
+            for k in children.get(pid, []):
+                silent = permission_value(k, "i_client_needed_talk_power") >= MUTED
+                symbol = ((f"<span title=Standard-Channel>{li('home')}</span>" if k["default"] else "")
+                           + (f"<span title=Passwort>{li('lock')}</span>" if k["password"] else "")
+                           + (f"<span title='Niemand darf reden'>{li('silent')}</span>" if silent else "")
+                           + (f"<span class=number title=Höchstzahl>{len(crowd[k['id']])}/{k['places']}</span>"
+                              if k["places"] is not None else ""))
+                on = " on" if k is channel else ""
+                parts.append(f"<a class='kz{on} t-{min(depth, 30)}' href='/channels?view=permissions&k={k['key']}' "
+                             f"data-name='{e(k['name'].lower())}'{' aria-current=page' if on else ''}>{bubble(k)}"
+                             f"<span class=nm>{e(k['name'])}</span><span class=symbol>{symbol}</span></a>")
+                parts += [f"<div class='cl{' stumm' if silent else ''} t-{min(depth + 1, 30)}'><span class=ava></span>"
+                          f"<span class=nm>{e(n)}</span></div>" for n in crowd[k["id"]]]
+                parts.append(branch(k["id"], depth + 1))
+            return "".join(parts)
 
-        name = (self.bot.gruppen_stand or {}).get("servername") or "TeamSpeak"
-        legende = (f"<div class=ts-legende><span><svg class='blase b-offen' viewBox='0 0 16 16'><use href='#i-blase'/></svg>offen</span>"
-                   f"<span><svg class='blase b-pw' viewBox='0 0 16 16'><use href='#i-blase'/></svg>Passwort</span>"
-                   f"<span><svg class='blase b-voll' viewBox='0 0 16 16'><use href='#i-blase'/></svg>voll</span></div>")
-        return (f"<nav class='panel kbaum' aria-label=Channels><input type=search class=baum-suche placeholder='Channel suchen' "
+        name = (self.bot.groups_state or {}).get("servername") or "TeamSpeak"
+        legend = (f"<div class=ts-legend><span><svg class='bubble b-open' viewBox='0 0 16 16'><use href='#i-bubble'/></svg>offen</span>"
+                   f"<span><svg class='bubble b-pw' viewBox='0 0 16 16'><use href='#i-bubble'/></svg>Passwort</span>"
+                   f"<span><svg class='bubble b-voll' viewBox='0 0 16 16'><use href='#i-bubble'/></svg>voll</span></div>")
+        return (f"<nav class='panel kbaum' aria-label=Channels><input type=search class=tree-search placeholder='Channel suchen' "
                 f"aria-label='Channel suchen'><div class=ts-srv>{li('server')}<span>{e(name)}</span></div>"
-                f"<div class=baum-liste>{zweig('0', 0)}</div>{legende}</nav>")
+                f"<div class=tree-list>{branch('0', 0)}</div>{legend}</nav>")
 
-    def kanal_rechte_seite(self, d):
+    def channel_permissions_page(self, d):
         """Channel-Rechte: links der Baum wie im TeamSpeak, rechts die Einstellungen des gewählten Channels."""
-        stand = self.bot.kanal_rechte
-        lese = self.bot.lese_job
-        if lese:
-            return (lade_karte(tr("Reading permissions from the TS server"), lese.get("stand", ""),
+        snapshot = self.bot.channel_permissions
+        read = self.bot.read_job
+        if read:
+            return (loading_card(tr("Reading permissions from the TS server"), read.get("snapshot", ""),
                                tr("One request per second so the TS server doesn't slow down. You can leave the page."),
-                               zeilen=0)
-                    + self.kanal_skelett())
-        fehler = (f"<p class=warn-box>{tr('Loading failed: {error}', error=e(self.bot.lese_fehler))}</p>"
-                  if self.bot.lese_fehler else "")
-        if not stand or not self.bot.rechte:
-            return (f"{fehler}<section class='panel leer-karte' id=kanalrechte><span class=leer-sym>{li('schild')}</span>"
+                               lines=0)
+                    + self.channel_skeleton())
+        error = (f"<p class=warn-box>{tr('Loading failed: {error}', error=e(self.bot.read_error))}</p>"
+                  if self.bot.read_error else "")
+        if not snapshot or not self.bot.permissions:
+            return (f"{error}<section class='panel empty-card' id=channelrights><span class=empty-sym>{li('plate')}</span>"
                     f"<div><h2>{tr('Permissions not loaded yet')}</h2>"
                     f"<p>{tr('The bot reads all permissions from the TS server once. They apply to channels and groups until you reload.')}</p></div>"
-                    f"<div class=knoepfe><form method=post action=/channels>{versteckt(was='lesen')}"
+                    f"<div class=buttons><form method=post action=/channels>{hidden(op='read')}"
                     f"<button class='btn primary'>{tr('Load permissions')}</button></form></div>"
                     f"<p class='hint u-m0'>{tr('Takes about a minute, you can close the page.')}</p></section>")
-        _, server, guest, _ = self.rechte_teile()
-        kanaele = stand["kanaele"]
-        abfrage = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
-        wahl = (abfrage.get("k") or [""])[0]
-        alle_ansicht = (abfrage.get("view") or [""])[0] == "all"
+        _, server, guest, _ = self.permissions_parts()
+        channels = snapshot["channels"]
+        query_res = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        choice = (query_res.get("k") or [""])[0]
+        all_view = (query_res.get("view") or [""])[0] == "all"
         k_param = ""
-        kanal = next((k for k in kanaele if k["key"] == wahl), kanaele[0] if kanaele else None)
-        jetzt = {c["cid"] for c in d["channels"] if not ist_spacer(c.get("channel_name", ""))}
-        anders = len(jetzt ^ {k["id"] for k in kanaele})
-        neu = (f"<p class=warn-box>{tr('{n} channels were added or removed since loading. Please reload.', n=anders)}</p>"
-               if anders else "")
-        k_param = f"k={kanal['key']}&" if kanal else ""
-        tabs = (f"<div class=kopfzeile><span></span><form method=post action=/channels class=neu-laden>{versteckt(was='lesen')}"
-                f"<span class=dim>{tr('Permissions loaded at {time}', time=uhrzeit(stand['zeit']))} · </span>"
+        channel = next((k for k in channels if k["key"] == choice), channels[0] if channels else None)
+        now = {c["cid"] for c in d["channels"] if not is_spacer(c.get("channel_name", ""))}
+        different = len(now ^ {k["id"] for k in channels})
+        new = (f"<p class=warn-box>{tr('{n} channels were added or removed since loading. Please reload.', n=different)}</p>"
+               if different else "")
+        k_param = f"k={channel['key']}&" if channel else ""
+        tabs = (f"<div class=header><span></span><form method=post action=/channels class=reload>{hidden(op='read')}"
+                f"<span class=dim>{tr('Permissions loaded at {time}', time=time_of_day(snapshot['time']))} · </span>"
                 f"<button class=linkknopf>{tr('reload')}</button>"
                 f"</form></div>")
-        if alle_ansicht or not kanal:
-            inhalt = self.kanal_uebersicht(server, kanaele)
+        if all_view or not channel:
+            content = self.channel_overview(server, channels)
         else:
-            inhalt = f"<div class=raster-kanal>{self.kanal_baum(kanaele, kanal, d)}{self.kanal_form(kanal, server, kanaele)}</div>"
-        return (f"<div id=kanalrechte>{fehler}{self.uebertragen_band()}{neu}{tabs}{inhalt}</div>"
-                f"{self.spacer_karte(stand.get('spacer') or [])}")
+            content = f"<div class=grid-channel>{self.channel_tree(channels, channel, d)}{self.channel_form(channel, server, channels)}</div>"
+        return (f"<div id=channelrights>{error}{self.transfer_band()}{new}{tabs}{content}</div>"
+                f"{self.spacer_card(snapshot.get('spacer') or [])}")
 
-    def kanal_skelett(self):
+    def channel_skeleton(self):
         """Platzhalter in der Form der Seite, solange die Rechte geladen werden."""
         def sk(w, h, extra=""):
             """w: Breite wie „16px“ oder „42%“, h: Höhe in px, extra: weitere Klassen."""
-            breite = f"bw-{w[:-1]}" if w.endswith("%") else f"pw-{w[:-2]}"
-            return f"<span class='sk {breite} hpx-{h}{' ' + extra if extra else ''}'></span>"
-        baum = "".join(
-            (f"<div class='kz t-{t}'>{sk('16px', 13, 'u-rund4 u-flex-none')}{sk(f'{w}%', 10)}</div>" if a == "k"
-             else f"<div class='cl t-{t}'>{sk('14px', 14, 'u-rund50 u-flex-none')}{sk(f'{w}%', 9)}</div>")
+            width = f"bw-{w[:-1]}" if w.endswith("%") else f"pw-{w[:-2]}"
+            return f"<span class='sk {width} hpx-{h}{' ' + extra if extra else ''}'></span>"
+        tree = "".join(
+            (f"<div class='kz t-{t}'>{sk('16px', 13, 'u-rounded4 u-flex-none')}{sk(f'{w}%', 10)}</div>" if a == "k"
+             else f"<div class='cl t-{t}'>{sk('14px', 14, 'u-rounded50 u-flex-none')}{sk(f'{w}%', 9)}</div>")
             for t, a, w in ((0, "k", 42), (0, "k", 55), (1, "c", 38), (1, "k", 50), (2, "c", 30), (0, "k", 36),
                             (1, "c", 32), (0, "k", 64), (1, "c", 28), (0, "k", 40), (0, "k", 56)))
-        def reihe(titel, rechts):
-            return f"<div class=reihe><div class=txt><b>{titel}</b>{sk('70%', 8, 'u-mt8')}</div>{rechts}</div>"
-        chips = "<div class=lchips>" + "".join(sk(f"{w}px", 30, "u-rund8") for w in (74, 82, 70, 110)) + "</div>"
-        return (f"<div class=raster-kanal aria-busy=true><nav class='panel kbaum'><div class=ts-srv>{sk('16px', 16)}"
-                f"{sk('80px', 11)}</div>{baum}</nav><section class='panel flach'><div class=kanal-kopf>{sk('160px', 18)}"
-                f"<div class=satz>{sk('100%', 12)}</div></div><div class=reihen>{reihe(tr('Who may join'), chips)}"
-                f"{reihe(tr('Password'), sk('96px', 36, 'u-rund8'))}{reihe(tr('Max. people'), sk('104px', 36, 'u-rund8'))}"
-                f"{reihe(tr('Talk'), sk('38px', 22, 'u-rund11'))}{reihe(tr('Upload files'), chips)}</div></section></div>")
+        def entry(title, right):
+            return f"<div class=entry><div class=txt><b>{title}</b>{sk('70%', 8, 'u-mt8')}</div>{right}</div>"
+        chips = "<div class=lchips>" + "".join(sk(f"{w}px", 30, "u-rounded8") for w in (74, 82, 70, 110)) + "</div>"
+        return (f"<div class=grid-channel aria-busy=true><nav class='panel kbaum'><div class=ts-srv>{sk('16px', 16)}"
+                f"{sk('80px', 11)}</div>{tree}</nav><section class='panel flat'><div class=channel-head>{sk('160px', 18)}"
+                f"<div class=sentence>{sk('100%', 12)}</div></div><div class=entries>{entry(tr('Who may join'), chips)}"
+                f"{entry(tr('Password'), sk('96px', 36, 'u-rounded8'))}{entry(tr('Max. people'), sk('104px', 36, 'u-rounded8'))}"
+                f"{entry(tr('Talk'), sk('38px', 22, 'u-rounded11'))}{entry(tr('Upload files'), chips)}</div></section></div>")
 
-    def kanal_form(self, kanal, server, kanaele):
+    def channel_form(self, channel, server, channels):
         """Die Einstellungen eines Channels: Satz, Schnellwahl, Reihen. Speichern über die Leiste unten."""
-        def reihe(titel, hilfe, ctrl, klasse=""):
-            return (f"<div class='reihe{klasse}'><div class=txt><b>{titel}</b><small>{hilfe}</small></div>"
+        def entry(title, note, ctrl, css_class=""):
+            return (f"<div class='entry{css_class}'><div class=txt><b>{title}</b><small>{note}</small></div>"
                     f"<div class=ctrl>{ctrl}</div></div>")
 
-        schnell = "".join(f"<button type=button data-schnell='{e(json.dumps(v))}'>{e(t)}</button>"
-                          for t, v in [(tr(t), v) for t, v in KANAL_VORLAGEN] + [(tr("Custom"), {})])
-        rein = self.leiter_chips(kanal, server, "rein", "i_channel_join_power", "i_channel_needed_join_power")
-        hoch = self.leiter_chips(kanal, server, "hochladen", "i_ft_file_upload_power", "i_ft_needed_file_upload_power")
-        hinweis_rein = (tr("Default channel: everyone who comes to the server lands here.") if kanal["standard"] else
+        fast = "".join(f"<button type=button data-fast='{e(json.dumps(v))}'>{e(t)}</button>"
+                          for t, v in [(tr(t), v) for t, v in CHANNEL_TEMPLATES] + [(tr("Custom"), {})])
+        join = self.ladder_chips(channel, server, "join", "i_channel_join_power", "i_channel_needed_join_power")
+        up = self.ladder_chips(channel, server, "upload", "i_ft_file_upload_power", "i_ft_needed_file_upload_power")
+        hint_join = (tr("Default channel: everyone who comes to the server lands here.") if channel["default"] else
                         tr("Whoever ranks higher may join too. You set the order under Groups → Hierarchy."))
-        zeilen = [reihe(tr("Who may join"), hinweis_rein, rein)]
-        if not kanal["standard"]:
-            if kanal["passwort"]:
-                pw = ("<input type=password name=passwort maxlength=100 autocomplete=new-password class=pw-feld "
+        lines = [entry(tr("Who may join"), hint_join, join)]
+        if not channel["default"]:
+            if channel["password"]:
+                pw = ("<input type=password name=password maxlength=100 autocomplete=new-password class=pw-field "
                       "placeholder='neues Passwort' aria-label='Neues Passwort'>"
-                      "<label class='lchip entfernen'><input type=checkbox name=passwort_weg>Entfernen</label>")
-                pw_hilfe = tr("Is set. Whoever knows it gets in even without a tick. Leave empty to keep it.")
+                      "<label class='lchip remove'><input type=checkbox name=password_gone>Entfernen</label>")
+                pw_help = tr("Is set. Whoever knows it gets in even without a tick. Leave empty to keep it.")
             else:
-                pw = ("<input type=password name=passwort maxlength=100 autocomplete=new-password class=pw-feld "
+                pw = ("<input type=password name=password maxlength=100 autocomplete=new-password class=pw-field "
                       "placeholder='kein Passwort' aria-label='Passwort festlegen'>")
-                pw_hilfe = tr("No password. Typing one sets it.")
-            plaetze = "" if kanal["plaetze"] is None else str(kanal["plaetze"])
-            zeilen.append(reihe(tr("Password"), pw_hilfe, pw))
-            zeilen.append(reihe(tr("Max. people"), tr("This many fit in at the same time. ∞ means no limit."),
-                                f"<span class=stepper><button type=button data-schritt=-1 aria-label=Weniger>−</button>"
-                                f"<input type=text inputmode=numeric name=plaetze value='{plaetze}' placeholder=∞ "
-                                f"aria-label=Höchstzahl><button type=button data-schritt=1 aria-label=Mehr>+</button></span>"
-                                + versteckt(plaetze_vorher=plaetze)))
-        reden = recht_wert(kanal, "i_client_needed_talk_power")
-        zeilen.append(reihe(tr("Talk"), tr("Everyone in the channel may talk. Off means: nobody, e.g. in the AFK "
+                pw_help = tr("No password. Typing one sets it.")
+            places = "" if channel["places"] is None else str(channel["places"])
+            lines.append(entry(tr("Password"), pw_help, pw))
+            lines.append(entry(tr("Max. people"), tr("This many fit in at the same time. ∞ means no limit."),
+                                f"<span class=stepper><button type=button data-step=-1 aria-label=Weniger>−</button>"
+                                f"<input type=text inputmode=numeric name=places value='{places}' placeholder=∞ "
+                                f"aria-label=Höchstzahl><button type=button data-step=1 aria-label=Mehr>+</button></span>"
+                                + hidden(places_previous=places)))
+        talk = permission_value(channel, "i_client_needed_talk_power")
+        lines.append(entry(tr("Talk"), tr("Everyone in the channel may talk. Off means: nobody, e.g. in the AFK "
                                             "channel. Everyone can always see who is inside."),
-                            f"<label class=schalter><input type=checkbox name=reden{' checked' if reden < STUMM else ''} "
-                            f"aria-label='Alle dürfen reden'><span class=spur></span></label>{versteckt(reden_feld='1')}"))
-        zeilen.append(reihe(tr("Upload files"), tr("Higher ones may join too. Anyone inside can browse."),
-                            hoch))
-        hinweise = []
-        if recht_wert(kanal, "i_client_talk_power") > 0:
-            hinweise.append(tr("The channel itself gives everyone inside talk power {channel_power} "
+                            f"<label class=toggle_switch><input type=checkbox name=talk{' checked' if talk < MUTED else ''} "
+                            f"aria-label='Alle dürfen reden'><span class=track></span></label>{hidden(talk_field='1')}"))
+        lines.append(entry(tr("Upload files"), tr("Higher ones may join too. Anyone inside can browse."),
+                            up))
+        hints = []
+        if permission_value(channel, "i_client_talk_power") > 0:
+            hints.append(tr("The channel itself gives everyone inside talk power {channel_power} "
                                "(i_client_talk_power on the channel). So everyone can talk here despite the limit. "
-                               "Saving removes it.", channel_power=recht_wert(kanal, 'i_client_talk_power')))
-        if 0 < reden < STUMM:
-            hinweise.append(tr("Right now only some may talk here (needed talk power {talk_power}). Saving sets it "
-                               "to everyone or nobody.", talk_power=reden))
-        if reden >= STUMM:
-            laut = [f"{g['name']} ({recht_wert(g, 'i_client_talk_power')})"
-                    for g in self.bot.rechte["gruppen"] if recht_wert(g, "i_client_talk_power") >= reden]
-            if laut:
-                hinweise.append(tr("Some may still talk here because their talk power is high enough (needed "
+                               "Saving removes it.", channel_power=permission_value(channel, 'i_client_talk_power')))
+        if 0 < talk < MUTED:
+            hints.append(tr("Right now only some may talk here (needed talk power {talk_power}). Saving sets it "
+                               "to everyone or nobody.", talk_power=talk))
+        if talk >= MUTED:
+            loud = [f"{g['name']} ({permission_value(g, 'i_client_talk_power')})"
+                    for g in self.bot.permissions["groups"] if permission_value(g, "i_client_talk_power") >= talk]
+            if loud:
+                hints.append(tr("Some may still talk here because their talk power is high enough (needed "
                                    "{talk_power}): {loud}. The group's talk power (i_client_talk_power) has to be "
-                                   "lower than {talk_power}.", talk_power=reden, loud=', '.join(laut)))
-        if recht_wert(kanal, "i_channel_needed_subscribe_power") > 0:
-            hinweise.append(tr("Right now some can't see who is inside. Saving sets it to everyone."))
-        reihenfolge = [g["key"] for s in self.stufen_von(server, "i_channel_join_power") for g in s]
-        if reihenfolge != [g["key"] for s in self.stufen_von(server, "i_ft_file_upload_power") for g in s]:
-            hinweise.append(tr("For uploading, the groups are in a different order than for joining. You can align "
+                                   "lower than {talk_power}.", talk_power=talk, loud=', '.join(loud)))
+        if permission_value(channel, "i_channel_needed_subscribe_power") > 0:
+            hints.append(tr("Right now some can't see who is inside. Saving sets it to everyone."))
+        order = [g["key"] for s in self.levels_from(server, "i_channel_join_power") for g in s]
+        if order != [g["key"] for s in self.levels_from(server, "i_ft_file_upload_power") for g in s]:
+            hints.append(tr("For uploading, the groups are in a different order than for joining. You can align "
                                "this under Groups → Hierarchy."))
-        warn = "".join(f"<div class=reihe><p class='warn-box u-m0 u-flex1'>{e(h)}</p></div>" for h in hinweise)
-        kopf = (f"<div class=kanal-kopf><div class=kanal-titel><h2>{e(kanal['name'])}</h2>"
-                f"{'<span class=pill>Standard-Channel</span>' if kanal['standard'] else ''}</div>{self.steuer_hinweis(kanal)}"
-                f"<div class=satz>{li('info')}<p data-satz>{self.kanal_satz(kanal, server)}</p></div>"
-                f"<div class=vorlagen><span class=dim>Schnellwahl</span><div class=seg data-schnellwahl>{schnell}</div></div></div>")
-        return (f"<form method=post action=/channels class='panel flach kanal-form' data-entwurf data-pw={1 if kanal['passwort'] else 0}>"
-                f"{versteckt(was='speichern', k=kanal['key'])}{kopf}<div class=reihen>{''.join(zeilen)}{warn}</div></form>")
+        warn = "".join(f"<div class=entry><p class='warn-box u-m0 u-flex1'>{e(h)}</p></div>" for h in hints)
+        head = (f"<div class=channel-head><div class=channel-title><h2>{e(channel['name'])}</h2>"
+                f"{'<span class=pill>Standard-Channel</span>' if channel['default'] else ''}</div>{self.control_hint(channel)}"
+                f"<div class=sentence>{li('info')}<p data-sentence>{self.channel_sentence(channel, server)}</p></div>"
+                f"<div class=templates><span class=dim>Schnellwahl</span><div class=seg data-quick_pick>{fast}</div></div></div>")
+        return (f"<form method=post action=/channels class='panel flat channel-form' data-draft data-pw={1 if channel['password'] else 0}>"
+                f"{hidden(op='save', k=channel['key'])}{head}<div class=entries>{''.join(lines)}{warn}</div></form>")
 
-    def kanal_uebersicht(self, server, kanaele):
+    def channel_overview(self, server, channels):
         """Alle auf einen Blick: wer darf rein, wer darf hochladen, Reden, Passwort, Höchstzahl. Klick öffnet den Channel."""
-        def wer(kanal, power, needed):
-            namen = [g["name"] for g in server if self.darf_in(g, kanal, power, needed)]
-            return "alle" if len(namen) == len(server) else ", ".join(namen) or "niemand"
+        def who(channel, power, needed):
+            names = [g["name"] for g in server if self.may_in(g, channel, power, needed)]
+            return "everyone" if len(names) == len(server) else ", ".join(names) or "nobody"
 
-        zeilen = "".join(
+        lines = "".join(
             f"<tr><td><a href='/channels?view=permissions&k={k['key']}'>{e(k['name'])}</a></td>"
-            + "".join(f"<td>{e(wer(k, power, needed))}</td>" for _, _, power, needed, _ in CHANNEL_LEITERN)
-            + f"<td>{tr('nobody') if recht_wert(k, 'i_client_needed_talk_power') >= STUMM else tr('everyone')}</td>"
-            f"<td>{li('schloss') if k['passwort'] else '<span class=dim>–</span>'}</td>"
-            f"<td class=zahl>{k['plaetze'] if k['plaetze'] is not None else '∞'}</td></tr>"
-            for k in kanaele)
-        kopf = "".join(f"<th>{tr(t)}</th>" for t in ["Channel", merken("Join"), merken("Upload"), merken("Talk"), merken("Password"), merken("Slots")])
-        return (f"<section class='panel flach'><div class=ph><h2>{tr('All channels')}</h2><span class=count>"
-                f"{tr('Click a name to edit')}</span></div><div class=breit-scroll><table class='tabelle matrix'><thead><tr>{kopf}</tr>"
-                f"</thead><tbody>{zeilen}</tbody></table></div></section>")
+            + "".join(f"<td>{e(who(k, power, needed))}</td>" for _, _, power, needed, _ in CHANNEL_LADDERS)
+            + f"<td>{tr('nobody') if permission_value(k, 'i_client_needed_talk_power') >= MUTED else tr('everyone')}</td>"
+            f"<td>{li('lock') if k['password'] else '<span class=dim>–</span>'}</td>"
+            f"<td class=number>{k['places'] if k['places'] is not None else '∞'}</td></tr>"
+            for k in channels)
+        head = "".join(f"<th>{tr(t)}</th>" for t in ["Channel", mark("Join"), mark("Upload"), mark("Talk"), mark("Password"), mark("Slots")])
+        return (f"<section class='panel flat'><div class=ph><h2>{tr('All channels')}</h2><span class=count>"
+                f"{tr('Click a name to edit')}</span></div><div class=wide-scroll><table class='table matrix'><thead><tr>{head}</tr>"
+                f"</thead><tbody>{lines}</tbody></table></div></section>")

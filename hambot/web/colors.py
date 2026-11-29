@@ -2,85 +2,85 @@
 
 from ..common import log, save_settings
 from ..icons import ICONS
-from .layout import _svg, e, LOGO_ZEICHEN, SVG_ICONS
-from .accounts import SPERRE
-from ..i18n import merken, tr, tr_bot
+from .layout import _svg, e, LOGO_SYMBOL, SVG_ICONS
+from .accounts import LOCK
+from ..i18n import mark, tr, tr_bot
 
 
 # Name -> (Anzeige, Hauptfarbe, Logo oben, Logo unten). Die übrigen Töne jeder Farbe stehen in stil.css unter
 # :root.f-<name>. Rot und Gelb fehlen absichtlich: Die Seite zeigt Fehler rot und Warnungen gelb.
-FARBEN = {"mint": ("Mint", "#6ff0c3", "#6fe0d0", "#1f8f9a"), "rosa": (merken("Pink"), "#ff8fcf", "#ffa3d6", "#c8467f"),
-          "lila": (merken("Purple"), "#b58cff", "#c9a8ff", "#6e45c8"), "blau": (merken("Blue"), "#6fb6ff", "#8fc4ff", "#2f6fd0"),
-          "orange": ("Orange", "#ffaa5c", "#ffc27f", "#d0702f"), "gruen": (merken("Green"), "#8fe36f", "#a8ef8f", "#3f9a2f")}
-STANDARD = "mint"
-# Punkt in der Farbwahl (statt style="--farbe:…", das die Content-Security-Policy nicht erlaubt)
-FARB_CSS = "".join(f".fp-{name}{{--farbe:{hex_}!important}}" for name, (_, hex_, _, _) in FARBEN.items())
+COLORS = {"mint": ("Mint", "#6ff0c3", "#6fe0d0", "#1f8f9a"), "pink": (mark("Pink"), "#ff8fcf", "#ffa3d6", "#c8467f"),
+          "purple": (mark("Purple"), "#b58cff", "#c9a8ff", "#6e45c8"), "blue": (mark("Blue"), "#6fb6ff", "#8fc4ff", "#2f6fd0"),
+          "orange": ("Orange", "#ffaa5c", "#ffc27f", "#d0702f"), "green": (mark("Green"), "#8fe36f", "#a8ef8f", "#3f9a2f")}
+DEFAULT = "mint"
+# Punkt in der Farbwahl (statt style="--color:…", das die Content-Security-Policy nicht erlaubt)
+COLOR_CSS = "".join(f".fp-{name}{{--color:{hex_}!important}}" for name, (_, hex_, _, _) in COLORS.items())
 
 # Das eingebaute Logo in jeder Farbe (/icon/logo_rosa.svg usw.)
-for _name, (_, _, _oben, _unten) in FARBEN.items():
-    SVG_ICONS[f"logo_{_name}"] = _svg(_oben, _unten, LOGO_ZEICHEN)
+for _name, (_, _, _top, _bottom) in COLORS.items():
+    SVG_ICONS[f"logo_{_name}"] = _svg(_top, _bottom, LOGO_SYMBOL)
 
 
-def farbe_gueltig(name):
-    return name if name in FARBEN else ""
+def color_valid(name):
+    return name if name in COLORS else ""
 
 
-def logo(farbe):
+def logo(color):
     """Ein eigenes logo.png in hambot/icons hat Vorrang, sonst das eingebaute Logo in der Farbe der Seite."""
-    return "logo" if "logo" in ICONS else f"logo_{farbe_gueltig(farbe) or STANDARD}"
+    return "logo" if "logo" in ICONS else f"logo_{color_valid(color) or DEFAULT}"
 
 
-class FarbSeiten:
+class ColorPages:
     """Teil von Webseite: Farbwahl unter „Mein Konto“."""
 
-    def standard_farbe(self):
-        return farbe_gueltig(self.bot.s["webseite"].get("farbe")) or STANDARD
+    def default_color(self):
+        return color_valid(self.bot.s["website"].get("color")) or DEFAULT
 
-    def farbe(self):
+    def color(self):
         """Die Farbe für diese Anfrage: die eigene des Kontos, sonst der Standard (auch auf der Anmeldeseite)."""
-        eigene = farbe_gueltig((self.konto or {}).get("farbe"))
-        return eigene or self.standard_farbe()
+        own = color_valid((self.account or {}).get("color"))
+        return own or self.default_color()
 
-    def farbe_formular(self):
-        eigene = farbe_gueltig(self.konto.get("farbe"))
-        standard = self.standard_farbe()
+    def color_form(self):
+        own = color_valid(self.account.get("color"))
+        default = self.default_color()
 
-        def wahl(feld, aktuell, mit_standard):
-            punkte = [("", tr("Same as everyone ({color})", color=tr(FARBEN[standard][0])), standard)] if mit_standard else []
-            punkte += [(name, tr(text), name) for name, (text, _, _, _) in FARBEN.items()]
-            return "".join(f"<label class=wahl><input type=radio name={feld} value='{e(name)}'"
-                           f"{' checked' if name == aktuell else ''}><span class=fp-{farbe}>{e(text)}</span></label>"
-                           for name, text, farbe in punkte)
+        def choice(field, current, with_default):
+            dots = [("", tr("Same as everyone ({color})", color=tr(COLORS[default][0])), default)] if with_default else []
+            dots += [(name, tr(text), name) for name, (text, _, _, _) in COLORS.items()]
+            return "".join(f"<label class=choice><input type=radio name={field} value='{e(name)}'"
+                           f"{' checked' if name == current else ''}><span class=fp-{color}>{e(text)}</span></label>"
+                           for name, text, color in dots)
 
         # div statt label außen herum: Jede Farbe ist schon ein eigenes label, und labels lassen sich nicht schachteln.
-        teile = (f"<div class='feld breit'><span>{tr('My color')}</span><div class='chips farbwahl'>{wahl('farbe', eigene, True)}</div>"
+        parts = (f"<div class='field broad'><span>{tr('My color')}</span><div class='chips color_picker'>{choice('color', own, True)}</div>"
                  f"<small>{tr('Only for you, on every device you sign in with.')}</small></div>")
-        if self.ist_admin():
-            teile += (f"<div class='feld breit'><span>{tr('Color for everyone')}</span><div class='chips farbwahl'>"
-                      f"{wahl('standard', standard, False)}</div>"
+        if self.is_admin():
+            parts += (f"<div class='field broad'><span>{tr('Color for everyone')}</span><div class='chips color_picker'>"
+                      f"{choice('default', default, False)}</div>"
                       f"<small>{tr('Applies to everyone who hasn’t picked their own, and to the sign-in page.')}</small></div>")
-        return (f"<form method=post action=/color class='panel einst'><div class=ph><h2>{tr('Page color')}</h2></div>"
-                f"<div class=formular>{teile}</div><div class=fuss><button class='btn primary'>{tr('Save color')}</button></div></form>")
+        return (f"<form method=post action=/color class='panel once'><div class=ph><h2>{tr('Page color')}</h2></div>"
+                f"<div class=form>{parts}</div><div class=footer><button class='btn primary'>{tr('Save color')}</button></div></form>")
 
-    def farbe_aendern(self, form):
-        eigene = str(form.get("farbe", ""))
-        if eigene and eigene not in FARBEN:
+    def change_color(self, form):
+        own = str(form.get("color", ""))
+        if own and own not in COLORS:
             return tr("This color doesn't exist.")
-        standard = str(form.get("standard", "")) if self.ist_admin() else ""
-        if standard and standard not in FARBEN:
+        default = str(form.get("default", "")) if self.is_admin() else ""
+        if default and default not in COLORS:
             return tr("This color doesn't exist.")
-        with SPERRE:
-            if eigene:
-                self.konto["farbe"] = eigene
+        with LOCK:
+            if own:
+                self.account["color"] = own
             else:
-                self.konto.pop("farbe", None)
-            alt = self.standard_farbe()
-            if standard:
-                self.bot.s["webseite"]["farbe"] = standard
+                self.account.pop("color", None)
+            old = self.default_color()
+            if default:
+                self.bot.s["website"]["color"] = default
             try:
                 save_settings(self.bot.s)
             except OSError as err:
                 return tr("Active now, but could not be saved in manage.json: {error}", error=err)
-        if standard and standard != alt:
-            log(tr_bot("Website: {name} set the color for everyone to {color}.", name=self.konto["name"], color=tr_bot(FARBEN[standard][0])))
+        if default and default != old:
+            log(tr_bot("Website: {name} set the color for everyone to {color}.", name=self.account["name"], color=tr_bot(COLORS[default][0])))
         return tr("Color saved.")

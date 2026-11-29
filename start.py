@@ -16,7 +16,7 @@ Die Einstellungen stehen in manage.json, die beim ersten Start angelegt wird. Wa
 eigene Räume), steht in data.json.
 Es werden nur Module aus der Python-Standardbibliothek benutzt, pip ist nicht nötig.
 """
-from hambot.starten import main
+from hambot.start import main
 
 if __name__ == "__main__":
     main()

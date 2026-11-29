@@ -1,129 +1,129 @@
 """Rechte der Servergruppen und Channels: Schalter, Stufen und Leitern (Power gegen benötigte Power)."""
 
-from .i18n import merken
+from .i18n import mark
 
 
 # Gruppen mit diesem Schutz (i_group_needed_member_add_power/remove_power) kann niemand von Hand vergeben, auch kein
 # Server Admin (75). Das macht nur der Bot, dessen Web Query volle Power hat, und die Webseite über ihn.
-SCHUTZ_NUR_BOT = 100
+PROTECTION_ONLY_BOT = 100
 # So viel „Rauswerf-Power“ bekommt der Besitzer eines eigenen Raums. Wer mehr braucht, um rausgeworfen zu werden
 # (i_client_needed_kick_from_channel_power, bei Admins normalerweise 50 oder mehr), bleibt drin.
-RAUM_WERFEN_POWER = 25
-RAUM_BEREICH = "Eigene Räume"        # Name des Bereichs, falls die Räume einen eigenen bekommen
-BESITZER_GRUPPE = "Raum-Besitzer"    # Channelgruppe für den Besitzer eines eigenen Raums
+ROOM_KICK_POWER = 25
+ROOM_AREA = "Eigene Räume"        # Name des Bereichs, falls die Räume einen eigenen bekommen
+OWNER_GROUP = "Raum-Besitzer"    # Channelgruppe für den Besitzer eines eigenen Raums
 
 # Was der Besitzer in seinem Raum darf (Häkchen unter Bot → Funktionen → Eigene Räume) und welche TS-Rechte dazugehören.
 # Gleiche Rechte in zwei Einträgen haben denselben Wert.
-BESITZER_RECHTE = [
-    ("umbenennen", merken("Rename the room, change topic and description"),
+OWNER_PERMISSIONS = [
+    ("rename", mark("Rename the room, change topic and description"),
      {"b_channel_modify_name": 1, "b_channel_modify_topic": 1, "b_channel_modify_description": 1, "i_channel_modify_power": 25}),
-    ("passwort", merken("Set a password"), {"b_channel_modify_password": 1, "i_channel_modify_power": 25}),
-    ("plaetze", merken("Set the max. number of people"), {"b_channel_modify_maxclients": 1, "i_channel_modify_power": 25}),
-    ("rauswerfen", merken("Kick people from the room (not admins)"), {"i_client_kick_from_channel_power": RAUM_WERFEN_POWER}),
+    ("password", mark("Set a password"), {"b_channel_modify_password": 1, "i_channel_modify_power": 25}),
+    ("places", mark("Set the max. number of people"), {"b_channel_modify_maxclients": 1, "i_channel_modify_power": 25}),
+    ("kick", mark("Kick people from the room (not admins)"), {"i_client_kick_from_channel_power": ROOM_KICK_POWER}),
 ]
 
 # Rechte wie bei Discord (Seite Gruppen). Schalter: Schlüssel, Text, Bereich und die TS-Rechte, die beim Einschalten
 # gesetzt werden. Ob ein Schalter an ist, entscheidet sein erstes Recht (mindestens dieser Wert). Ausschalten nimmt
 # seine Rechte wieder heraus, außer ein anderer eingeschalteter Schalter braucht sie auch. Steht beim Wert WIE_GUEST
 # dabei, setzt Ausschalten den Wert von Guest, denn ohne das Recht ginge gar nichts mehr (z. B. niemanden sehen).
-WIE_GUEST = "wie Guest"
-SERVER_SCHALTER = [
-    ("anstupsen", merken("Poke others and send private messages"), "leute",
+LIKE_GUEST = "wie Guest"
+SERVER_SWITCH = [
+    ("poke", mark("Poke others and send private messages"), "crowd",
      {"i_client_poke_power": 25, "i_client_private_textmessage_power": 25}),
-    ("prio", merken("Priority speaker: when they talk, everyone else gets quieter"), "leute",
+    ("prio", mark("Priority speaker: when they talk, everyone else gets quieter"), "crowd",
      {"b_client_is_priority_speaker": 1}),
-    ("ip_sehen", merken("Sees other people's IP addresses (in the connection info)"), "leute",
+    ("see_ip", mark("Sees other people's IP addresses (in the connection info)"), "crowd",
      {"b_client_remoteaddress_view": 1}),
-    ("channel_kurz", merken("Create temporary channels (they vanish when empty)"), "channels",
+    ("channel_short", mark("Create temporary channels (they vanish when empty)"), "channels",
      {"b_channel_create_temporary": 1, "b_channel_create_child": 1}),
-    ("channel_fest", merken("Create permanent channels"), "channels",
+    ("channel_fixed", mark("Create permanent channels"), "channels",
      {"b_channel_create_permanent": 1, "b_channel_create_semi_permanent": 1, "b_channel_create_child": 1}),
-    ("bearbeiten", merken("Edit other channels (name, topic, password, slots, order)"), "channels",
+    ("edit", mark("Edit other channels (name, topic, password, slots, order)"), "channels",
      {"b_channel_modify_name": 1, "i_channel_modify_power": 75, "b_channel_modify_topic": 1,
       "b_channel_modify_description": 1, "b_channel_modify_password": 1, "b_channel_modify_maxclients": 1,
       "b_channel_modify_sortorder": 1, "b_channel_modify_parent": 1}),
-    ("loeschen", merken("Delete channels"), "channels",
+    ("delete", mark("Delete channels"), "channels",
      {"b_channel_delete_permanent": 1, "i_channel_delete_power": 75, "b_channel_delete_semi_permanent": 1,
       "b_channel_delete_temporary": 1, "b_channel_delete_flag_force": 1}),
-    ("alle_sehen", merken("Sees all channels and who is in them (subscribes to every channel)"), "channels",
-     {"i_channel_subscribe_power": (100, WIE_GUEST), "i_channel_description_view_power": (100, WIE_GUEST)}),
-    ("ueberall_rein", merken("Gets into every channel, even with a password or when it is full"), "channels",
-     {"b_channel_join_ignore_password": 1, "b_channel_join_ignore_maxclients": 1, "i_channel_join_power": (75, WIE_GUEST)}),
+    ("see_all", mark("Sees all channels and who is in them (subscribes to every channel)"), "channels",
+     {"i_channel_subscribe_power": (100, LIKE_GUEST), "i_channel_description_view_power": (100, LIKE_GUEST)}),
+    ("everywhere_join", mark("Gets into every channel, even with a password or when it is full"), "channels",
+     {"b_channel_join_ignore_password": 1, "b_channel_join_ignore_maxclients": 1, "i_channel_join_power": (75, LIKE_GUEST)}),
     # Wer wo hochladen darf, steht bei den Channel-Rechten (Seite Channels), siehe CHANNEL_LEITERN.
 ]
 # Wie viel jemand hochladen darf, pro Servergruppe in MB. Leer heißt unbegrenzt (-1).
-DATEI_GRENZEN = [("i_ft_max_file_size_mb", merken("Largest file")), ("i_ft_quota_mb_upload_per_client", merken("Total upload"))]
+FILE_LIMITS = [("i_ft_max_file_size_mb", mark("Largest file")), ("i_ft_quota_mb_upload_per_client", mark("Total upload"))]
 # Channelgruppen bekommen dieselben Schalter wie der Raum-Besitzer. Rauswerfen steht bei den Häkchen darunter.
-CHANNEL_TEXTE = {"umbenennen": merken("Rename the channel, change topic and description")}
-CHANNEL_SCHALTER = [(k, CHANNEL_TEXTE.get(k, text), "channel", rechte) for k, text, rechte in BESITZER_RECHTE
-                    if k != "rauswerfen"]
+CHANNEL_TEXTS = {"rename": mark("Rename the channel, change topic and description")}
+CHANNEL_SWITCH = [(k, CHANNEL_TEXTS.get(k, text), "channel", permissions) for k, text, permissions in OWNER_PERMISSIONS
+                    if k != "kick"]
 # Wer wen verschieben, rauswerfen oder bannen darf: Bei jeder Gruppe sind die Gruppen angekreuzt, die sie trifft.
 # TeamSpeak kennt dafür nur Zahlen (A trifft B, wenn A-Power >= benötigte Power von B), die rechnet der Bot aus.
 # Schlüssel, Text, Verb für Meldungen, Power, benötigte Power, Rechte, die dazugehören, solange die Gruppe jemanden trifft.
-ZIEL_RECHTE = [
-    ("verschieben", merken("Move people"), merken("move"), "i_client_move_power", "i_client_needed_move_power", {}),
-    ("werfen_channel", merken("Kick from the channel"), merken("kick from the channel"), "i_client_kick_from_channel_power",
+TARGET_PERMISSIONS = [
+    ("move", mark("Move people"), mark("move"), "i_client_move_power", "i_client_needed_move_power", {}),
+    ("kick_channel", mark("Kick from the channel"), mark("kick from the channel"), "i_client_kick_from_channel_power",
      "i_client_needed_kick_from_channel_power", {}),
-    ("werfen_server", merken("Kick from the server"), merken("kick from the server"), "i_client_kick_from_server_power",
+    ("kick_server", mark("Kick from the server"), mark("kick from the server"), "i_client_kick_from_server_power",
      "i_client_needed_kick_from_server_power", {}),
-    ("bannen", merken("Ban"), merken("ban"), "i_client_ban_power", "i_client_needed_ban_power",
+    ("ban", mark("Ban"), mark("ban"), "i_client_ban_power", "i_client_needed_ban_power",
      {"b_client_ban_create": 1, "b_client_ban_list": 1}),
 ]
-VERGEBEN_RECHTE = ("i_group_needed_member_add_power", "i_group_needed_member_remove_power")
+ASSIGN_PERMISSIONS = ("i_group_needed_member_add_power", "i_group_needed_member_remove_power")
 
 # Channel-Rechte (Seite Channels): Wer in welchen Channel darf und wo hochgeladen werden darf. Auch hier vergleicht
 # TeamSpeak nur Zahlen, Power der Gruppe gegen benötigte Power des Channels. Die Häkchen aller Channels rechnet der Bot
 # wie oben in Stufen um. Schlüssel, Text, Power, benötigte Power, höchste Stufe beim Umrechnen. Beim Reinkommen bleiben
 # die Stufen bis 75, so kommt eine Gruppe mit dem Schalter „Kommt in jeden Channel“ (75) wirklich überall rein.
-CHANNEL_LEITERN = [
-    ("rein", merken("Who may join"), "i_channel_join_power", "i_channel_needed_join_power", 75),
-    ("hochladen", merken("Who may upload"), "i_ft_file_upload_power", "i_ft_needed_file_upload_power", 100),
+CHANNEL_LADDERS = [
+    ("join", mark("Who may join"), "i_channel_join_power", "i_channel_needed_join_power", 75),
+    ("upload", mark("Who may upload"), "i_ft_file_upload_power", "i_ft_needed_file_upload_power", 100),
 ]
 # Vorlagen zum Ausfüllen der Häkchen eines Channels: "alle", "ohne_gast" (alle außer Guest und den Rängen) oder "keine"
 # (nur wer immer darf). stumm: niemand darf reden.
-KANAL_VORLAGEN = [
-    (merken("Public"), {"rein": "alle", "hochladen": "keine"}),
-    (merken("No guests"), {"rein": "ohne_gast", "hochladen": "keine"}),
-    (merken("Admins only"), {"rein": "keine", "hochladen": "keine"}),
-    ("Upload-Channel", {"rein": "alle", "hochladen": "alle"}),
-    ("AFK", {"rein": "alle", "hochladen": "keine", "stumm": True}),
+CHANNEL_TEMPLATES = [
+    (mark("Public"), {"join": "everyone", "upload": "none"}),
+    (mark("No guests"), {"join": "without_guest", "upload": "none"}),
+    (mark("Admins only"), {"join": "none", "upload": "none"}),
+    ("Upload-Channel", {"join": "everyone", "upload": "everyone"}),
+    ("AFK", {"join": "everyone", "upload": "none", "silent": True}),
 ]
 # Gruppen mit so viel Power dürfen immer, ihre Häkchen sind fest (Admins). Ein Channel, der so viel braucht, ist nur für sie.
-IMMER = 100
+ALWAYS = 100
 # Benötigte Sprech-Power in Channels, in denen niemand reden soll (z. B. AFK).
-STUMM = 100
+MUTED = 100
 # Spacer (Trennlinien im Channel-Baum), Vorlage „Gesperrt“: Für fast alles braucht man dort mehr Power, als jede Gruppe
 # hat, auch Admins (100). Wer nicht rein darf, kann auch niemanden hineinschieben. Umbenennen und verschieben dürfen
 # Gruppen mit dem Schalter „Fremde Channels bearbeiten“ (75) weiter, also die Admins. Recht, was es sperrt, Wert.
-SPACER_SPERRE = 1000
-SPACER_RECHTE = [
-    ("i_channel_needed_join_power", merken("join and drag people in"), SPACER_SPERRE),
-    ("i_channel_needed_modify_power", merken("edit and move (except admins)"), 75),
-    ("i_channel_needed_delete_power", merken("delete"), SPACER_SPERRE),
-    ("i_ft_needed_file_upload_power", merken("upload"), SPACER_SPERRE),
-    ("i_ft_needed_file_browse_power", merken("browse files"), SPACER_SPERRE),
+SPACER_LOCK = 1000
+SPACER_PERMISSIONS = [
+    ("i_channel_needed_join_power", mark("join and drag people in"), SPACER_LOCK),
+    ("i_channel_needed_modify_power", mark("edit and move (except admins)"), 75),
+    ("i_channel_needed_delete_power", mark("delete"), SPACER_LOCK),
+    ("i_ft_needed_file_upload_power", mark("upload"), SPACER_LOCK),
+    ("i_ft_needed_file_browse_power", mark("browse files"), SPACER_LOCK),
 ]
 
 
-def ist_trenner(name):
+def is_separator(name):
     """Gruppen ohne Buchstaben und Ziffern im Namen (z. B. „━━━━━“) trennen im TS-Programm nur die Gruppenliste."""
     return not any(z.isalnum() for z in str(name))
 
 
-def guest_fehlt(guest, gruppe):
+def guest_missing(guest, group):
     """
     Die Rechte, die Guest hat und eine andere Gruppe nicht. Ohne die Rechte, die zur Gruppe selbst gehören (Icon,
     Sortierung, wer sie vergeben darf) und ohne die, die die Seite aus den Häkchen „wen verschieben, rauswerfen,
     bannen“ ausrechnet. Die übernimmt „Fehlende Guest-Rechte übernehmen“ nicht.
     """
-    eigene = {"i_icon_id", "b_group_is_permanent"} | {p for _, _, _, power, needed, _ in ZIEL_RECHTE for p in (power, needed)}
-    return sorted(p for p, w in guest["rechte"].items() if p not in gruppe["rechte"] and p not in eigene
+    own = {"i_icon_id", "b_group_is_permanent"} | {p for _, _, _, power, needed, _ in TARGET_PERMISSIONS for p in (power, needed)}
+    return sorted(p for p, w in guest["permissions"].items() if p not in group["permissions"] and p not in own
                   and not p.startswith("i_group_") and w.get("permnegated") != "1")
 
 
-def recht_wert(gruppe, perm):
+def permission_value(group, perm):
     """Wert eines Rechts einer ausgelesenen Gruppe als Zahl. 0, wenn die Gruppe es nicht setzt oder verneint."""
-    p = gruppe["rechte"].get(perm)
+    p = group["permissions"].get(perm)
     if not p or p.get("permnegated") == "1":
         return 0
     try:
@@ -132,93 +132,93 @@ def recht_wert(gruppe, perm):
         return 0
 
 
-def an_wert(wert):
+def on_value(value):
     """Der Wert eines Schalter-Rechts beim Einschalten (bei (Wert, WIE_GUEST) der erste Teil)."""
-    return wert[0] if isinstance(wert, tuple) else wert
+    return value[0] if isinstance(value, tuple) else value
 
 
-def schalter_an(gruppe, rechte):
+def switch_on(group, permissions):
     """Ein Schalter gilt als an, wenn die Gruppe sein erstes Recht mindestens mit seinem Wert hat."""
-    perm, wert = next(iter(rechte.items()))
-    return recht_wert(gruppe, perm) >= an_wert(wert)
+    perm, value = next(iter(permissions.items()))
+    return permission_value(group, perm) >= on_value(value)
 
 
-class Unpassend(Exception):
+class Unsuitable(Exception):
     """Die Häkchen lassen sich nicht in TeamSpeak-Zahlen umrechnen. args: (Gruppe a, Gruppe b, Ziel nur bei a, Ziel nur bei b)."""
 
 
-def stufen_rechnen(ziele, wer, hoechstens=100):
+def compute_levels(targets, person, at_most=100):
     """
     Rechnet aus, wer wen treffen darf (wer: Gruppe -> Menge der Ziel-Gruppen), in TeamSpeak-Zahlen um.
     TeamSpeak vergleicht nur Power mit benötigter Power, deshalb müssen die Mengen ineinander passen: Wer mehr Gruppen
     trifft, trifft auch alle, die ein anderer trifft. Gibt (Power je Gruppe, benötigte Power je Ziel) zurück.
     Ziele, die niemand trifft, bekommen die höchste Stufe (höchstens 100, das schafft die Web Query des Bots noch).
     """
-    mengen = sorted({frozenset(m) for m in wer.values() if m}, key=len)
-    for a, b in zip(mengen, mengen[1:]):
+    amounts = sorted({frozenset(m) for m in person.values() if m}, key=len)
+    for a, b in zip(amounts, amounts[1:]):
         if not a <= b:
-            name = {m: k for k, m in ((k, frozenset(m)) for k, m in wer.items())}
-            raise Unpassend(name[a], name[b], sorted(a - b)[0], sorted(b - a)[0] if b - a else None)
-    schritt = min(10, hoechstens // (len(mengen) + 1))
-    needed = {z: schritt * next((i + 1 for i, m in enumerate(mengen) if z in m), len(mengen) + 1) for z in ziele}
-    power = {k: schritt * (mengen.index(frozenset(m)) + 1) if m else 0 for k, m in wer.items()}
+            name = {m: k for k, m in ((k, frozenset(m)) for k, m in person.items())}
+            raise Unsuitable(name[a], name[b], sorted(a - b)[0], sorted(b - a)[0] if b - a else None)
+    step = min(10, at_most // (len(amounts) + 1))
+    needed = {z: step * next((i + 1 for i, m in enumerate(amounts) if z in m), len(amounts) + 1) for z in targets}
+    power = {k: step * (amounts.index(frozenset(m)) + 1) if m else 0 for k, m in person.items()}
     return power, needed
 
 
-def leiter_rechnen(wer, ziele, power_ist, needed_ist, hoechstens):
+def compute_ladder(person, targets, power_is, needed_is, at_most):
     """
     Wie stufen_rechnen, für die Channel-Rechte: wer = Gruppe -> Menge der Channels, in die sie darf. Hier reicht
     Power >= benötigte Power (auch 0 >= 0), ein Channel, in den alle dürfen, braucht also gar nichts. Vorhandene Zahlen
     bleiben, wo sie schon passen, damit möglichst wenig geändert wird. Gibt (Power je Gruppe, benötigte Power je Channel).
     """
-    darf = {z: {g for g, m in wer.items() if z in m} for z in ziele}
+    may = {z: {g for g, m in person.items() if z in m} for z in targets}
 
-    def passt(power, needed):
-        return all({g for g in wer if power[g] >= needed[z]} == darf[z] for z in ziele)
+    def fits(power, needed):
+        return all({g for g in person if power[g] >= needed[z]} == may[z] for z in targets)
 
-    if passt(power_ist, needed_ist):
-        return dict(power_ist), dict(needed_ist)
-    neu_p, neu_n = stufen_rechnen(ziele, wer, hoechstens)
-    for z in ziele:
-        if darf[z] == set(wer):
-            neu_n[z] = 0
+    if fits(power_is, needed_is):
+        return dict(power_is), dict(needed_is)
+    new_p, new_n = compute_levels(targets, person, at_most)
+    for z in targets:
+        if may[z] == set(person):
+            new_n[z] = 0
     # Alte Zahlen zurücknehmen, wo sie zu den neuen passen: einmal erst bei den Gruppen, einmal erst bei den Channels.
     # Dazu, wenn es geht, nur die Gruppen ändern oder nur die Channels. Davon das, was am wenigsten ändert.
-    loesungen = []
+    solutions = []
     power = {}
-    for g, m in wer.items():
-        drin = max((needed_ist[z] for z in m), default=0)
-        if {z for z in ziele if power_ist[g] >= needed_ist[z]} == m:
-            power[g] = power_ist[g]
-        elif drin < min((needed_ist[z] for z in ziele if z not in m), default=drin + 1):
-            power[g] = drin
+    for g, m in person.items():
+        inside = max((needed_is[z] for z in m), default=0)
+        if {z for z in targets if power_is[g] >= needed_is[z]} == m:
+            power[g] = power_is[g]
+        elif inside < min((needed_is[z] for z in targets if z not in m), default=inside + 1):
+            power[g] = inside
     needed = {}
-    for z in ziele:
-        raus = [power_ist[g] for g in wer if g not in darf[z]]
-        n = max(raus) + 1 if raus else 0
-        if {g for g in wer if power_ist[g] >= needed_ist[z]} == darf[z]:
-            needed[z] = needed_ist[z]
-        elif n <= min((power_ist[g] for g in darf[z]), default=n) and n <= hoechstens:
+    for z in targets:
+        out = [power_is[g] for g in person if g not in may[z]]
+        n = max(out) + 1 if out else 0
+        if {g for g in person if power_is[g] >= needed_is[z]} == may[z]:
+            needed[z] = needed_is[z]
+        elif n <= min((power_is[g] for g in may[z]), default=n) and n <= at_most:
             needed[z] = n
-    for p, n in ((power, needed_ist), (power_ist, needed)):
-        if len(p) == len(wer) and len(n) == len(ziele) and passt(p, n):
-            loesungen.append((sum(p[g] != power_ist[g] for g in wer) + sum(n[z] != needed_ist[z] for z in ziele),
+    for p, n in ((power, needed_is), (power_is, needed)):
+        if len(p) == len(person) and len(n) == len(targets) and fits(p, n):
+            solutions.append((sum(p[g] != power_is[g] for g in person) + sum(n[z] != needed_is[z] for z in targets),
                               dict(p), dict(n)))
-    for gruppen_zuerst in (True, False):
-        power, needed = dict(neu_p), dict(neu_n)
-        for teil in ("gruppen", "channels") if gruppen_zuerst else ("channels", "gruppen"):
-            if teil == "gruppen":
-                for g, m in wer.items():
-                    if {z for z in ziele if power_ist[g] >= needed[z]} == m:
-                        power[g] = power_ist[g]
+    for groups_first in (True, False):
+        power, needed = dict(new_p), dict(new_n)
+        for part in ("groups", "channels") if groups_first else ("channels", "groups"):
+            if part == "groups":
+                for g, m in person.items():
+                    if {z for z in targets if power_is[g] >= needed[z]} == m:
+                        power[g] = power_is[g]
             else:
-                for z in ziele:
-                    if {g for g in wer if power[g] >= needed_ist[z]} == darf[z]:
-                        needed[z] = needed_ist[z]
-        if passt(power, needed):
-            loesungen.append((sum(power[g] != power_ist[g] for g in wer) + sum(needed[z] != needed_ist[z] for z in ziele),
+                for z in targets:
+                    if {g for g in person if power[g] >= needed_is[z]} == may[z]:
+                        needed[z] = needed_is[z]
+        if fits(power, needed):
+            solutions.append((sum(power[g] != power_is[g] for g in person) + sum(needed[z] != needed_is[z] for z in targets),
                               power, needed))
-    _, power, needed = min(loesungen, key=lambda x: x[0])
+    _, power, needed = min(solutions, key=lambda x: x[0])
     return power, needed
 
 
@@ -228,19 +228,19 @@ def leiter_rechnen(wer, ziele, power_ist, needed_ist, hoechstens):
 # Gruppen, die überall hindürfen (Reinkommen ab 75), stehen fest oben und bleiben, wie sie sind.
 # ---------------------------------------------------------------------------------------------
 
-OBEN_FEST = 75          # ab dieser Reinkommen-Power steht eine Gruppe fest ganz oben (Admins, „Kommt in jeden Channel“)
-STUFEN_HOECHSTENS = 70  # höchster Wert, den eine Stufe bekommt; darüber liegen nur die festen Gruppen
+TOP_FIXED = 75          # ab dieser Reinkommen-Power steht eine Gruppe fest ganz oben (Admins, „Kommt in jeden Channel“)
+LEVELS_MAX = 70  # höchster Wert, den eine Stufe bekommt; darüber liegen nur die festen Gruppen
 
 
-def stufen_werte(anzahl):
+def levels_values(count):
     """Werte der Stufen von oben nach unten, die unterste bekommt 0. Höchstens STUFEN_HOECHSTENS, immer verschieden."""
-    if anzahl <= 1:
-        return [0] * anzahl
-    schritt = max(1, min(10, STUFEN_HOECHSTENS // (anzahl - 1)))
-    return [schritt * (anzahl - 1 - i) for i in range(anzahl)]
+    if count <= 1:
+        return [0] * count
+    step = max(1, min(10, LEVELS_MAX // (count - 1)))
+    return [step * (count - 1 - i) for i in range(count)]
 
 
-def rangfolge_rechnen(stufen, gruppen, kanaele, fest, raum=None):
+def compute_ranking(levels, groups, channels, fixed, room=None):
     """
     stufen: Liste von Listen mit Gruppen-Schlüsseln, oben zuerst (ohne die festen Gruppen). gruppen: Schlüssel -> Gruppe
     (ausgelesen, mit "rechte"), auch Channelgruppen. kanaele: ausgelesene Channels. fest: Schlüssel der festen Gruppen.
@@ -248,90 +248,90 @@ def rangfolge_rechnen(stufen, gruppen, kanaele, fest, raum=None):
     bleibt so nah wie möglich: Ein Channel gilt ab der untersten Stufe, die bisher hinein durfte (wer jetzt darüber steht,
     darf mit). Eine Gruppe trifft ab der obersten Stufe unter ihr, die sie bisher treffen konnte.
     """
-    werte = stufen_werte(len(stufen))
-    stufe_von = {k: i for i, st in enumerate(stufen) for k in st}
-    soll = {}
+    values = levels_values(len(levels))
+    level_from = {k: i for i, st in enumerate(levels) for k in st}
+    wanted = {}
 
-    def setzen(k, perm, w):
-        soll.setdefault(k, {})[perm] = w if w else None
+    def to_set(k, perm, w):
+        wanted.setdefault(k, {})[perm] = w if w else None
 
-    def wert(g, perm):
-        return recht_wert(g, perm)
+    def value(g, perm):
+        return permission_value(g, perm)
 
     # Reinkommen und Hochladen
-    for _, _, power, needed, _ in CHANNEL_LEITERN:
-        for k, i in stufe_von.items():
-            setzen(k, power, werte[i])
-        for kanal in kanaele:
-            if kanal.get("standard") and power == "i_channel_join_power":
-                setzen(kanal["key"], needed, 0)
+    for _, _, power, needed, _ in CHANNEL_LADDERS:
+        for k, i in level_from.items():
+            to_set(k, power, values[i])
+        for channel in channels:
+            if channel.get("default") and power == "i_channel_join_power":
+                to_set(channel["key"], needed, 0)
                 continue
-            darf = [stufe_von[k] for k in stufe_von if wert(gruppen[k], power) >= wert(kanal, needed)]
-            if darf:
-                setzen(kanal["key"], needed, werte[max(darf)])
+            may = [level_from[k] for k in level_from if value(groups[k], power) >= value(channel, needed)]
+            if may:
+                to_set(channel["key"], needed, values[max(may)])
             else:
                 # Bisher nur die festen Gruppen: bleibt so, aber sicher über allen Stufen
-                setzen(kanal["key"], needed, max(wert(kanal, needed), (werte[0] if werte else 0) + 1))
+                to_set(channel["key"], needed, max(value(channel, needed), (values[0] if values else 0) + 1))
 
     # Verschieben, Rauswerfen, Bannen
-    for _, _, _, power, needed, _ in ZIEL_RECHTE:
-        for k, i in stufe_von.items():
-            setzen(k, needed, werte[i])
-        for k in fest:
-            if wert(gruppen[k], needed) < OBEN_FEST:
-                setzen(k, needed, OBEN_FEST)   # feste Gruppen trifft keine Stufe
-        for k, g in gruppen.items():
-            if k in fest or g.get("geschuetzt"):
+    for _, _, _, power, needed, _ in TARGET_PERMISSIONS:
+        for k, i in level_from.items():
+            to_set(k, needed, values[i])
+        for k in fixed:
+            if value(groups[k], needed) < TOP_FIXED:
+                to_set(k, needed, TOP_FIXED)   # feste Gruppen trifft keine Stufe
+        for k, g in groups.items():
+            if k in fixed or g.get("protected"):
                 continue
-            p = wert(g, power)
-            if g["art"] == "Server" and k not in stufe_von:
+            p = value(g, power)
+            if g["kind"] == "Server" and k not in level_from:
                 continue
-            eigene = stufe_von.get(k, -1)
-            traf = [stufe_von[z] for z in stufe_von if p > 0 and p >= wert(gruppen[z], needed) and stufe_von[z] > eigene]
-            if g["art"] == "Channel" and not p:
+            own = level_from.get(k, -1)
+            traf = [level_from[z] for z in level_from if p > 0 and p >= value(groups[z], needed) and level_from[z] > own]
+            if g["kind"] == "Channel" and not p:
                 continue
-            setzen(k, power, max(werte[min(traf)], 1) if traf else 0)
+            to_set(k, power, max(values[min(traf)], 1) if traf else 0)
     # Der Besitzer eines eigenen Raums (Channelgruppe) wirft alle, die selbst niemanden aus Channels werfen dürfen:
     # die unteren Stufen, in denen keine Gruppe Rauswerf-Power hat.
-    if raum and raum in gruppen:
+    if room and room in groups:
         power = "i_client_kick_from_channel_power"
         def kick(k):
-            return (soll[k][power] or 0) if power in soll.get(k, {}) else wert(gruppen[k], power)
+            return (wanted[k][power] or 0) if power in wanted.get(k, {}) else value(groups[k], power)
 
-        ohne = [i for i in range(len(stufen)) if not any(kick(k) for k in stufen[i])]
-        unten = len(stufen)
-        while unten - 1 in ohne:
-            unten -= 1
-        setzen(raum, power, max(werte[unten], 1) if unten < len(stufen) else 0)
-    return soll
+        without = [i for i in range(len(levels)) if not any(kick(k) for k in levels[i])]
+        bottom = len(levels)
+        while bottom - 1 in without:
+            bottom -= 1
+        to_set(room, power, max(values[bottom], 1) if bottom < len(levels) else 0)
+    return wanted
 
 
-def rangfolge_pruefen(stufen, soll, gruppen, kanaele, fest):
+def check_ranking(levels, wanted, groups, channels, fixed):
     """
     Prüft ein Ergebnis von rangfolge_rechnen und gibt eine Liste von Fehlern zurück (leer = alles gut):
     Werte fallen von oben nach unten, keine Stufe trifft die eigene oder eine höhere oder eine feste Gruppe, und jeder
     Channel lässt genau eine Stufe und alles darüber hinein.
     """
-    fehler = []
+    error = []
 
     def w(k, perm):
-        if k in soll and perm in soll[k]:
-            return soll[k][perm] or 0
-        return recht_wert(gruppen.get(k) or next(x for x in kanaele if x["key"] == k), perm)
+        if k in wanted and perm in wanted[k]:
+            return wanted[k][perm] or 0
+        return permission_value(groups.get(k) or next(x for x in channels if x["key"] == k), perm)
 
-    stufe_von = {k: i for i, st in enumerate(stufen) for k in st}
-    for _, _, power, needed, _ in CHANNEL_LEITERN:
-        for kanal in kanaele:
-            rein = sorted(stufe_von[k] for k in stufe_von if w(k, power) >= w(kanal["key"], needed))
-            if rein and set(rein) != set(range(max(rein) + 1)):
-                fehler.append(f"{kanal['name']}: keine Leiter bei {power}")
-    for _, _, _, power, needed, _ in ZIEL_RECHTE:
-        for k, i in stufe_von.items():
+    level_from = {k: i for i, st in enumerate(levels) for k in st}
+    for _, _, power, needed, _ in CHANNEL_LADDERS:
+        for channel in channels:
+            join = sorted(level_from[k] for k in level_from if w(k, power) >= w(channel["key"], needed))
+            if join and set(join) != set(range(max(join) + 1)):
+                error.append(f"{channel['name']}: keine Leiter bei {power}")
+    for _, _, _, power, needed, _ in TARGET_PERMISSIONS:
+        for k, i in level_from.items():
             p = w(k, power)
-            for z, j in stufe_von.items():
+            for z, j in level_from.items():
                 if p > 0 and p >= w(z, needed) and j <= i:
-                    fehler.append(f"{gruppen[k]['name']} trifft {gruppen[z]['name']} ({power}), steht aber nicht darunter")
-            for z in fest:
+                    error.append(f"{groups[k]['name']} trifft {groups[z]['name']} ({power}), steht aber nicht darunter")
+            for z in fixed:
                 if p > 0 and p >= w(z, needed):
-                    fehler.append(f"{gruppen[k]['name']} trifft die feste Gruppe {gruppen[z]['name']} ({power})")
-    return fehler
+                    error.append(f"{groups[k]['name']} trifft die feste Gruppe {groups[z]['name']} ({power})")
+    return error

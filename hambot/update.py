@@ -19,25 +19,25 @@ from .i18n import tr_bot
 
 # Das öffentliche Repo („Besitzer/Name“). Leer: Der Bot sieht nicht nach.
 REPO = "NennMichSchinken/TS6Hambot"
-ABSTAND = 24 * 3600        # einmal am Tag
-ERSTER_BLICK = 60          # eine Minute nach dem Start
-STAND = {"zeit": 0, "neu": "", "url": "", "punkte": [], "fehler": ""}
-_gemeldet = set()
+GAP = 24 * 3600        # einmal am Tag
+FIRST_GLANCE = 60          # eine Minute nach dem Start
+STATE = {"time": 0, "new": "", "url": "", "dots": [], "error": ""}
+_reported = set()
 
 
-def version_zahlen(text):
+def version_numbers(text):
     """„v1.4.0“ oder „1.0.0 (Beta)“ -> (1, 4, 0). Ohne Zahlen: ()."""
     m = re.search(r"(\d+(?:\.\d+)*)", str(text or ""))
     return tuple(int(x) for x in m.group(1).split(".")) if m else ()
 
 
-def ist_neuer(neu, alt=VERSION):
-    a, b = version_zahlen(neu), version_zahlen(alt)
-    laenge = max(len(a), len(b))
-    return bool(a) and a + (0,) * (laenge - len(a)) > b + (0,) * (laenge - len(b))
+def is_new(new, old=VERSION):
+    a, b = version_numbers(new), version_numbers(old)
+    length_val = max(len(a), len(b))
+    return bool(a) and a + (0,) * (length_val - len(a)) > b + (0,) * (length_val - len(b))
 
 
-def installiert_mit():
+def installed_with():
     """docker, egg oder python. Der Bot erkennt das an den Umgebungsvariablen von Docker und Pterodactyl."""
     if os.environ.get("HAMBOT_DOCKER"):
         return "docker"
@@ -46,62 +46,62 @@ def installiert_mit():
     return "python"
 
 
-def punkte_aus(text, hoechstens=4):
+def dots_off(text, at_most=4):
     """Die ersten Aufzählungspunkte aus den Release-Notizen, ohne Markdown, je höchstens 140 Zeichen."""
-    punkte = []
-    for zeile in str(text or "").splitlines():
-        m = re.match(r"\s*[-*•]\s+(.+)", zeile)
+    dots = []
+    for line in str(text or "").splitlines():
+        m = re.match(r"\s*[-*•]\s+(.+)", line)
         if m:
-            sauber = re.sub(r"[*_`#>\[\]]|\(https?://[^)]*\)", "", m.group(1)).strip()
-            if sauber:
-                punkte.append(sauber[:140])
-        if len(punkte) >= hoechstens:
+            clean = re.sub(r"[*_`#>\[\]]|\(https?://[^)]*\)", "", m.group(1)).strip()
+            if clean:
+                dots.append(clean[:140])
+        if len(dots) >= at_most:
             break
-    return punkte
+    return dots
 
 
-def nachsehen(repo=None):
+def look_up(repo=None):
     """Fragt GitHub nach dem neuesten Release und füllt STAND. Gibt STAND zurück."""
     repo = repo if repo is not None else REPO
     if not re.fullmatch(r"[\w.-]{1,39}/[\w.-]{1,100}", repo or ""):
-        return STAND
-    anfrage = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest",
+        return STATE
+    send_request = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases/latest",
                                      headers={"User-Agent": "TS6Hambot", "Accept": "application/vnd.github+json"})
     try:
-        with urllib.request.urlopen(anfrage, timeout=10) as antwort:
-            daten = json.loads(antwort.read(200000).decode("utf-8", "replace"))
+        with urllib.request.urlopen(send_request, timeout=10) as answer:
+            data = json.loads(answer.read(200000).decode("utf-8", "replace"))
     except urllib.error.HTTPError as err:
         if err.code == 404:   # Repo ohne veröffentlichte Version: nichts Neues, kein Fehler
-            STAND.update(zeit=time.time(), neu="", url="", punkte=[], fehler="")
+            STATE.update(time=time.time(), new="", url="", dots=[], error="")
         else:
-            STAND.update(zeit=time.time(), fehler=f"HTTP {err.code}")
-        return STAND
+            STATE.update(time=time.time(), error=f"HTTP {err.code}")
+        return STATE
     except (urllib.error.URLError, OSError, ValueError) as err:
-        STAND.update(zeit=time.time(), fehler=str(getattr(err, "reason", err))[:200])
-        return STAND
-    tag = str(daten.get("tag_name") or "")[:30]
-    url = str(daten.get("html_url") or "")
+        STATE.update(time=time.time(), error=str(getattr(err, "reason", err))[:200])
+        return STATE
+    tag = str(data.get("tag_name") or "")[:30]
+    url = str(data.get("html_url") or "")
     if not url.startswith(f"https://github.com/{repo}/"):
         url = f"https://github.com/{repo}/releases"
-    neu = ".".join(map(str, version_zahlen(tag))) if ist_neuer(tag) else ""
-    STAND.update(zeit=time.time(), neu=neu, url=url, punkte=punkte_aus(daten.get("body")) if neu else [], fehler="")
-    if neu and neu not in _gemeldet:
-        _gemeldet.add(neu)
+    new = ".".join(map(str, version_numbers(tag))) if is_new(tag) else ""
+    STATE.update(time=time.time(), new=new, url=url, dots=dots_off(data.get("body")) if new else [], error="")
+    if new and new not in _reported:
+        _reported.add(new)
         log(tr_bot("Update: version {new} is available (you have {current}). How to: dashboard → Admin → Connection.",
-                   new=neu, current=VERSION))
-    return STAND
+                   new=new, current=VERSION))
+    return STATE
 
 
-def schleife(settings):
+def loop(settings):
     """Läuft im Hintergrund: kurz nach dem Start, dann einmal am Tag. Ist die Prüfung aus, wartet sie nur."""
-    time.sleep(ERSTER_BLICK)
+    time.sleep(FIRST_GLANCE)
     while True:
-        if settings.get("update", {}).get("pruefen", True) and REPO:
-            nachsehen()
+        if settings.get("update", {}).get("check", True) and REPO:
+            look_up()
         time.sleep(3600)
-        while time.time() - STAND["zeit"] < ABSTAND and STAND["zeit"]:
+        while time.time() - STATE["time"] < GAP and STATE["time"]:
             time.sleep(3600)
 
 
-def starten(settings):
-    threading.Thread(target=schleife, args=(settings,), daemon=True).start()
+def start(settings):
+    threading.Thread(target=loop, args=(settings,), daemon=True).start()

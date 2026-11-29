@@ -4,178 +4,178 @@ fehlen (TeamSpeak nimmt Guest weg, sobald jemand eine andere Servergruppe hat), 
 jede Gruppe auf Guest auf. Ränge, Trenner und Guest selbst lässt er aus.
 """
 
-from ..permissions import guest_fehlt
-from ..helpers import icon_wert
-from ..ts_icons import icons_speichern
-from .layout import e, icon, ts_icon, versteckt
+from ..permissions import guest_missing
+from ..helpers import icon_value
+from ..ts_icons import save_icons
+from .layout import e, icon, ts_icon, hidden
 from ..i18n import tr
 
 
-class GruppenAssistent:
+class GroupsWizard:
     """Gruppen-Assistent. Teil der Klasse Webseite (web/server.py). Zustand in bot.gruppen_assistent (nur im Speicher)."""
 
-    def assistent_gruppen(self):
+    def wizard_groups(self):
         """Die Gruppen, die der Assistent durchgeht: Servergruppen ohne Guest, Ränge und Trenner, in TS-Reihenfolge."""
-        return [g for g in self.bot.rechte["gruppen"]
-                if g["art"] == "Server" and not g["geschuetzt"] and not g["standard"]]
+        return [g for g in self.bot.permissions["groups"]
+                if g["kind"] == "Server" and not g["protected"] and not g["default"]]
 
-    def gruppen_assistent_aendern(self, roh):
+    def change_groups_wizard(self, raw):
         """Knöpfe des Assistenten. Gibt die Meldung zurück."""
-        def feld(name):
-            return (roh.get(name) or [""])[0].strip()
+        def field(name):
+            return (raw.get(name) or [""])[0].strip()
 
-        was = feld("was")
-        zustand = self.bot.gruppen_assistent
-        if was == "assistent_start":
-            if self.bot.lese_job:
+        op = field("op")
+        condition = self.bot.groups_wizard
+        if op == "wizard_start":
+            if self.bot.read_job:
                 return tr("The bot is already reading the permissions. Please wait a moment.")
             # Immer frisch laden, damit der Assistent sieht, was im TeamSpeak wirklich eingestellt ist.
-            text = self.gruppen_rechte_lesen()
-            if self.bot.lese_job:
-                self.bot.gruppen_assistent = {"liste": None, "i": 0, "ergebnis": {}}
+            text = self.read_groups_permissions()
+            if self.bot.read_job:
+                self.bot.groups_wizard = {"items": None, "i": 0, "result": {}}
             return text
-        if zustand is None:
+        if condition is None:
             return tr("The wizard is already finished.")
-        if was == "assistent_abbrechen" or was == "assistent_fertig":
-            self.bot.gruppen_assistent = None
-            return "" if was == "assistent_fertig" else tr("Wizard closed. What was already applied stays.")
-        if zustand["liste"] is None or not self.bot.rechte:
+        if op == "wizard_cancel" or op == "wizard_done":
+            self.bot.groups_wizard = None
+            return "" if op == "wizard_done" else tr("Wizard closed. What was already applied stays.")
+        if condition["items"] is None or not self.bot.permissions:
             return tr("Please wait until the permissions are loaded.")
-        alle = {g["key"]: g for g in self.bot.rechte["gruppen"]}
-        _, _, guest, _ = self.rechte_teile()
-        if was == "assistent_zurueck":
-            zustand["i"] = max(0, zustand["i"] - 1)
+        all_items = {g["key"]: g for g in self.bot.permissions["groups"]}
+        _, _, guest, _ = self.permissions_parts()
+        if op == "wizard_back":
+            condition["i"] = max(0, condition["i"] - 1)
             return ""
-        if zustand["i"] >= len(zustand["liste"]):
+        if condition["i"] >= len(condition["items"]):
             return ""
-        g = alle.get(zustand["liste"][zustand["i"]])
-        ergebnis = zustand["ergebnis"].setdefault(zustand["liste"][zustand["i"]], {})
+        g = all_items.get(condition["items"][condition["i"]])
+        result = condition["result"].setdefault(condition["items"][condition["i"]], {})
         text = ""
-        if g is not None and was == "assistent_weiter" and guest is not None and "guest" in roh:
-            fehlt = guest_fehlt(guest, g)
-            if fehlt:
-                self.bot.rechte_vormerken([(g, p, int(guest["rechte"][p].get("permvalue") or 0)) for p in fehlt],
+        if g is not None and op == "wizard_next" and guest is not None and "guest" in raw:
+            missing = guest_missing(guest, g)
+            if missing:
+                self.bot.queue_permissions([(g, p, int(guest["permissions"][p].get("permvalue") or 0)) for p in missing],
                                           g["name"])
-                ergebnis["guest"] = len(fehlt)
-                text = tr("“{name}”: {count} permissions of Guest added, the bot transfers them in the background.", name=g['name'], count=len(fehlt))
-        elif was == "assistent_weiter" or was == "assistent_ueberspringen":
-            ergebnis.setdefault("guest", 0 if g is None or guest is None or not guest_fehlt(guest, g) else None)
-        zustand["i"] += 1
+                result["guest"] = len(missing)
+                text = tr("“{name}”: {count} permissions of Guest added, the bot transfers them in the background.", name=g['name'], count=len(missing))
+        elif op == "wizard_next" or op == "wizard_skip":
+            result.setdefault("guest", 0 if g is None or guest is None or not guest_missing(guest, g) else None)
+        condition["i"] += 1
         return text
 
-    def gruppen_icon_hochladen(self, key, dateien):
+    def groups_icon_upload(self, key, files):
         """
         Icon für eine Gruppe aus dem Assistenten (Formular an /icons). Ist es das Icon, das die Gruppe im TeamSpeak schon
         hat, zeigt das Dashboard es ab jetzt. Sonst bekommt die Gruppe es auch im TeamSpeak (i_icon_id).
         """
-        if not self.bot.rechte or self.bot.gruppen_assistent is None:
+        if not self.bot.permissions or self.bot.groups_wizard is None:
             return tr("The wizard is no longer open.")
-        g = next((x for x in self.bot.rechte["gruppen"] if x["key"] == key and x["art"] == "Server"), None)
-        if g is None or g["geschuetzt"]:
+        g = next((x for x in self.bot.permissions["groups"] if x["key"] == key and x["kind"] == "Server"), None)
+        if g is None or g["protected"]:
             return tr("I don't know this group.")
-        neu, kaputt = icons_speichern(dateien[:1])
-        if not neu:
-            return tr("Not an image or too large: {broken}.", broken=', '.join(kaputt)) if kaputt else tr("No file selected.")
-        _, icon_id = neu[0]
-        ergebnis = self.bot.gruppen_assistent["ergebnis"].setdefault(key, {})
-        jetzt = str(g.get("iconid") or "0")
-        if jetzt.lstrip("-").isdigit() and int(jetzt) & 0xFFFFFFFF == icon_id:
-            ergebnis["icon"] = "erkannt"
+        new, broken = save_icons(files[:1])
+        if not new:
+            return tr("Not an image or too large: {broken}.", broken=', '.join(broken)) if broken else tr("No file selected.")
+        _, icon_id = new[0]
+        result = self.bot.groups_wizard["result"].setdefault(key, {})
+        now = str(g.get("iconid") or "0")
+        if now.lstrip("-").isdigit() and int(now) & 0xFFFFFFFF == icon_id:
+            result["icon"] = "detected"
             return tr("Fits: this is the icon of “{name}” in TeamSpeak. The dashboard shows it from now on.", name=g['name'])
-        wert = icon_wert(icon_id)
-        self.bot.rechte_vormerken([(g, "i_icon_id", wert)], g["name"])
-        g["iconid"] = str(wert)
-        for eintrag in (self.bot.gruppen_stand or {}).get("liste") or []:
-            if eintrag.get("sgid") == g["id"]:
-                eintrag["iconid"] = str(wert)   # gleich anzeigen, nicht erst nach der nächsten Runde
-        ergebnis["icon"] = "neu"
+        value = icon_value(icon_id)
+        self.bot.queue_permissions([(g, "i_icon_id", value)], g["name"])
+        g["iconid"] = str(value)
+        for record in (self.bot.groups_state or {}).get("items") or []:
+            if record.get("sgid") == g["id"]:
+                record["iconid"] = str(value)   # gleich anzeigen, nicht erst nach der nächsten Runde
+        result["icon"] = "new"
         return (tr("“{name}” gets this icon, also in TeamSpeak. It only shows there if exactly this file is also "
                    "uploaded in the TS program.", name=g['name']))
 
-    def gruppen_assistent_seite(self, meldungen):
-        zustand = self.bot.gruppen_assistent
-        if zustand["liste"] is None and self.bot.rechte and not self.bot.lese_job:
-            zustand["liste"] = [g["key"] for g in self.assistent_gruppen()]
-        kopf = f"<div class=ph><h2>{tr('Set up groups')}</h2></div>"
-        abbrechen = (f"<form method=post action=/groups>{versteckt(was='assistent_abbrechen')}"
-                     f"<button class='btn klein'>{tr('Cancel')}</button></form>")
-        if zustand["liste"] is None:
-            return (f"<section class='panel einst assistent' id=rechte>{kopf}{meldungen}<p class=hint>"
+    def groups_wizard_page(self, notices):
+        condition = self.bot.groups_wizard
+        if condition["items"] is None and self.bot.permissions and not self.bot.read_job:
+            condition["items"] = [g["key"] for g in self.wizard_groups()]
+        head = f"<div class=ph><h2>{tr('Set up groups')}</h2></div>"
+        cancel = (f"<form method=post action=/groups>{hidden(op='wizard_cancel')}"
+                     f"<button class='btn small'>{tr('Cancel')}</button></form>")
+        if condition["items"] is None:
+            return (f"<section class='panel once wizard' id=permissions>{head}{notices}<p class=hint>"
                     f"{tr('The bot first reads the permissions of all groups from the TS server, one request per second. Then it starts with the first group.')}"
-                    f"</p><div class=fuss>{abbrechen}</div></section>")
-        liste = zustand["liste"]
-        alle = {g["key"]: g for g in self.bot.rechte["gruppen"]}
-        _, _, guest, _ = self.rechte_teile()
-        if zustand["i"] >= len(liste):
-            return f"<section class='panel einst assistent' id=rechte>{kopf}{meldungen}{self.assistent_zusammenfassung(alle)}</section>"
-        g = alle.get(liste[zustand["i"]])
+                    f"</p><div class=footer>{cancel}</div></section>")
+        items = condition["items"]
+        all_items = {g["key"]: g for g in self.bot.permissions["groups"]}
+        _, _, guest, _ = self.permissions_parts()
+        if condition["i"] >= len(items):
+            return f"<section class='panel once wizard' id=permissions>{head}{notices}{self.wizard_summary(all_items)}</section>"
+        g = all_items.get(items[condition["i"]])
         if g is None:   # inzwischen gelöscht
-            zustand["i"] += 1
-            return self.gruppen_assistent_seite(meldungen)
-        punkte = "".join(f"<li{' class=on aria-current=step' if n == zustand['i'] else ''}><span>{n + 1}</span>"
-                         f"{e(alle[k]['name']) if k in alle else ''}</li>" for n, k in enumerate(liste))
+            condition["i"] += 1
+            return self.groups_wizard_page(notices)
+        dots = "".join(f"<li{' class=on aria-current=step' if n == condition['i'] else ''}><span>{n + 1}</span>"
+                         f"{e(all_items[k]['name']) if k in all_items else ''}</li>" for n, k in enumerate(items))
 
         # Rechte von Guest
-        fehlt = guest_fehlt(guest, g) if guest else []
-        if fehlt:
-            n = len(fehlt)
-            schalter = (tr("Add the missing permission of {name}", name=e(guest['name'])) if n == 1 else
+        missing = guest_missing(guest, g) if guest else []
+        if missing:
+            n = len(missing)
+            toggle_switch = (tr("Add the missing permission of {name}", name=e(guest['name'])) if n == 1 else
                         tr("Add the {n} missing permissions of {name}", n=n, name=e(guest['name'])))
-            satz = (tr("“{name}” lacks 1 permission that {guest} has.", name=e(g["name"]), guest=e(guest["name"])) if n == 1 else
+            sentence = (tr("“{name}” lacks 1 permission that {guest} has.", name=e(g["name"]), guest=e(guest["name"])) if n == 1 else
                     tr("“{name}” lacks {n} permissions that {guest} has.", name=e(g["name"]), n=n, guest=e(guest["name"])))
-            rechte = (f"<p>{satz} " + tr("Whoever joins this group loses {guest} (TeamSpeak does that) and with it "
+            permissions = (f"<p>{sentence} " + tr("Whoever joins this group loses {guest} (TeamSpeak does that) and with it "
                                          "these permissions, e.g. seeing others or entering channels.", guest=e(guest["name"]))
-                      + f"</p><label class=schalter><input type=checkbox name=guest form=assistent checked>"
-                      f"<span class=spur></span><span>{schalter}</span></label><details><summary>{tr('Which ones?')}</summary>"
+                      + f"</p><label class=toggle_switch><input type=checkbox name=guest form=wizard checked>"
+                      f"<span class=track></span><span>{toggle_switch}</span></label><details><summary>{tr('Which ones?')}</summary>"
                       f"<div class=chips>"
-                      + "".join(f"<span class='chip plain'>{e(p)}</span>" for p in fehlt) + "</div></details>")
+                      + "".join(f"<span class='chip plain'>{e(p)}</span>" for p in missing) + "</div></details>")
         else:
-            rechte = f"<p><span class='tag good'>✓</span> {tr('Has all permissions of {name}.', name=e(guest['name'] if guest else 'Guest'))}</p>"
+            permissions = f"<p><span class='tag good'>✓</span> {tr('Has all permissions of {name}.', name=e(guest['name'] if guest else 'Guest'))}</p>"
 
         # Icon, freiwillig
-        jetzt = str(g.get("iconid") or "0")
-        bekannt = ts_icon(jetzt)
-        if bekannt:
-            stand = f"<p>{icon(bekannt)} {tr('The dashboard already shows the icon from TeamSpeak.')}</p>"
-        elif jetzt.lstrip("-").isdigit() and int(jetzt):
-            stand = f"<p>{tr('It has an icon in TeamSpeak. Upload the same file here and the page shows it too.')}</p>"
+        now = str(g.get("iconid") or "0")
+        is_known = ts_icon(now)
+        if is_known:
+            snapshot = f"<p>{icon(is_known)} {tr('The dashboard already shows the icon from TeamSpeak.')}</p>"
+        elif now.lstrip("-").isdigit() and int(now):
+            snapshot = f"<p>{tr('It has an icon in TeamSpeak. Upload the same file here and the page shows it too.')}</p>"
         else:
-            stand = f"<p>{tr('No icon yet. Upload it in the TS program first, then the same file here.')}</p>"
-        hochladen = (f"<form method=post action=/icons enctype=multipart/form-data class=row>"
-                     f"<input type=hidden name=ziel value='{g['key']}'>"
+            snapshot = f"<p>{tr('No icon yet. Upload it in the TS program first, then the same file here.')}</p>"
+        upload = (f"<form method=post action=/icons enctype=multipart/form-data class=row>"
+                     f"<input type=hidden name=target value='{g['key']}'>"
                      f"<input type=file name=icons accept='image/png,image/jpeg,image/gif' required "
-                     f"aria-label='{tr('Icon file for {name}', name=e(g['name']))}'><button class='btn klein'>{tr('Upload')}</button></form>")
+                     f"aria-label='{tr('Icon file for {name}', name=e(g['name']))}'><button class='btn small'>{tr('Upload')}</button></form>")
 
-        zurueck = ("" if zustand["i"] == 0 else
-                   f"<button class=btn form=assistent name=was value=assistent_zurueck formnovalidate>{tr('Back')}</button>")
-        return (f"<section class='panel einst assistent' id=rechte>{kopf}{meldungen}{self.uebertragen_band()}"
-                f"<ol class=schritte>{punkte}</ol>"
-                f"<div class=rolle-kopf>{icon(self.gruppe_icon(g))}<div><h3>{e(g['name'])}</h3><small class=muted>"
-                f"{tr('Group {n} of {max}', n=zustand['i'] + 1, max=len(liste))}</small></div></div>"
+        back = ("" if condition["i"] == 0 else
+                   f"<button class=btn form=wizard name=op value=wizard_back formnovalidate>{tr('Back')}</button>")
+        return (f"<section class='panel once wizard' id=permissions>{head}{notices}{self.transfer_band()}"
+                f"<ol class=steps>{dots}</ol>"
+                f"<div class=role-head>{icon(self.group_icon(g))}<div><h3>{e(g['name'])}</h3><small class=muted>"
+                f"{tr('Group {n} of {max}', n=condition['i'] + 1, max=len(items))}</small></div></div>"
                 # Die Knöpfe gehören über form=assistent zum Formular oben, das Icon hat sein eigenes zum Hochladen.
-                f"<form method=post action=/groups id=assistent><button class=standard name=was value=assistent_weiter "
+                f"<form method=post action=/groups id=wizard><button class=default name=op value=wizard_next "
                 f"tabindex=-1 aria-hidden=true></button></form>"
-                f"<fieldset class=bereich><legend>{tr('Permissions of Guest')}</legend>{rechte}</fieldset>"
-                f"<fieldset class=bereich><legend>{tr('Icon (optional)')}</legend>{stand}{hochladen}</fieldset>"
-                f"<div class=fuss><button class='btn klein' form=assistent name=was value=assistent_abbrechen "
-                f"formnovalidate>{tr('Cancel')}</button>{zurueck}<button class=btn form=assistent name=was "
-                f"value=assistent_ueberspringen>{tr('Skip')}</button><button class='btn primary' form=assistent "
-                f"name=was value=assistent_weiter>{tr('Next')}</button></div></section>")
+                f"<fieldset class=area><legend>{tr('Permissions of Guest')}</legend>{permissions}</fieldset>"
+                f"<fieldset class=area><legend>{tr('Icon (optional)')}</legend>{snapshot}{upload}</fieldset>"
+                f"<div class=footer><button class='btn small' form=wizard name=op value=wizard_cancel "
+                f"formnovalidate>{tr('Cancel')}</button>{back}<button class=btn form=wizard name=op "
+                f"value=wizard_skip>{tr('Skip')}</button><button class='btn primary' form=wizard "
+                f"name=op value=wizard_next>{tr('Next')}</button></div></section>")
 
-    def assistent_zusammenfassung(self, alle):
-        zeilen = []
-        for key in self.bot.gruppen_assistent["liste"]:
-            g = alle.get(key)
+    def wizard_summary(self, everyone):
+        lines = []
+        for key in self.bot.groups_wizard["items"]:
+            g = everyone.get(key)
             if g is None:
                 continue
-            r = self.bot.gruppen_assistent["ergebnis"].get(key, {})
+            r = self.bot.groups_wizard["result"].get(key, {})
             guest = ((tr("1 permission of Guest added") if r["guest"] == 1 else tr("{n} permissions of Guest added", n=r["guest"])) if r.get("guest") else
                      tr("already had all permissions of Guest") if r.get("guest") == 0 else tr("skipped"))
-            bild = {"erkannt": tr("Icon recognized"), "neu": tr("new icon")}.get(r.get("icon"), "")
-            zeilen.append(f"<tr><td class=abz>{icon(self.gruppe_icon(g))}</td><td><b>{e(g['name'])}</b></td>"
-                          f"<td>{guest}</td><td>{bild}</td></tr>")
+            image = {"detected": tr("Icon recognized"), "new": tr("new icon")}.get(r.get("icon"), "")
+            lines.append(f"<tr><td class=emb>{icon(self.group_icon(g))}</td><td><b>{e(g['name'])}</b></td>"
+                          f"<td>{guest}</td><td>{image}</td></tr>")
         return (f"<p class=hint>{tr('Done. This is how it looks now. What the bot is still transferring is shown in the yellow bar at the top, the result afterwards under Activity.')}</p>"
-                f"{self.uebertragen_band()}"
-                f"<table class='tabelle raenge'><tbody>{''.join(zeilen)}</tbody></table>"
-                f"<form method=post action=/groups>{versteckt(was='assistent_fertig')}<div class=fuss>"
+                f"{self.transfer_band()}"
+                f"<table class='table ranks'><tbody>{''.join(lines)}</tbody></table>"
+                f"<form method=post action=/groups>{hidden(op='wizard_done')}<div class=footer>"
                 f"<button class='btn primary'>{tr('Done')}</button></div></form>")

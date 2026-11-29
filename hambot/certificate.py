@@ -16,23 +16,23 @@ import secrets
 from .i18n import tr_bot
 
 E = 65537
-KLEINE_PRIMZAHLEN = [p for p in range(3, 2000, 2) if all(p % t for t in range(3, int(p ** 0.5) + 1, 2))]
+SMALL_PRIMES = [p for p in range(3, 2000, 2) if all(p % t for t in range(3, int(p ** 0.5) + 1, 2))]
 
 
 # --- Primzahlen und RSA-Schlüssel ---
 
-def ist_primzahl(n, runden=40):
+def is_prime(n, cycles=40):
     """Miller-Rabin mit zufälligen Basen aus secrets. Bei 40 Runden ist ein Irrtum praktisch ausgeschlossen."""
     if n < 2:
         return False
-    for p in KLEINE_PRIMZAHLEN:
+    for p in SMALL_PRIMES:
         if n % p == 0:
             return n == p
     d, s = n - 1, 0
     while d % 2 == 0:
         d //= 2
         s += 1
-    for _ in range(runden):
+    for _ in range(cycles):
         a = secrets.randbelow(n - 3) + 2
         x = pow(a, d, n)
         if x in (1, n - 1):
@@ -46,17 +46,17 @@ def ist_primzahl(n, runden=40):
     return True
 
 
-def primzahl(bits):
+def prime(bits):
     while True:
         # die obersten zwei Bits gesetzt, damit p * q genau 2 * bits lang wird; ungerade
-        kandidat = secrets.randbits(bits) | (3 << (bits - 2)) | 1
-        if ist_primzahl(kandidat) and math.gcd(E, kandidat - 1) == 1:
-            return kandidat
+        candidate = secrets.randbits(bits) | (3 << (bits - 2)) | 1
+        if is_prime(candidate) and math.gcd(E, candidate - 1) == 1:
+            return candidate
 
 
-def rsa_schluessel(bits=2048):
+def rsa_key(bits=2048):
     while True:
-        p, q = primzahl(bits // 2), primzahl(bits // 2)
+        p, q = prime(bits // 2), prime(bits // 2)
         n = p * q
         if p != q and n.bit_length() == bits:
             break
@@ -66,15 +66,15 @@ def rsa_schluessel(bits=2048):
 
 # --- ASN.1 / DER: so sind Schlüssel und Zertifikat aufgebaut ---
 
-def _laenge(n):
+def _length(n):
     if n < 0x80:
         return bytes([n])
     b = n.to_bytes((n.bit_length() + 7) // 8, "big")
     return bytes([0x80 | len(b)]) + b
 
 
-def _tlv(tag, inhalt):
-    return bytes([tag]) + _laenge(len(inhalt)) + inhalt
+def _tlv(tag, content):
+    return bytes([tag]) + _length(len(content)) + content
 
 
 def _int(n):
@@ -82,20 +82,20 @@ def _int(n):
     return _tlv(0x02, b)
 
 
-def _seq(*teile):
-    return _tlv(0x30, b"".join(teile))
+def _seq(*parts):
+    return _tlv(0x30, b"".join(parts))
 
 
-def _oid(punkte):
-    zahlen = [int(x) for x in punkte.split(".")]
-    out = bytes([40 * zahlen[0] + zahlen[1]])
-    for z in zahlen[2:]:
-        stuecke = [z & 0x7F]
+def _oid(dots):
+    numbers = [int(x) for x in dots.split(".")]
+    out = bytes([40 * numbers[0] + numbers[1]])
+    for z in numbers[2:]:
+        pieces = [z & 0x7F]
         z >>= 7
         while z:
-            stuecke.append(0x80 | (z & 0x7F))
+            pieces.append(0x80 | (z & 0x7F))
             z >>= 7
-        out += bytes(reversed(stuecke))
+        out += bytes(reversed(pieces))
     return _tlv(0x06, out)
 
 
@@ -109,23 +109,23 @@ def _name(cn):
     return _seq(_tlv(0x31, _seq(_oid("2.5.4.3"), _tlv(0x0C, cn.encode("utf-8")))))
 
 
-def _zeit(t):
+def _time(t):
     return _tlv(0x17, t.strftime("%y%m%d%H%M%SZ").encode())   # UTCTime, gilt bis 2049
 
 
-def _pem(art, der):
-    b64 = base64.b64encode(der).decode()
-    zeilen = "\n".join(b64[i:i + 64] for i in range(0, len(b64), 64))
-    return f"-----BEGIN {art}-----\n{zeilen}\n-----END {art}-----\n"
+def _pem(kind, the):
+    b64 = base64.b64encode(the).decode()
+    lines = "\n".join(b64[i:i + 64] for i in range(0, len(b64), 64))
+    return f"-----BEGIN {kind}-----\n{lines}\n-----END {kind}-----\n"
 
 
-def zertifikat_erzeugen(name="TS Verwaltung", tage=3650):
+def generate_cert(name="TS Verwaltung", days=3650):
     """Gibt (Zertifikat als PEM, privater Schlüssel als PEM, SHA-256-Fingerabdruck) zurück."""
-    k = rsa_schluessel()
-    schluessel = _seq(_int(0), *(_int(k[x]) for x in ("n", "e", "d", "p", "q", "dp", "dq", "qinv")))
-    oeffentlich = _seq(RSA, _tlv(0x03, b"\x00" + _seq(_int(k["n"]), _int(k["e"]))))
-    jetzt = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
-    erweiterungen = _seq(
+    k = rsa_key()
+    keyname = _seq(_int(0), *(_int(k[x]) for x in ("n", "e", "d", "p", "q", "dp", "dq", "qinv")))
+    public = _seq(RSA, _tlv(0x03, b"\x00" + _seq(_int(k["n"]), _int(k["e"]))))
+    now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+    extensions = _seq(
         _seq(_oid("2.5.29.19"), b"\x01\x01\xff", _tlv(0x04, _seq())),                # basicConstraints: kein CA
         _seq(_oid("2.5.29.15"), b"\x01\x01\xff", _tlv(0x04, _tlv(0x03, b"\x05\xa0"))),  # keyUsage: Signatur, Schlüssel
         _seq(_oid("2.5.29.37"), _tlv(0x04, _seq(_oid("1.3.6.1.5.5.7.3.1")))),          # extKeyUsage: Server
@@ -135,40 +135,40 @@ def zertifikat_erzeugen(name="TS Verwaltung", tage=3650):
         _int(secrets.randbits(63) | 1),                         # Seriennummer
         SHA256_RSA,
         _name(name),
-        _seq(_zeit(jetzt - datetime.timedelta(days=1)), _zeit(jetzt + datetime.timedelta(days=tage))),
+        _seq(_time(now - datetime.timedelta(days=1)), _time(now + datetime.timedelta(days=days))),
         _name(name),
-        oeffentlich,
-        _tlv(0xA3, erweiterungen),
+        public,
+        _tlv(0xA3, extensions),
     )
     # Signatur nach PKCS#1 v1.5: 00 01 FF … FF 00 DigestInfo(SHA-256)
     digest = SHA256_DIGESTINFO + hashlib.sha256(tbs).digest()
-    laenge = (k["n"].bit_length() + 7) // 8
-    em = b"\x00\x01" + b"\xff" * (laenge - len(digest) - 3) + b"\x00" + digest
-    signatur = pow(int.from_bytes(em, "big"), k["d"], k["n"]).to_bytes(laenge, "big")
-    if pow(int.from_bytes(signatur, "big"), k["e"], k["n"]) != int.from_bytes(em, "big"):
+    length_val = (k["n"].bit_length() + 7) // 8
+    em = b"\x00\x01" + b"\xff" * (length_val - len(digest) - 3) + b"\x00" + digest
+    signature = pow(int.from_bytes(em, "big"), k["d"], k["n"]).to_bytes(length_val, "big")
+    if pow(int.from_bytes(signature, "big"), k["e"], k["n"]) != int.from_bytes(em, "big"):
         raise ValueError(tr_bot("Signature does not match"))
-    zert = _seq(tbs, SHA256_RSA, _tlv(0x03, b"\x00" + signatur))
-    return _pem("CERTIFICATE", zert), _pem("RSA PRIVATE KEY", schluessel), fingerabdruck(zert)
+    cert = _seq(tbs, SHA256_RSA, _tlv(0x03, b"\x00" + signature))
+    return _pem("CERTIFICATE", cert), _pem("RSA PRIVATE KEY", keyname), fingerprint(cert)
 
 
-def fingerabdruck(der):
-    return ":".join(f"{b:02X}" for b in hashlib.sha256(der).digest())
+def fingerprint(the):
+    return ":".join(f"{b:02X}" for b in hashlib.sha256(the).digest())
 
 
-def fingerabdruck_aus_datei(pfad):
-    with open(pfad, encoding="ascii") as f:
+def fingerprint_from_file(path):
+    with open(path, encoding="ascii") as f:
         text = f.read()
     b64 = text.split("-----BEGIN CERTIFICATE-----")[1].split("-----END CERTIFICATE-----")[0]
-    return fingerabdruck(base64.b64decode("".join(b64.split())))
+    return fingerprint(base64.b64decode("".join(b64.split())))
 
 
-def schreiben(pfad, inhalt, geheim=False):
+def write(path, content, secret=False):
     """Schreibt die Datei; den privaten Schlüssel gleich nur für den eigenen Benutzer lesbar (0600)."""
-    fd = os.open(pfad, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600 if geheim else 0o644)
-    if geheim:
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600 if secret else 0o644)
+    if secret:
         try:
-            os.chmod(pfad, 0o600)   # auch bei einer schon vorhandenen Datei
+            os.chmod(path, 0o600)   # auch bei einer schon vorhandenen Datei
         except OSError:
             pass
     with os.fdopen(fd, "w", encoding="ascii", newline="\n") as f:
-        f.write(inhalt)
+        f.write(content)

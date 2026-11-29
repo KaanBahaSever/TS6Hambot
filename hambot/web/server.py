@@ -15,38 +15,38 @@ import urllib.parse
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from ..common import DATEN_ORDNER, ereignis, log, save_settings
+from ..common import DATA_FOLDER, event, log, save_settings
 from ..query import QueryError
-from ..helpers import find_channel, ist_spacer
+from ..helpers import find_channel, is_spacer
 from ..icons import ICONS
-from ..certificate import fingerabdruck_aus_datei, schreiben, zertifikat_erzeugen
+from ..certificate import fingerprint_from_file, write, generate_cert
 from .accounts import (
-    AKTION_RECHT, BLIND_HASH, einmal_code_einloesen, einmal_code_offen, FEHLVERSUCHE, passwort_hash, passwort_pruefen,
-    sieht_wie_code, SITZUNG_STUNDEN, SITZUNGEN, SPERRE
+    ACTION_PERMISSION, BLIND_HASH, redeem_one_time_code, one_time_code_open, FAILED_ATTEMPTS, password_hash, check_password,
+    looks_like_code, SESSION_HOURS, SESSIONS, LOCK
 )
 from .layout import (
-    e, GRUPPEN_ICONS, icon, icon_fuer, im_menue, li, MENUE, menue_gruppe, MONATE, punkte_leiste, SCHRIFT_DATEIEN, seite, SEITEN,
-    SEITEN_PFADE, SKRIPT, stil_datei, SVG_ICONS, ts_icon, uhrzeit,
-    WOCHENTAGE
+    e, GROUPS_ICONS, icon, icon_for, in_menu, li, MENU, menu_group, MONTHS, dots_drawer, FONT_FILES, page, PAGES,
+    PAGES_PATHS, SCRIPT, style_file, SVG_ICONS, ts_icon, time_of_day,
+    WEEKDAYS
 )
-from .overview import UebersichtSeiten
-from .channels import ChannelSeiten
-from .game_servers import SpieleSeiten
-from .groups import GruppenSeiten
-from .settings import EinstellungenSeiten
-from .ranks import RaengeSeiten
-from .group_wizard import GruppenAssistent
-from .colors import FarbSeiten, logo
-from .security import SicherheitSeiten
-from .components import BausteineSeiten
-from .features import FunktionenSeiten
-from .twitch_page import TwitchSeiten
-from .admin import VerwaltungSeiten
-from .ts_link import TsVerknuepfung
-from .setup import EinrichtungSeiten
+from .overview import OverviewPages
+from .channels import ChannelPages
+from .game_servers import GamesPages
+from .groups import GroupsPages
+from .settings import SettingsPages
+from .ranks import RanksPages
+from .group_wizard import GroupsWizard
+from .colors import ColorPages, logo
+from .security import SecurityPages
+from .components import ComponentsPages
+from .features import FeaturesPages
+from .twitch_page import TwitchPages
+from .admin import AdminPages
+from .ts_link import TsLink
+from .setup import SetupPages
 from .. import i18n
 from ..i18n import tr, tr_bot
-from .game_drawer import SpieleLeiste
+from .game_drawer import GamesDrawer
 
 # Netze von Cloudflare (https://www.cloudflare.com/ips/). Läuft die Domain über Cloudflare (orangene Wolke), kommen alle
 # Anfragen von dort, und die echte Adresse des Besuchers steht im Kopf CF-Connecting-IP. Nur von diesen Netzen zählt der
@@ -59,7 +59,7 @@ CLOUDFLARE = [ipaddress.ip_network(n) for n in (
 
 
 # Frühere deutsche Adressen der Seiten -> neue (Weiterleitung für alte Lesezeichen)
-ALTE_ADRESSEN = {"/statistik": "/statistics", "/aktivitaet": "/activity", "/gruppen": "/groups", "/spieleserver": "/game-servers",
+OLD_ADDRESSES = {"/statistik": "/statistics", "/aktivitaet": "/activity", "/gruppen": "/groups", "/spieleserver": "/game-servers",
                  "/funktionen": "/features", "/musikbot": "/music-bot", "/raenge": "/ranks", "/sicherheit": "/security",
                  "/konten": "/accounts", "/verbindung": "/connection", "/konto": "/account", "/bausteine": "/components",
                  "/einstellungen": "/settings"}
@@ -74,12 +74,12 @@ class WebServer(ThreadingHTTPServer):
         pass  # abgebrochene Verbindungen oder http auf dem https-Port nicht in die Konsole schreiben
 
 
-class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung, EinrichtungSeiten, SpieleLeiste, UebersichtSeiten, ChannelSeiten, SpieleSeiten, GruppenSeiten, GruppenAssistent, EinstellungenSeiten,
-               RaengeSeiten, FarbSeiten, SicherheitSeiten, BausteineSeiten, BaseHTTPRequestHandler):
+class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesDrawer, OverviewPages, ChannelPages, GamesPages, GroupsPages, GroupsWizard, SettingsPages,
+               RanksPages, ColorPages, SecurityPages, ComponentsPages, BaseHTTPRequestHandler):
     bot = None
     https = False
     timeout = 30    # langsame oder hängende Verbindungen nach 30 Sekunden schließen
-    konto = None    # wer gerade angemeldet ist (pro Anfrage)
+    account = None    # wer gerade angemeldet ist (pro Anfrage)
 
     def log_message(self, *args):
         pass  # Zugriffe nicht in die Konsole schreiben
@@ -87,71 +87,71 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
     def version_string(self):
         return "TS-Verwaltung"  # statt „BaseHTTP/0.6 Python/3.x“: keine Versionsnummern für Angreifer
 
-    def besucher_ip(self):
+    def visitors_ip(self):
         """Adresse des Besuchers. Über Cloudflare die echte, nicht die von Cloudflare (die teilen sich viele)."""
         ip = self.client_address[0]
-        echt = (self.headers.get("CF-Connecting-IP") or "").strip()
+        real = (self.headers.get("CF-Connecting-IP") or "").strip()
         try:
-            if echt and any(ipaddress.ip_address(ip) in netz for netz in CLOUDFLARE):
-                return str(ipaddress.ip_address(echt))
+            if real and any(ipaddress.ip_address(ip) in network for network in CLOUDFLARE):
+                return str(ipaddress.ip_address(real))
         except ValueError:
             pass
         return ip
 
     # --- Konten und Sitzung ---
 
-    def konten(self):
-        return self.bot.s["webseite"].setdefault("konten", [])
+    def accounts(self):
+        return self.bot.s["website"].setdefault("accounts", [])
 
-    def finde_konto(self, name):
+    def find_account(self, name):
         name = str(name).strip().lower()
-        return next((k for k in self.konten() if str(k.get("name", "")).lower() == name), None)
+        return next((k for k in self.accounts() if str(k.get("name", "")).lower() == name), None)
 
-    def darf(self, recht):
-        k = self.konto
-        return bool(k) and (bool(k.get("admin")) or recht in (k.get("rechte") or []))
+    def may(self, permission):
+        k = self.account
+        return bool(k) and (bool(k.get("admin")) or permission in (k.get("permissions") or []))
 
-    def ist_admin(self):
-        return bool(self.konto and self.konto.get("admin"))
+    def is_admin(self):
+        return bool(self.account and self.account.get("admin"))
 
-    def sitzung(self):
+    def session(self):
         """
         Gibt (Token, Sitzungsdaten) zurück und setzt self.konto. Wurde das Konto gelöscht oder sein
         Passwort geändert, gilt die Sitzung nicht mehr.
         """
         cookie = SimpleCookie(self.headers.get("Cookie", ""))
-        token = cookie["sitzung"].value if "sitzung" in cookie else ""
-        with SPERRE:
-            daten = SITZUNGEN.get(token)
-            konto = self.finde_konto(daten["name"]) if daten else None
-            if daten and daten["bis"] > time.time() and konto and konto.get("stand", 0) == daten["stand"]:
-                self.konto = konto
-                i18n.setzen(konto.get("sprache", ""))   # eigene Sprache des Kontos, sonst die des Bots
-                return token, daten
-            SITZUNGEN.pop(token, None)
+        token = cookie["session"].value if "session" in cookie else ""
+        with LOCK:
+            data = SESSIONS.get(token)
+            account = self.find_account(data["name"]) if data else None
+            if data and data["until"] > time.time() and account and account.get("snapshot", 0) == data["snapshot"]:
+                self.account = account
+                i18n.put(account.get("language", ""))   # eigene Sprache des Kontos, sonst die des Bots
+                return token, data
+            SESSIONS.pop(token, None)
         return None, None
 
-    def passwort_bestaetigen(self, passwort):
+    def confirm_password(self, password):
         """
         Das eigene Passwort für heikle Änderungen (Passwort, TS-Server, Panels, Ränge zurücksetzen). Fehlversuche zählen
         wie bei der Anmeldung pro Konto: Nach 10 in 15 Minuten geht 15 Minuten nichts, auch nicht mit dem richtigen.
         """
-        from .accounts import passwort_pruefen
-        schluessel = "konto:" + str(self.konto.get("name", "")).lower()
-        jetzt = time.time()
-        with SPERRE:
-            versuche = [t for t in FEHLVERSUCHE.get(schluessel, []) if jetzt - t < 900]
-            FEHLVERSUCHE[schluessel] = versuche
-        if len(versuche) < 10 and passwort_pruefen(passwort, self.konto.get("hash")):
+        from .accounts import check_password
+        keyname = "konto:" + str(self.account.get("name", "")).lower()
+        now = time.time()
+        with LOCK:
+            attempts = [t for t in FAILED_ATTEMPTS.get(keyname, []) if now - t < 900]
+            FAILED_ATTEMPTS[keyname] = attempts
+        if len(attempts) < 10 and check_password(password, self.account.get("hash")):
             return True
-        with SPERRE:
-            FEHLVERSUCHE.setdefault(schluessel, []).append(jetzt)
-        log(tr_bot("Website: {name} entered a wrong password when confirming.", name=self.konto.get("name")))
+        with LOCK:
+            FAILED_ATTEMPTS.setdefault(keyname, []).append(now)
+        log(tr_bot("Website: {name} entered a wrong password when confirming.", name=self.account.get("name")))
         time.sleep(1)
         return False
 
-    def antwort(self, code, body="", headers=(), typ="text/html; charset=utf-8"):
-        self.gesendet = True
+    def answer(self, code, body="", headers=(), typ="text/html; charset=utf-8"):
+        self.sent = True
         data = body.encode("utf-8") if isinstance(body, str) else body
         self.send_response(code)
         self.send_header("Content-Type", typ)
@@ -174,51 +174,51 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         self.end_headers()
         self.wfile.write(data)
 
-    def weiter(self, headers=(), ziel="/"):
-        self.antwort(303, "", [("Location", ziel)] + list(headers))
+    def redirect(self, headers=(), target="/"):
+        self.answer(303, "", [("Location", target)] + list(headers))
 
-    def zurueck(self):
+    def back(self):
         """Nach einer Aktion zurück auf die Seite, von der sie kam."""
-        teile = urllib.parse.urlsplit(self.headers.get("Referer", ""))
-        if teile.path not in SEITEN_PFADE:
+        parts = urllib.parse.urlsplit(self.headers.get("Referer", ""))
+        if parts.path not in PAGES_PATHS:
             return "/"
         # Nur wenige, geprüfte Teile der Adresse übernehmen: den offenen Bereich (?teil=…) und auf der Seite Gruppen
         # die offene Liste zum Hinzufügen (?plus=Gruppe, Suche, Filter), damit man gleich die Nächste aufnehmen kann.
-        werte = urllib.parse.parse_qs(teile.query)
-        teil = (werte.get("teil") or [""])[0]
-        behalten = {"teil": teil} if teil.replace("_", "").isalpha() else {}
-        ansicht = (werte.get("view") or [""])[0]
-        if ansicht in ("permissions", "all", "hierarchy"):
-            behalten["ansicht"] = ansicht
-        mehr = (werte.get("more") or [""])[0]
-        if teile.path == "/groups" and mehr.isdigit():
-            return f"/groups?more={mehr}#mehr"
-        plus = (werte.get("plus") or [""])[0]
-        if teile.path == "/groups" and plus.isdigit():
-            behalten["plus"] = plus
-            such = re.sub(r"[\x00-\x1f]", "", (werte.get("q") or [""])[0])[:30]
+        values = urllib.parse.parse_qs(parts.query)
+        part = (values.get("part") or [""])[0]
+        keep = {"part": part} if part.replace("_", "").isalpha() else {}
+        view = (values.get("view") or [""])[0]
+        if view in ("permissions", "all", "hierarchy"):
+            keep["view"] = view
+        more = (values.get("more") or [""])[0]
+        if parts.path == "/groups" and more.isdigit():
+            return f"/groups?more={more}#mehr"
+        plus = (values.get("plus") or [""])[0]
+        if parts.path == "/groups" and plus.isdigit():
+            keep["plus"] = plus
+            such = re.sub(r"[\x00-\x1f]", "", (values.get("q") or [""])[0])[:30]
             if such:
-                behalten["q"] = such
-            if (werte.get("f") or [""])[0] in ("on", "off"):
-                behalten["f"] = werte["f"][0]
-        ziel = teile.path + ("?" + urllib.parse.urlencode(behalten) if behalten else "")
-        return ziel + ("#plus" if "plus" in behalten else "")
+                keep["q"] = such
+            if (values.get("f") or [""])[0] in ("on", "off"):
+                keep["f"] = values["f"][0]
+        target = parts.path + ("?" + urllib.parse.urlencode(keep) if keep else "")
+        return target + ("#plus" if "plus" in keep else "")
 
     @staticmethod
-    def fehlgeschlagen(text):
+    def failed(text):
         """Ob eine Rückmeldung nach einem Fehler klingt (dann bleibt die Seitenleiste offen)."""
-        return i18n.beginnt_wie(text, ("Not ", "Please", "Your password", "The API key", "The port", "The fingerprint",
+        return i18n.starts_like(text, ("Not ", "Please", "Your password", "The API key", "The port", "The fingerprint",
                                            "The address", "The name", "The key", "The script", "The hours", "The channels",
                                            "Unknown", "This ", "A real", "A game", "A panel", "With “", "Without a", "No ",
                                            "I don't", "I don’t", "TS server not", "To create", "Two "))
 
-    def gleiche_herkunft(self):
+    def same_origin(self):
         """
         Formulare dürfen nur von dieser Seite selbst kommen. Schützt davor, dass eine fremde Webseite im
         Browser eines Angemeldeten heimlich Knöpfe drückt.
         """
-        herkunft = self.headers.get("Origin") or self.headers.get("Referer") or ""
-        return bool(herkunft) and urllib.parse.urlsplit(herkunft).netloc == self.headers.get("Host", "")
+        origin = self.headers.get("Origin") or self.headers.get("Referer") or ""
+        return bool(origin) and urllib.parse.urlsplit(origin).netloc == self.headers.get("Host", "")
 
     # --- Anfragen ---
 
@@ -226,521 +226,521 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         """Kommt auf dem https-Port eine unverschlüsselte Anfrage, leitet die Seite auf https um."""
         if self.https and isinstance(self.request, ssl.SSLSocket):
             try:
-                erstes = socket.socket.recv(self.request, 1, socket.MSG_PEEK)   # ohne TLS hineinschauen
+                first = socket.socket.recv(self.request, 1, socket.MSG_PEEK)   # ohne TLS hineinschauen
             except OSError:
                 return
-            if not erstes:
+            if not first:
                 return
-            if erstes[0] != 0x16:   # 0x16 = Beginn eines TLS-Handshakes
-                return self.nach_https()
+            if first[0] != 0x16:   # 0x16 = Beginn eines TLS-Handshakes
+                return self.after_https()
         super().handle()
 
-    def nach_https(self):
+    def after_https(self):
         try:
-            kopf = socket.socket.recv(self.request, 8192).decode("latin-1", "replace")
+            head = socket.socket.recv(self.request, 8192).decode("latin-1", "replace")
         except OSError:
             return
-        teile = kopf.split("\r\n")
-        pfad = (teile[0].split(" ") + ["", ""])[1]
-        host = next((z.split(":", 1)[1].strip() for z in teile[1:] if z.lower().startswith("host:")), "")
-        if not re.fullmatch(r"/[\w./?=&%-]{0,200}", pfad):
-            pfad = "/"
+        parts = head.split("\r\n")
+        path = (parts[0].split(" ") + ["", ""])[1]
+        host = next((z.split(":", 1)[1].strip() for z in parts[1:] if z.lower().startswith("host:")), "")
+        if not re.fullmatch(r"/[\w./?=&%-]{0,200}", path):
+            path = "/"
         if not re.fullmatch(r"[\w.-]{1,253}(:\d{1,5})?|\[[0-9a-fA-F:]{2,45}\](:\d{1,5})?", host):
-            antwort = b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            answer = b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
         else:
-            antwort = (f"HTTP/1.1 301 Moved Permanently\r\nLocation: https://{host}{pfad}\r\nContent-Length: 0\r\n"
+            answer = (f"HTTP/1.1 301 Moved Permanently\r\nLocation: https://{host}{path}\r\nContent-Length: 0\r\n"
                        f"Server: {self.version_string()}\r\nConnection: close\r\n\r\n").encode("latin-1")
         try:
-            socket.socket.sendall(self.request, antwort)
+            socket.socket.sendall(self.request, answer)
         except OSError:
             pass
         self.close_connection = True
 
     def do_GET(self):
-        self.sicher(self.anfrage_get)
+        self.safe(self.request_get)
 
     def do_POST(self):
-        self.sicher(self.anfrage_post)
+        self.safe(self.request_post)
 
-    def sicher(self, anfrage):
+    def safe(self, send_request):
         """Ein Fehler im Bot zeigt dem Besucher nur eine kurze Meldung, die Einzelheiten stehen in der Konsole."""
-        self.gesendet = False
+        self.sent = False
         try:
-            anfrage()
+            send_request()
         except (ConnectionError, TimeoutError, ssl.SSLError):
             pass
         except Exception:
             log(tr_bot("Website: Error at {path}, details:", path=self.path.split("?")[0][:80]))
             log(traceback.format_exc().rstrip())
-            if not self.gesendet:
-                self.antwort(500, seite(tr("Error"), "<p>" + tr("Something went wrong. The bot's console says what "
+            if not self.sent:
+                self.answer(500, page(tr("Error"), "<p>" + tr("Something went wrong. The bot's console says what "
                                                                  "exactly.") + "</p>"))
 
-    def anfrage_get(self):
-        i18n.setzen("")
-        pfad = self.path.split("?")[0]
-        if pfad in ALTE_ADRESSEN:   # Lesezeichen mit früheren deutschen Adressen
-            rest = self.path[len(pfad):]
-            return self.weiter(ziel=ALTE_ADRESSEN[pfad] + (rest if re.fullmatch(r"\?[\w=&%.-]{0,200}", rest) else ""))
-        if pfad.startswith("/icon/") and pfad.endswith(".png") and pfad[6:-4] in ICONS:
-            return self.antwort(200, ICONS[pfad[6:-4]], [("Cache-Control", "max-age=86400")],
+    def request_get(self):
+        i18n.put("")
+        path = self.path.split("?")[0]
+        if path in OLD_ADDRESSES:   # Lesezeichen mit früheren deutschen Adressen
+            rest = self.path[len(path):]
+            return self.redirect(target=OLD_ADDRESSES[path] + (rest if re.fullmatch(r"\?[\w=&%.-]{0,200}", rest) else ""))
+        if path.startswith("/icon/") and path.endswith(".png") and path[6:-4] in ICONS:
+            return self.answer(200, ICONS[path[6:-4]], [("Cache-Control", "max-age=86400")],
                                 typ="image/png")
-        if pfad.startswith("/icon/") and pfad.endswith(".svg") and pfad[6:-4] in SVG_ICONS:
-            return self.antwort(200, SVG_ICONS[pfad[6:-4]], [("Cache-Control", "max-age=86400")], typ="image/svg+xml")
-        if pfad == "/style.css":
-            return self.antwort(200, stil_datei()[0], [("Cache-Control", "max-age=86400")], typ="text/css; charset=utf-8")
-        if pfad.startswith("/fonts/") and pfad[9:] in SCHRIFT_DATEIEN:
-            return self.antwort(200, SCHRIFT_DATEIEN[pfad[9:]], [("Cache-Control", "max-age=31536000")], typ="font/woff2")
-        if pfad == "/script.js":
-            return self.antwort(200, SKRIPT, [("Cache-Control", "max-age=86400")], typ="text/javascript; charset=utf-8")
-        if pfad not in SEITEN_PFADE:
-            return self.antwort(404, seite(tr("Not found"), f"<p>{tr('Not found')}.</p>"))
-        token, daten = self.sitzung()
+        if path.startswith("/icon/") and path.endswith(".svg") and path[6:-4] in SVG_ICONS:
+            return self.answer(200, SVG_ICONS[path[6:-4]], [("Cache-Control", "max-age=86400")], typ="image/svg+xml")
+        if path == "/style.css":
+            return self.answer(200, style_file()[0], [("Cache-Control", "max-age=86400")], typ="text/css; charset=utf-8")
+        if path.startswith("/fonts/") and path[7:] in FONT_FILES:
+            return self.answer(200, FONT_FILES[path[7:]], [("Cache-Control", "max-age=31536000")], typ="font/woff2")
+        if path == "/script.js":
+            return self.answer(200, SCRIPT, [("Cache-Control", "max-age=86400")], typ="text/javascript; charset=utf-8")
+        if path not in PAGES_PATHS:
+            return self.answer(404, page(tr("Not found"), f"<p>{tr('Not found')}.</p>"))
+        token, data = self.session()
         if not token:
-            vergessen = "forgot" in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, keep_blank_values=True)
-            return self.antwort(200, self.login_seite(modus="vergessen" if vergessen else "login"))
-        if (pfad == "/settings" or SEITEN[pfad][2]) and not self.ist_admin():
-            return self.weiter()
-        if pfad == "/settings":
+            forgot = "forgot" in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, keep_blank_values=True)
+            return self.answer(200, self.login_page(mode="forgot" if forgot else "login"))
+        if (path == "/settings" or PAGES[path][2]) and not self.is_admin():
+            return self.redirect()
+        if path == "/settings":
             # Alte Adressen (Lesezeichen, Links im Log) auf die neuen Seiten umleiten
-            teil = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("teil") or [""])[0]
-            return self.weiter(ziel=self.einstellungen_ziel(teil))
-        meldung, daten["meldung"] = daten.get("meldung"), ""
-        self.antwort(200, self.dashboard(pfad, meldung, daten))
+            part = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("part") or [""])[0]
+            return self.redirect(target=self.settings_target(part))
+        notice, data["notice"] = data.get("notice"), ""
+        self.answer(200, self.dashboard(path, notice, data))
 
-    def anfrage_post(self):
-        i18n.setzen("")
-        if not self.gleiche_herkunft():
-            return self.antwort(403, tr("Not allowed."), typ="text/plain; charset=utf-8")
+    def request_post(self):
+        i18n.put("")
+        if not self.same_origin():
+            return self.answer(403, tr("Not allowed."), typ="text/plain; charset=utf-8")
         if self.path == "/icons":
-            return self.icons_hochladen()  # Dateien, größer als die anderen Formulare
+            return self.icons_upload()  # Dateien, größer als die anderen Formulare
         # Nur Zahlen von 0 bis 20000 annehmen: Bei -1 würde read() sonst bis zum Ende der Verbindung lesen.
-        laenge = self.headers.get("Content-Length") or "0"
-        laenge = min(int(laenge), 20000) if laenge.isdigit() else 0
-        roh = urllib.parse.parse_qs(self.rfile.read(laenge).decode("utf-8", "replace"), keep_blank_values=True)
-        form = {k: v[0] for k, v in roh.items()}
+        length_val = self.headers.get("Content-Length") or "0"
+        length_val = min(int(length_val), 20000) if length_val.isdigit() else 0
+        raw = urllib.parse.parse_qs(self.rfile.read(length_val).decode("utf-8", "replace"), keep_blank_values=True)
+        form = {k: v[0] for k, v in raw.items()}
         if self.path == "/login":
             return self.login(form)
         if self.path == "/forgot":
-            return self.vergessen(form)
-        token, daten = self.sitzung()
+            return self.forgot(form)
+        token, data = self.session()
         if not token:
-            return self.weiter()
+            return self.redirect()
         if self.path == "/logout":
-            with SPERRE:
-                SITZUNGEN.pop(token, None)
-            sicher = "; Secure" if self.https else ""
-            return self.weiter([("Set-Cookie", f"sitzung=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/{sicher}")])
-        if self.konto.get("neues_passwort") and self.path not in ("/account", "/setup"):
-            return self.weiter()  # mit dem Start-Passwort geht erst mal nur: eigenes Passwort festlegen
-        if self.path == "/setup" and self.ist_admin():
-            daten["meldung"] = self.einrichtung_aendern(form, roh, daten)
-            return self.weiter(ziel="/")
+            with LOCK:
+                SESSIONS.pop(token, None)
+            safe = "; Secure" if self.https else ""
+            return self.redirect([("Set-Cookie", f"session=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/{safe}")])
+        if self.account.get("new_password") and self.path not in ("/account", "/setup"):
+            return self.redirect()  # mit dem Start-Passwort geht erst mal nur: eigenes Passwort festlegen
+        if self.path == "/setup" and self.is_admin():
+            data["notice"] = self.change_setup(form, raw, data)
+            return self.redirect(target="/")
         if self.path == "/action":
-            daten["meldung"] = self.aktion(form)
-        elif self.path == "/settings" and self.ist_admin():
-            daten["meldung"] = self.einstellungen_speichern(roh)
+            data["notice"] = self.action(form)
+        elif self.path == "/settings" and self.is_admin():
+            data["notice"] = self.store_settings(raw)
             # Auf den Seiten Funktionen bleibt die Kachel offen, die gerade gespeichert wurde.
             # Der Schalter allein klappt nichts auf, er springt nur zur Kachel.
-            teil = (roh.get("teil") or [""])[0]
-            schalter = teil == "schalten"
-            if schalter:
-                teil = (roh.get("was") or [""])[0]
-            ziel = self.zurueck()
+            part = (raw.get("part") or [""])[0]
+            toggle_switch = part == "toggle"
+            if toggle_switch:
+                part = (raw.get("op") or [""])[0]
+            target = self.back()
             # Hat es nicht geklappt, geht die Seitenleiste wieder auf, damit man die Eingaben nicht verliert.
-            leiste = (roh.get("leiste") or [""])[0]
-            if re.fullmatch(r"sl-[a-z]{2,20}", leiste) and self.fehlgeschlagen(daten["meldung"]):
-                ziel += ("&" if "?" in ziel else "?") + "offen=" + leiste
-            return self.weiter(ziel=ziel)
-        elif self.path == "/accounts" and self.ist_admin():
-            daten["meldung"] = self.konten_aendern(roh, daten)
-        elif self.path == "/groups" and self.ist_admin():
-            daten["meldung"], ziel = self.gruppen_aendern(roh)
-            return self.weiter(ziel=ziel)
-        elif self.path == "/channels" and self.ist_admin():
-            daten["meldung"], ziel = self.kanal_aendern(roh)
-            return self.weiter(ziel=ziel)
-        elif self.path == "/game-servers" and self.ist_admin():
-            daten["meldung"] = self.spieleserver_aendern(roh)
-            leiste = (roh.get("leiste") or [""])[0]
-            if re.fullmatch(r"sl-[a-z0-9]{2,20}", leiste) and self.fehlgeschlagen(daten["meldung"]):
-                ziel = self.zurueck()
-                return self.weiter(ziel=ziel + ("&" if "?" in ziel else "?") + "offen=" + leiste)
+            drawer = (raw.get("drawer") or [""])[0]
+            if re.fullmatch(r"sl-[a-z]{2,20}", drawer) and self.failed(data["notice"]):
+                target += ("&" if "?" in target else "?") + "open=" + drawer
+            return self.redirect(target=target)
+        elif self.path == "/accounts" and self.is_admin():
+            data["notice"] = self.change_accounts(raw, data)
+        elif self.path == "/groups" and self.is_admin():
+            data["notice"], target = self.change_groups(raw)
+            return self.redirect(target=target)
+        elif self.path == "/channels" and self.is_admin():
+            data["notice"], target = self.change_channel(raw)
+            return self.redirect(target=target)
+        elif self.path == "/game-servers" and self.is_admin():
+            data["notice"] = self.change_game_servers(raw)
+            drawer = (raw.get("drawer") or [""])[0]
+            if re.fullmatch(r"sl-[a-z0-9]{2,20}", drawer) and self.failed(data["notice"]):
+                target = self.back()
+                return self.redirect(target=target + ("&" if "?" in target else "?") + "open=" + drawer)
         elif self.path == "/game-servers/query":
             # Fragen des Assistenten (Serverliste, Adresse prüfen …): Antwort als JSON statt einer neuen Seite.
-            if not self.ist_admin():
-                return self.antwort(403, json.dumps({"ok": False, "text": tr("Admin only.")}), typ="application/json")
-            return self.antwort(200, json.dumps(self.spiele_abfrage(roh), ensure_ascii=False),
+            if not self.is_admin():
+                return self.answer(403, json.dumps({"ok": False, "text": tr("Admin only.")}), typ="application/json")
+            return self.answer(200, json.dumps(self.games_query(raw), ensure_ascii=False),
                                 typ="application/json; charset=utf-8")
         elif self.path == "/account":
-            daten["meldung"] = self.passwort_aendern(form, daten)
+            data["notice"] = self.change_password(form, data)
         elif self.path == "/color":
-            daten["meldung"] = self.farbe_aendern(form)
-        self.weiter(ziel=self.zurueck())
+            data["notice"] = self.change_color(form)
+        self.redirect(target=self.back())
 
     def login(self, form):
-        ip = self.besucher_ip()
+        ip = self.visitors_ip()
         name = form.get("name", "").strip()[:32]
         # Fehlversuche zählen pro Adresse und pro Kontoname, damit auch verteiltes Raten gebremst wird.
-        schluessel = (ip, "konto:" + name.lower())
+        keyname = (ip, "konto:" + name.lower())
         now = time.time()
-        with SPERRE:
-            if len(FEHLVERSUCHE) > 2000:
-                for alt in [k for k, v in FEHLVERSUCHE.items() if not v or now - v[-1] > 900]:
-                    del FEHLVERSUCHE[alt]
-            versuche = {k: [t for t in FEHLVERSUCHE.get(k, []) if now - t < 900] for k in schluessel}
-            FEHLVERSUCHE.update(versuche)
-        if len(versuche[ip]) >= 5 or len(versuche[schluessel[1]]) >= 10:
-            return self.antwort(429, self.login_seite(tr("Too many failed attempts. Please try again in 15 minutes."), name))
-        konto = self.anmelden_pruefen(name, form.get("passwort", ""))
-        if konto is None:
-            with SPERRE:
-                for k in schluessel:
-                    FEHLVERSUCHE.setdefault(k, []).append(now)
-                ip_zu, konto_zu = len(FEHLVERSUCHE[ip]) == 5, len(FEHLVERSUCHE[schluessel[1]]) == 10
+        with LOCK:
+            if len(FAILED_ATTEMPTS) > 2000:
+                for old in [k for k, v in FAILED_ATTEMPTS.items() if not v or now - v[-1] > 900]:
+                    del FAILED_ATTEMPTS[old]
+            attempts = {k: [t for t in FAILED_ATTEMPTS.get(k, []) if now - t < 900] for k in keyname}
+            FAILED_ATTEMPTS.update(attempts)
+        if len(attempts[ip]) >= 5 or len(attempts[keyname[1]]) >= 10:
+            return self.answer(429, self.login_page(tr("Too many failed attempts. Please try again in 15 minutes."), name))
+        account = self.check_login(name, form.get("password", ""))
+        if account is None:
+            with LOCK:
+                for k in keyname:
+                    FAILED_ATTEMPTS.setdefault(k, []).append(now)
+                ip_close, account_close = len(FAILED_ATTEMPTS[ip]) == 5, len(FAILED_ATTEMPTS[keyname[1]]) == 10
             # Fehlversuche in die Konsole, damit man merkt, wenn jemand Passwörter rät. Der Name kommt vom Besucher:
             # keine Steuerzeichen, sonst könnte er Zeilen in der Konsole vortäuschen. Nach der Sperre kommt nichts
             # mehr dazu, so bleibt die Konsole auch bei vielen Versuchen lesbar.
-            sauber = re.sub(r"[\x00-\x1f\x7f-\x9f]", "", name) or "(leer)"
-            log(tr_bot("Website: Sign-in as “{name}” from {ip} failed.", name=sauber, ip=ip))
-            if ip_zu or konto_zu:
+            clean = re.sub(r"[\x00-\x1f\x7f-\x9f]", "", name) or "(leer)"
+            log(tr_bot("Website: Sign-in as “{name}” from {ip} failed.", name=clean, ip=ip))
+            if ip_close or account_close:
                 # Auch unter Aktivität, die sehen alle Konten. Die Adresse deshalb nur in der Konsole.
-                wer = f"Adresse {ip}" if ip_zu else f"Konto „{sauber}“"
-                log(tr_bot("Website: {who} locked for 15 minutes.", who=wer))
-                ereignis(tr_bot("Website: Too many wrong passwords when signing in as “{account}”, locked for 15 "
-                                "minutes.", account=sauber), konsole=False)
+                who = f"Adresse {ip}" if ip_close else f"Konto „{clean}“"
+                log(tr_bot("Website: {who} locked for 15 minutes.", who=who))
+                event(tr_bot("Website: Too many wrong passwords when signing in as “{account}”, locked for 15 "
+                                "minutes.", account=clean), console=False)
             time.sleep(1)
-            return self.antwort(401, self.login_seite(tr("Wrong name or password."), name))
+            return self.answer(401, self.login_page(tr("Wrong name or password."), name))
         token = secrets.token_urlsafe(32)
-        with SPERRE:
-            for alt in [t for t, d in SITZUNGEN.items() if d["bis"] < now]:
-                del SITZUNGEN[alt]
-            SITZUNGEN[token] = {"bis": now + SITZUNG_STUNDEN * 3600, "meldung": "", "name": konto["name"],
-                                "stand": konto.get("stand", 0)}
-        log(tr_bot("Website: {name} signed in.", name=konto["name"]))
-        sicher = "; Secure" if self.https else ""
-        self.weiter([("Set-Cookie", f"sitzung={token}; HttpOnly; SameSite=Strict; Path=/; "
-                                    f"Max-Age={SITZUNG_STUNDEN * 3600}{sicher}")])
+        with LOCK:
+            for old in [t for t, d in SESSIONS.items() if d["until"] < now]:
+                del SESSIONS[old]
+            SESSIONS[token] = {"until": now + SESSION_HOURS * 3600, "notice": "", "name": account["name"],
+                                "snapshot": account.get("snapshot", 0)}
+        log(tr_bot("Website: {name} signed in.", name=account["name"]))
+        safe = "; Secure" if self.https else ""
+        self.redirect([("Set-Cookie", f"session={token}; HttpOnly; SameSite=Strict; Path=/; "
+                                    f"Max-Age={SESSION_HOURS * 3600}{safe}")])
 
-    def anmelden_pruefen(self, name, passwort):
+    def check_login(self, name, password):
         """Gibt das Konto zurück, wenn Name und Passwort (oder ein Einmal-Code aus der Konsole) stimmen, sonst None."""
-        w = self.bot.s["webseite"]
+        w = self.bot.s["website"]
         # Einmal-Code aus der Konsole: erste Anmeldung oder Passwort vergessen. Nur Eingaben, die wie ein Code aussehen,
         # zählen als Versuch, sonst würde ein vertipptes Passwort den Code aufbrauchen.
-        if sieht_wie_code(passwort) and einmal_code_offen():
-            ok, eintrag = einmal_code_einloesen(name, passwort)
+        if looks_like_code(password) and one_time_code_open():
+            ok, record = redeem_one_time_code(name, password)
             if ok:
-                erststart = eintrag.get("zweck") == "erststart"
-                with SPERRE:
-                    konto = self.finde_konto(eintrag["name"])
-                    if konto is None and erststart:
-                        konto = {"name": eintrag["name"], "rechte": [], "stand": 0, "admin": True}
-                        self.konten().append(konto)
-                    if konto is not None:
+                first_start = record.get("purpose") == "first_start"
+                with LOCK:
+                    account = self.find_account(record["name"])
+                    if account is None and first_start:
+                        account = {"name": record["name"], "permissions": [], "snapshot": 0, "admin": True}
+                        self.accounts().append(account)
+                    if account is not None:
                         # Neuer Stand meldet alle anderen Geräte ab. Ein Zufalls-Hash, bis das eigene Passwort steht.
-                        konto.update(hash=passwort_hash(secrets.token_urlsafe(24)), stand=konto.get("stand", 0) + 1,
-                                     neues_passwort=True)
+                        account.update(hash=password_hash(secrets.token_urlsafe(24)), snapshot=account.get("snapshot", 0) + 1,
+                                     new_password=True)
                         save_settings(self.bot.s)
-                if konto is not None:
-                    ereignis(tr_bot("Website: First sign-in with the one-time code.") if erststart else
+                if account is not None:
+                    event(tr_bot("Website: First sign-in with the one-time code.") if first_start else
                              tr_bot("Website: “{name}” signed in with a one-time code, all other devices are signed "
-                                    "out.", name=konto['name']))
-                    return konto
+                                    "out.", name=account['name']))
+                    return account
         admin_name = str(w.get("admin_name") or "admin")
-        klartext = str(w.get("passwort") or "")
+        plain_text = str(w.get("password") or "")
         # Ein Passwort in manage.json setzt das Passwort des Admins (erste Anmeldung oder Passwort vergessen).
         # Nach der ersten Anmeldung damit steht es nur noch als Hash drin.
-        if klartext and name.lower() == admin_name.lower() and hmac.compare_digest(passwort.encode(), klartext.encode()):
-            with SPERRE:
-                konto = self.finde_konto(admin_name)
-                if konto is None:
-                    konto = {"name": admin_name, "rechte": [], "stand": 0}
-                    self.konten().append(konto)
+        if plain_text and name.lower() == admin_name.lower() and hmac.compare_digest(password.encode(), plain_text.encode()):
+            with LOCK:
+                account = self.find_account(admin_name)
+                if account is None:
+                    account = {"name": admin_name, "permissions": [], "snapshot": 0}
+                    self.accounts().append(account)
                 # Das Start-Passwort stand in der Konsole: gleich nach der Anmeldung ein eigenes festlegen (Einrichtung).
-                konto.update(admin=True, hash=passwort_hash(passwort), stand=konto.get("stand", 0) + 1,
-                             neues_passwort=True)
-                w["passwort"] = ""
+                account.update(admin=True, hash=password_hash(password), snapshot=account.get("snapshot", 0) + 1,
+                             new_password=True)
+                w["password"] = ""
                 save_settings(self.bot.s)
             log(tr_bot("Admin password applied. It is now only stored encrypted in manage.json."))
-            return konto
-        with SPERRE:
-            konto = self.finde_konto(name)
-        if konto and passwort_pruefen(passwort, konto.get("hash")):
-            return konto
-        if not konto:
-            passwort_pruefen(passwort, BLIND_HASH)
+            return account
+        with LOCK:
+            account = self.find_account(name)
+        if account and check_password(password, account.get("hash")):
+            return account
+        if not account:
+            check_password(password, BLIND_HASH)
         return None
 
-    def aktion(self, form):
-        was = form.get("was")
-        recht = AKTION_RECHT.get(was)
-        if recht is None:
+    def action(self, form):
+        op = form.get("op")
+        permission = ACTION_PERMISSION.get(op)
+        if permission is None:
             return tr("Unknown action.")
-        if not self.darf(recht):
+        if not self.may(permission):
             return tr("You're not allowed to do that.")
-        wer = self.konto["name"]
-        befehle = {"server_start": "start", "server_neustart": "restart", "server_stopp": "stop"}
-        if was in befehle:
-            srv = next((s for s in self.bot.s["spieleserver"] if s.get("name") == form.get("server")), None)
+        who = self.account["name"]
+        commands = {"server_start": "start", "server_restart": "restart", "server_stop": "stop"}
+        if op in commands:
+            srv = next((s for s in self.bot.s["game_servers"] if s.get("name") == form.get("server")), None)
             if srv is None:
                 return tr("I don't know this game server.")
-            return self.bot.server_befehl(srv, befehle[was], von=wer)
+            return self.bot.server_command(srv, commands[op], source=who)
 
         q = self.bot.q
         if q is None:
             return tr("Not connected to the TS server.")
         name = form.get("name", "")
-        nachricht = form.get("text", "").strip()
+        message = form.get("text", "").strip()
         ids = {k: form.get(k, "") for k in ("clid", "cid", "sgid", "cldbid")}
-        gruppe = self.bot.gruppen.get(ids["sgid"], ids["sgid"])
-        stand = self.bot.stand or {}
+        group = self.bot.groups.get(ids["sgid"], ids["sgid"])
+        snapshot = self.bot.snapshot or {}
         try:
-            if was == "verschieben" and ids["clid"].isdigit() and ids["cid"].isdigit():
+            if op == "move" and ids["clid"].isdigit() and ids["cid"].isdigit():
                 q.cmd("clientmove", {"clid": ids["clid"], "cid": ids["cid"]})
                 text = f"{name} verschoben."
                 # Gleich richtig anzeigen, nicht erst nach der nächsten Runde des Bots.
-                for c in stand.get("clients", []):
+                for c in snapshot.get("clients", []):
                     if c["clid"] == ids["clid"]:
                         c["cid"] = ids["cid"]
-            elif was == "musikbot_holen":
-                m = self.bot.s["musikbot"]
-                musikbot = next((c for c in stand.get("clients", []) if self.bot.ist_musikbot(c)), None)
-                heimat = find_channel(stand.get("channels", []), m.get("heimat_channel"))
-                if musikbot is None:
+            elif op == "fetch_music_bot":
+                m = self.bot.s["music_bot"]
+                music_bot = next((c for c in snapshot.get("clients", []) if self.bot.is_music_bot(c)), None)
+                home = find_channel(snapshot.get("channels", []), m.get("home_channel"))
+                if music_bot is None:
                     return tr("The music bot is not on the server right now.")
-                if heimat is None:
-                    return tr("I can't find the home channel “{home_channel}”.", home_channel=m.get('heimat_channel'))
-                q.cmd("clientmove", {"clid": musikbot["clid"], "cid": heimat})
-                musikbot["cid"] = heimat
-                text = tr("Music bot brought back to {home_channel}.", home_channel=m.get('heimat_channel'))
-            elif was in ("gruppe_geben", "gruppe_nehmen") and self.gruppe_gesperrt(ids["sgid"]):
+                if home is None:
+                    return tr("I can't find the home channel “{home_channel}”.", home_channel=m.get('home_channel'))
+                q.cmd("clientmove", {"clid": music_bot["clid"], "cid": home})
+                music_bot["cid"] = home
+                text = tr("Music bot brought back to {home_channel}.", home_channel=m.get('home_channel'))
+            elif op in ("give_group", "take_group") and self.group_locked(ids["sgid"]):
                 # Auch hier prüfen, nicht nur im Menü: Ein Formular lässt sich von Hand nachbauen.
-                return self.gruppe_gesperrt(ids["sgid"])
-            elif was == "gruppe_geben" and ids["sgid"].isdigit() and ids["cldbid"].isdigit():
+                return self.group_locked(ids["sgid"])
+            elif op == "give_group" and ids["sgid"].isdigit() and ids["cldbid"].isdigit():
                 q.cmd("servergroupaddclient", {"sgid": ids["sgid"], "cldbid": ids["cldbid"]})
-                text = tr("{name} is now in the group {group}.", name=name, group=gruppe)
-                self.bot.gruppen_zeit = 0
+                text = tr("{name} is now in the group {group}.", name=name, group=group)
+                self.bot.groups_time = 0
                 # Gleich richtig anzeigen (z. B. „schon drin“ in der Liste zum „+“), nicht erst nach der nächsten Runde.
-                liste = (self.bot.gruppen_stand or {}).get("mitglieder", {}).setdefault(ids["sgid"], [])
-                if not any(str(m.get("cldbid")) == ids["cldbid"] for m in liste):
-                    liste.append({"cldbid": ids["cldbid"], "client_nickname": name})
-            elif was == "gruppe_nehmen" and ids["sgid"].isdigit() and ids["cldbid"].isdigit():
+                items = (self.bot.groups_state or {}).get("members", {}).setdefault(ids["sgid"], [])
+                if not any(str(m.get("cldbid")) == ids["cldbid"] for m in items):
+                    items.append({"cldbid": ids["cldbid"], "client_nickname": name})
+            elif op == "take_group" and ids["sgid"].isdigit() and ids["cldbid"].isdigit():
                 q.cmd("servergroupdelclient", {"sgid": ids["sgid"], "cldbid": ids["cldbid"]})
-                text = tr("{name} is no longer in the group {group}.", name=name, group=gruppe)
-                self.bot.gruppen_zeit = 0
-                liste = (self.bot.gruppen_stand or {}).get("mitglieder", {}).get(ids["sgid"])
-                if liste is not None:
-                    liste[:] = [m for m in liste if str(m.get("cldbid")) != ids["cldbid"]]
-            elif was in ("anstupsen", "anschreiben") and not nachricht:
+                text = tr("{name} is no longer in the group {group}.", name=name, group=group)
+                self.bot.groups_time = 0
+                items = (self.bot.groups_state or {}).get("members", {}).get(ids["sgid"])
+                if items is not None:
+                    items[:] = [m for m in items if str(m.get("cldbid")) != ids["cldbid"]]
+            elif op in ("poke", "message") and not message:
                 return tr("Please type a message first.")
-            elif was == "anstupsen" and ids["clid"].isdigit():
-                q.cmd("clientpoke", {"clid": ids["clid"], "msg": nachricht[:100]})  # TeamSpeak erlaubt hier nur 100 Zeichen
+            elif op == "poke" and ids["clid"].isdigit():
+                q.cmd("clientpoke", {"clid": ids["clid"], "msg": message[:100]})  # TeamSpeak erlaubt hier nur 100 Zeichen
                 text = f"{name} angestupst."
-            elif was == "anschreiben" and ids["clid"].isdigit():
-                q.cmd("sendtextmessage", {"targetmode": 1, "target": ids["clid"], "msg": nachricht[:1000]})
+            elif op == "message" and ids["clid"].isdigit():
+                q.cmd("sendtextmessage", {"targetmode": 1, "target": ids["clid"], "msg": message[:1000]})
                 text = tr("Message sent to {name}.", name=name)
-            elif was in ("kick_channel", "kick_server") and ids["clid"].isdigit():
+            elif op in ("kick_channel", "kick_server") and ids["clid"].isdigit():
                 # reasonid 4: aus dem Channel (landet im Standard-Channel), 5: vom Server
-                q.cmd("clientkick", {"clid": ids["clid"], "reasonid": 4 if was == "kick_channel" else 5})
-                text = tr("{name} kicked from the channel.", name=name) if was == "kick_channel" else tr("{name} kicked from the server.", name=name)
+                q.cmd("clientkick", {"clid": ids["clid"], "reasonid": 4 if op == "kick_channel" else 5})
+                text = tr("{name} kicked from the channel.", name=name) if op == "kick_channel" else tr("{name} kicked from the server.", name=name)
             else:
                 return tr("Unknown action.")
         except QueryError as err:
             return tr("That didn't work: {error}", error=err)
         except (OSError, ValueError) as err:
             return tr("TS server not reachable: {error}", error=err)
-        ereignis(tr_bot("Website ({name}): {content}", name=wer, content=text))
+        event(tr_bot("Website ({name}): {content}", name=who, content=text))
         return text
 
     # --- Seiten ---
 
-    def login_seite(self, fehler="", name="", modus="login"):
+    def login_page(self, error="", name="", mode="login"):
         """Anmelden, „Passwort vergessen“ (Code per TS-Nachricht oder Konsole) und „Code geschickt“."""
-        hinweis = f"<p class=err>{e(fehler)}</p>" if fehler else ""
-        kopf = f"{icon(logo(self.standard_farbe()))}"
-        ts_an = self.bot.s["sicherheit"].get("ts_reset", True)
-        konsole = "<p class=hint>" + tr("Type <code>reset-password</code> into the bot's console, the code shows up "
+        hint = f"<p class=err>{e(error)}</p>" if error else ""
+        head = f"{icon(logo(self.default_color()))}"
+        ts_on = self.bot.s["security"].get("ts_reset", True)
+        console = "<p class=hint>" + tr("Type <code>reset-password</code> into the bot's console, the code shows up "
                                         "below.") + "</p>"
-        if modus == "vergessen":
-            ts = (f"<form method=post action=/forgot class=lg-weg><b>{tr('By TeamSpeak message')}</b>"
+        if mode == "forgot":
+            ts = (f"<form method=post action=/forgot class=lg-gone><b>{tr('By TeamSpeak message')}</b>"
                   f"<small class=muted>{tr('Account is linked and you are online in TeamSpeak.')}</small>"
                   f"<input type=text name=name value='{e(name)}' placeholder='{tr('Name')}' aria-label='{tr('Name')}' "
                   f"autocomplete=username required autofocus><button class='btn primary wide'>{tr('Send code')}</button>"
-                  f"</form>" if ts_an else "")
-            inhalt = (f"<h1>{tr('Forgot password')}</h1><p class=muted>{tr('The code works once, for 15 minutes.')}</p>{ts}"
-                      f"<div class=lg-weg><b>{tr('From the bot’s console')}</b>{konsole}</div>"
-                      f"<a class='btn leise wide' href=/>{tr('Back to sign in')}</a>")
+                  f"</form>" if ts_on else "")
+            content = (f"<h1>{tr('Forgot password')}</h1><p class=muted>{tr('The code works once, for 15 minutes.')}</p>{ts}"
+                      f"<div class=lg-gone><b>{tr('From the bot’s console')}</b>{console}</div>"
+                      f"<a class='btn quiet wide' href=/>{tr('Back to sign in')}</a>")
         else:
-            gesendet = modus == "gesendet"
-            titel = tr("Enter code") if gesendet else tr("TS Admin")
-            unter = (tr("If the account is linked and you are online, you now have a message.") if gesendet else
+            sent = mode == "sent"
+            title = tr("Enter code") if sent else tr("TS Admin")
+            nested = (tr("If the account is linked and you are online, you now have a message.") if sent else
                      tr("Sign in with your account."))
-            feld = tr("Code from the message") if gesendet else tr("Password")
-            unten = (f"<a class='linkknopf' href=/?forgot>{tr('No message? Other way')}</a>" if gesendet else
+            field = tr("Code from the message") if sent else tr("Password")
+            bottom = (f"<a class='linkknopf' href=/?forgot>{tr('No message? Other way')}</a>" if sent else
                      f"<a class='linkknopf' href=/?forgot>{tr('Forgot password?')}</a>")
-            inhalt = (f"<h1>{titel}</h1><p class=muted>{unter}</p>"
+            content = (f"<h1>{title}</h1><p class=muted>{nested}</p>"
                       f"<form method=post action=/login><input type=text name=name value='{e(name)}' placeholder='{tr('Name')}' "
                       f"aria-label='{tr('Name')}' autocomplete=username required{'' if name else ' autofocus'}>"
-                      f"<input type={'text' if gesendet else 'password'} name=passwort placeholder='{feld}' aria-label='{feld}' "
-                      f"autocomplete={'one-time-code' if gesendet else 'current-password'} required{' autofocus' if name else ''}>"
-                      f"<button class=\"btn primary wide\">{tr('Sign in')}</button></form>{hinweis}<p class=lg-fuss>{unten}</p>")
-        return seite(tr("TS Admin"), f"<div class=login><div class='panel hl'>{kopf}{inhalt}</div></div>",
-                     farbe=self.standard_farbe())
+                      f"<input type={'text' if sent else 'password'} name=password placeholder='{field}' aria-label='{field}' "
+                      f"autocomplete={'one-time-code' if sent else 'current-password'} required{' autofocus' if name else ''}>"
+                      f"<button class=\"btn primary wide\">{tr('Sign in')}</button></form>{hint}<p class=lg-footer>{bottom}</p>")
+        return page(tr("TS Admin"), f"<div class=login><div class='panel hl'>{head}{content}</div></div>",
+                     color=self.default_color())
 
     @staticmethod
-    def einstellungen_ziel(teil):
+    def settings_target(part):
         """Wo ein Bereich der früheren Seite Einstellungen jetzt steht."""
-        if teil == "musikbot":
+        if part == "music_bot":
             return "/music-bot#f-musikbot"
-        if teil in ("afk", "begruessung", "raeume", "neue_channels"):
-            return f"/features?teil={teil}#f-{teil}"
-        return {"raenge": "/ranks", "twitch": "/twitch", "koeder": "/security", "ts_server": "/connection",
-                "bot_name": "/connection"}.get(teil, "/features")
+        if part in ("afk", "welcome", "rooms", "new_channels"):
+            return f"/features?part={part}#f-{part}"
+        return {"ranks": "/ranks", "twitch": "/twitch", "bait": "/security", "ts_server": "/connection",
+                "bot_name": "/connection"}.get(part, "/features")
 
-    def seitenleiste(self, pfad, daten):
+    def side_drawer(self, path, data):
         """Links: Logo, der TS-Server, das Menü in Gruppen (aufklappbar), unten Mein Konto und Abmelden."""
-        admin = self.ist_admin()
-        gruppen = []
-        for gruppe, ic, nur_admin, liste in MENUE:
-            if nur_admin and not admin:
+        admin = self.is_admin()
+        groups = []
+        for group, ic, admin_only, items in MENU:
+            if admin_only and not admin:
                 continue
-            liste = [x for x in liste if im_menue(x, admin)]
-            aktiv = any(x[0] == pfad for x in liste)
-            links = "".join(f"<a class='nav{' on' if p == pfad else ''}' href='{p}'{' aria-current=page' if p == pfad else ''}>"
-                            f"{li(i)}<span>{tr(text)}</span></a>" for p, i, text, *_ in liste)
-            marke = "<span class=badge>Admin</span>" if nur_admin else ""
-            gruppen.append(f"<details class='grp{' hat-aktiv' if aktiv else ''}' data-grp='{e(gruppe)}' open>"
-                           f"<summary>{li(ic)}<span>{tr(gruppe)}</span>{marke}{li('rechts', 'chev')}</summary>"
-                           f"<div class=kids>{links}</div></details>")
-        if daten:
-            menschen = sum(1 for c in daten["clients"] if self.bot.ist_mensch(c))
-            status = "<span class='dot good'></span>" + tr("connected · {n} online", n=menschen)
-            servername = daten["servername"]
+            items = [x for x in items if in_menu(x, admin)]
+            active = any(x[0] == path for x in items)
+            left = "".join(f"<a class='nav{' on' if p == path else ''}' href='{p}'{' aria-current=page' if p == path else ''}>"
+                            f"{li(i)}<span>{tr(text)}</span></a>" for p, i, text, *_ in items)
+            marke = "<span class=badge>Admin</span>" if admin_only else ""
+            groups.append(f"<details class='grp{' hat-aktiv' if active else ''}' data-grp='{e(group)}' open>"
+                           f"<summary>{li(ic)}<span>{tr(group)}</span>{marke}{li('right', 'chev')}</summary>"
+                           f"<div class=kids>{left}</div></details>")
+        if data:
+            humans = sum(1 for c in data["clients"] if self.bot.is_human(c))
+            status = "<span class='dot good'></span>" + tr("connected · {n} online", n=humans)
+            servername = data["servername"]
         else:
             status, servername = "<span class='dot bad'></span>" + tr("not connected"), "TS-Server"
-        buchstabe = next((ch for ch in servername if ch.isalnum()), "T").upper()
-        name = self.konto["name"]
-        ich = next((ch for ch in name if ch.isalnum()), "?").upper()
-        return (f"<aside class=side id=seitenleiste><a class=brand href=/>{icon(logo(self.farbe()))}<b>{tr('TS Admin')}</b></a>"
-                f"<div class=srv><span class=sq>{e(buchstabe)}</span><div><b>{e(servername)}</b><small>{status}</small></div></div>"
-                f"<nav aria-label='{tr('Menu')}'>{''.join(gruppen)}</nav>"
-                f"<div class=side-ende>"
-                f"<div class='me{' on' if pfad == '/account' else ''}'><a href=/account><span class='av weiss'>{e(ich)}</span>"
+        letter = next((ch for ch in servername if ch.isalnum()), "T").upper()
+        name = self.account["name"]
+        me = next((ch for ch in name if ch.isalnum()), "?").upper()
+        return (f"<aside class=side id=side_drawer><a class=brand href=/>{icon(logo(self.color()))}<b>{tr('TS Admin')}</b></a>"
+                f"<div class=srv><span class=sq>{e(letter)}</span><div><b>{e(servername)}</b><small>{status}</small></div></div>"
+                f"<nav aria-label='{tr('Menu')}'>{''.join(groups)}</nav>"
+                f"<div class=side-end>"
+                f"<div class='me{' on' if path == '/account' else ''}'><a href=/account><span class='av white'>{e(me)}</span>"
                 f"<span><b>{e(name)}</b><small>{tr('My account')} · {'Admin' if admin else tr('Friend')}</small></span></a>"
-                f"<form method=post action=/logout><button class=ibtn title='{tr('Sign out')}' aria-label='{tr('Sign out')}'>{li('raus')}"
+                f"<form method=post action=/logout><button class=ibtn title='{tr('Sign out')}' aria-label='{tr('Sign out')}'>{li('out')}"
                 f"</button></form></div></div></aside>")
 
-    def dashboard(self, pfad, meldung, sitzung):
-        daten = self.server_daten()
-        if self.ist_admin():
-            schritt = self.einrichtung_schritt()
-            if schritt:
-                return self.einrichtung_seite(schritt, meldung, sitzung)   # Einrichtung in 5 Schritten, eigene Seite
+    def dashboard(self, path, notice, session):
+        data = self.server_data()
+        if self.is_admin():
+            step = self.setup_step()
+            if step:
+                return self.setup_page(step, notice, session)   # Einrichtung in 5 Schritten, eigene Seite
         # Nach einem Einmal-Code (auch bei Freunden) zuerst ein eigenes Passwort festlegen.
-        einrichtung = (1, self.erstes_passwort_formular()) if self.konto.get("neues_passwort") else None
-        if einrichtung:
-            schritt, inhalt = einrichtung
-            titel, gruppe = tr("Own password"), tr("My account")
+        setup = (1, self.first_password_form()) if self.account.get("new_password") else None
+        if setup:
+            step, content = setup
+            title, group = tr("Own password"), tr("My account")
         else:
-            titel = tr(SEITEN[pfad][0])
-            gruppe = tr(menue_gruppe(pfad, self.ist_admin()))
-            teile = {"/": self.uebersicht, "/statistics": self.statistik_seite, "/activity": self.aktivitaet_seite,
-                     "/channels": self.channels_seite, "/groups": self.gruppen_seite, "/game-servers": self.spiele_seite,
-                     "/music-bot": self.musikbot_seite, "/features": self.funktionen_seite,
-                     "/ranks": self.raenge_seite, "/twitch": self.twitch_seite, "/security": self.sicherheit_seite,
-                     "/connection": self.verbindung_seite, "/components": self.bausteine_seite}
-            if pfad == "/accounts":
-                inhalt = self.konten_seite(sitzung)
-            elif pfad == "/account":
-                inhalt = self.konto_seite()
+            title = tr(PAGES[path][0])
+            group = tr(menu_group(path, self.is_admin()))
+            parts = {"/": self.overview, "/statistics": self.statistics_page, "/activity": self.activity_page,
+                     "/channels": self.channels_page, "/groups": self.groups_page, "/game-servers": self.games_page,
+                     "/music-bot": self.music_bot_page, "/features": self.features_page,
+                     "/ranks": self.ranks_page, "/twitch": self.twitch_page, "/security": self.security_page,
+                     "/connection": self.connection_page, "/components": self.components_page}
+            if path == "/accounts":
+                content = self.accounts_page(session)
+            elif path == "/account":
+                content = self.account_page()
             else:
-                inhalt = teile[pfad](daten)
-        jetzt = time.localtime()
-        datum = tr("{day}, {month} {date}", day=tr(WOCHENTAGE[jetzt.tm_wday])[:2], date=jetzt.tm_mday,
-                   month=tr(MONATE[jetzt.tm_mon - 1]))
-        live = (f"<span class=live><span class='dot good'></span>{tr('connected')}</span>" if daten else
+                content = parts[path](data)
+        now = time.localtime()
+        date = tr("{day}, {month} {date}", day=tr(WEEKDAYS[now.tm_wday])[:2], date=now.tm_mday,
+                   month=tr(MONTHS[now.tm_mon - 1]))
+        live = (f"<span class=live><span class='dot good'></span>{tr('connected')}</span>" if data else
                 f"<span class='live bad'><span class='dot bad'></span>{tr('not connected')}</span>")
-        kopf = (f"<header class=kopf><label for=menue class='ibtn mobil' aria-label='{tr('Open menu')}'>{li('menue')}</label>"
-                f"<div class=titel><span class=crumb>{e(gruppe)}</span><h1>{e(titel)}</h1></div>"
-                f"<div class=meta><span>{datum}</span>{live}</div></header>")
-        toast = f"<div class=toast role=status>{e(meldung)}</div>" if meldung else ""
+        head = (f"<header class=head><label for=menu class='ibtn mobile' aria-label='{tr('Open menu')}'>{li('menu')}</label>"
+                f"<div class=title><span class=crumb>{e(group)}</span><h1>{e(title)}</h1></div>"
+                f"<div class=meta><span>{date}</span>{live}</div></header>")
+        toast = f"<div class=toast role=status>{e(notice)}</div>" if notice else ""
         # Das Kästchen „menue“ klappt auf dem Handy die Seitenleiste auf, ganz ohne Skript.
-        return seite(f"{titel} · {tr('TS Admin')}",
-                     f"<input type=checkbox id=menue class=menue-an aria-hidden=true tabindex=-1>"
-                     f"<div class=app>{self.seitenleiste(pfad, daten)}<label for=menue class=menue-zu aria-hidden=true></label>"
-                     f"<main>{self.verbindung_hinweis()}{self.update_band()}{kopf}{inhalt}</main></div>{toast}", SKRIPT,
-                     farbe=self.farbe())
+        return page(f"{title} · {tr('TS Admin')}",
+                     f"<input type=checkbox id=menu class=menu-on aria-hidden=true tabindex=-1>"
+                     f"<div class=app>{self.side_drawer(path, data)}<label for=menu class=menu-close aria-hidden=true></label>"
+                     f"<main>{self.connection_hint()}{self.update_band()}{head}{content}</main></div>{toast}", SCRIPT,
+                     color=self.color())
 
-    def verbindung_hinweis(self):
+    def connection_hint(self):
         """Nach einer Minute ohne TS-Server ein Band oben: Vielleicht hat sich die interne Adresse geändert."""
-        v = self.bot.verbindung
-        if v["verbunden"] or time.time() - v["seit"] < 60 or (self.ist_admin() and self.einrichtung_schritt()):
+        v = self.bot.connection
+        if v["connected"] or time.time() - v["since"] < 60 or (self.is_admin() and self.setup_step()):
             return ""
-        if self.ist_admin():
-            weiter = tr("Did the internal address change? <a href='/connection'>Enter the new one under Admin → "
+        if self.is_admin():
+            proceed = tr("Did the internal address change? <a href='/connection'>Enter the new one under Admin → "
                         "Connection</a>.")
         else:
-            weiter = tr("Tell the admin, maybe the TS server's address changed.")
-        return (f"<div class=warnband>{tr('No connection to the TS server since {time}: {reason}', time=uhrzeit(v['seit']), reason=e(v['grund']))} "
-                f"{weiter}</div>")
+            proceed = tr("Tell the admin, maybe the TS server's address changed.")
+        return (f"<div class=warning_band>{tr('No connection to the TS server since {time}: {reason}', time=time_of_day(v['since']), reason=e(v['reason']))} "
+                f"{proceed}</div>")
 
-    def server_daten(self):
+    def server_data(self):
         """
         Die Seite fragt den TS-Server nicht selbst, sondern zeigt, was der Bot zuletzt geholt hat (höchstens
         ein paar Sekunden alt). Sonst würden viele Seitenaufrufe den Flood-Schutz des TS-Servers auslösen.
         """
-        stand, gruppen = self.bot.stand, self.bot.gruppen_stand
-        if not stand or not gruppen:
+        snapshot, groups = self.bot.snapshot, self.bot.groups_state
+        if not snapshot or not groups:
             return None
-        liste = gruppen["liste"]
-        return {"clients": stand["clients"], "channels": stand["channels"],
-                "gruppen": [g for g in liste if g.get("type") == "1"],  # 0 sind Vorlagen, 2 Query-Gruppen
-                "mitglieder": gruppen["mitglieder"],
-                "gruppen_namen": {g["sgid"]: g.get("name", "") for g in liste},
-                "servername": gruppen["servername"], "slots": gruppen["slots"]}
+        items = groups["items"]
+        return {"clients": snapshot["clients"], "channels": snapshot["channels"],
+                "groups": [g for g in items if g.get("type") == "1"],  # 0 sind Vorlagen, 2 Query-Gruppen
+                "members": groups["members"],
+                "groups_names": {g["sgid"]: g.get("name", "") for g in items},
+                "servername": groups["servername"], "slots": groups["slots"]}
 
-    def nicht_verbunden(self):
+    def not_connected(self):
         if self.bot.q is not None:
-            hinweis = tr("Connected, the first data is on its way. The page reloads by itself.")
+            hint = tr("Connected, the first data is on its way. The page reloads by itself.")
         else:
-            hinweis = tr("The bot keeps trying every 60 seconds. The console says what exactly is wrong.")
-            if self.ist_admin():
-                hinweis += " " + tr("You can change the TS server's address under Admin → Connection.")
+            hint = tr("The bot keeps trying every 60 seconds. The console says what exactly is wrong.")
+            if self.is_admin():
+                hint += " " + tr("You can change the TS server's address under Admin → Connection.")
         return (f"<section class=panel><div class=ph><h2>{tr('TS server not reachable')}</h2></div>"
-                f"<p class=muted>{hinweis}</p></section>")
+                f"<p class=muted>{hint}</p></section>")
 
     @staticmethod
-    def balken(anteil):
+    def bar(share):
         """Gepunktete Leiste für Anteile (z. B. Weg bis zum nächsten Rang)."""
-        return punkte_leiste(anteil)
+        return dots_drawer(share)
 
     @staticmethod
-    def pfade(channels):
+    def paths(channels):
         """Channel-ID -> Pfad wie „Bots/Musik“, so wie ihn manage.json versteht."""
-        nach_id = {c["cid"]: c for c in channels}
+        after_id = {c["cid"]: c for c in channels}
 
-        def pfad(c, tiefe=0):
-            eltern = nach_id.get(c.get("pid"))
+        def path(c, depth=0):
+            parent = after_id.get(c.get("pid"))
             name = c.get("channel_name", "")
-            return f"{pfad(eltern, tiefe + 1)}/{name}" if eltern and tiefe < 20 else name
-        return {c["cid"]: pfad(c) for c in channels if not ist_spacer(c.get("channel_name", ""))}
+            return f"{path(parent, depth + 1)}/{name}" if parent and depth < 20 else name
+        return {c["cid"]: path(c) for c in channels if not is_spacer(c.get("channel_name", ""))}
 
-    def hoechststand(self):
-        return max(self.bot.verlauf, key=lambda p: p[1], default=None)
+    def peak(self):
+        return max(self.bot.history, key=lambda p: p[1], default=None)
 
-    def rang_icons(self):
+    def rank_icons(self):
         """Servergruppen-ID jeder Rang-Gruppe -> ihr Abzeichen."""
-        return {str(st["sgid"]): self.bot.rang_bild(i) for i, st in enumerate(self.bot.s["raenge"].get("stufen") or [])
+        return {str(st["sgid"]): self.bot.rank_image(i) for i, st in enumerate(self.bot.s["ranks"].get("levels") or [])
                 if st.get("sgid")}
 
-    def gruppen_icon(self, sgid, name):
+    def groups_icon(self, sgid, name):
         """
         Ränge haben ihr eigenes Abzeichen. Alle anderen Gruppen ihr Icon aus dem TeamSpeak, wenn der Bot es hat
         (Bot → Ränge), sonst eins passend zum Namen.
         """
-        liste = (self.bot.gruppen_stand or {}).get("liste") or []
-        icon_id = next((g.get("iconid") for g in liste if g.get("sgid") == sgid), None)
-        return self.rang_icons().get(sgid) or ts_icon(icon_id) or icon_fuer(name, GRUPPEN_ICONS, "guest")
+        items = (self.bot.groups_state or {}).get("items") or []
+        icon_id = next((g.get("iconid") for g in items if g.get("sgid") == sgid), None)
+        return self.rank_icons().get(sgid) or ts_icon(icon_id) or icon_for(name, GROUPS_ICONS, "guest")
 
 
 def https_kontext():
@@ -749,18 +749,18 @@ def https_kontext():
     und legt es neben start.py. Es ist selbst ausgestellt: Der Browser warnt beim ersten Besuch einmal, verschlüsselt
     ist trotzdem. Den Fingerabdruck in der Konsole mit dem im Browser vergleichen, dann ist es sicher das eigene.
     """
-    zert = os.path.join(DATEN_ORDNER, "web_cert.pem")
-    schluessel = os.path.join(DATEN_ORDNER, "web_key.pem")
+    cert = os.path.join(DATA_FOLDER, "web_cert.pem")
+    keyname = os.path.join(DATA_FOLDER, "web_key.pem")
     try:
-        if not (os.path.exists(zert) and os.path.exists(schluessel)):
-            text_zert, text_schluessel, _ = zertifikat_erzeugen()
-            schreiben(schluessel, text_schluessel, geheim=True)
-            schreiben(zert, text_zert)
+        if not (os.path.exists(cert) and os.path.exists(keyname)):
+            text_cert, text_key, _ = generate_cert()
+            write(keyname, text_key, secret=True)
+            write(cert, text_cert)
             log(tr_bot("Certificate for https created (web_cert.pem and web_key.pem)."))
         kontext = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         kontext.minimum_version = ssl.TLSVersion.TLSv1_2
-        kontext.load_cert_chain(zert, schluessel)
-        return kontext, fingerabdruck_aus_datei(zert)
+        kontext.load_cert_chain(cert, keyname)
+        return kontext, fingerprint_from_file(cert)
     except (OSError, ValueError, IndexError, ssl.SSLError) as err:
         log(tr_bot("Certificate for https does not work ({error}).", error=err))
         return None, ""
@@ -768,37 +768,37 @@ def https_kontext():
 
 def web_port(settings):
     """Port der Webseite: HAMBOT_PORT, sonst SERVER_PORT (Pterodactyl), sonst webseite → port, sonst 8443."""
-    for quelle in (os.environ.get("HAMBOT_PORT"), os.environ.get("SERVER_PORT"), settings["webseite"].get("port"), 8443):
-        if str(quelle or "").strip().isdigit() and 0 < int(quelle) < 65536:
-            return int(quelle)
+    for source in (os.environ.get("HAMBOT_PORT"), os.environ.get("SERVER_PORT"), settings["website"].get("port"), 8443):
+        if str(source or "").strip().isdigit() and 0 < int(source) < 65536:
+            return int(source)
     return 8443
 
 
-def start_webseite(bot, settings):
+def start_website(bot, settings):
     """
     Startet die Webseite. Gibt ein Dict für den Block in der Konsole zurück: port, https, fingerabdruck, fehler.
     """
     port = web_port(settings)
-    Webseite.bot = bot
-    if settings["webseite"].get("https"):
-        kontext, fingerabdruck = https_kontext()
+    Website.bot = bot
+    if settings["website"].get("https"):
+        kontext, fingerprint = https_kontext()
         if kontext is None:
             # Ohne https keine Webseite: Passwörter und der API-Key dürfen nie unverschlüsselt durchs Netz.
-            return {"port": port, "https": True, "fingerabdruck": "",
-                    "fehler": tr("No certificate for https. Delete web_cert.pem and "
+            return {"port": port, "https": True, "fingerprint": "",
+                    "error": tr("No certificate for https. Delete web_cert.pem and "
                                  "web_key.pem and restart the bot, then it creates new ones.")}
         try:
-            server = WebServer((os.environ.get("HAMBOT_BIND") or "0.0.0.0", port), Webseite)
+            server = WebServer((os.environ.get("HAMBOT_BIND") or "0.0.0.0", port), Website)
         except OSError as err:
-            return {"port": port, "https": True, "fingerabdruck": fingerabdruck,
-                    "fehler": tr("Port {port} is in use or not allowed ({strerror}). Choose another port with "
+            return {"port": port, "https": True, "fingerprint": fingerprint,
+                    "error": tr("Port {port} is in use or not allowed ({strerror}). Choose another port with "
                                  "HAMBOT_PORT.", port=port, strerror=err.strerror or err)}
         # Der Handshake läuft erst im Thread der Anfrage, damit ein langsamer Besucher nicht alle aufhält.
         server.socket = kontext.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
-        Webseite.https = True
+        Website.https = True
     else:
         # "https": false ist nur zum Testen auf dem eigenen Rechner: dann nur von diesem Rechner aus erreichbar.
-        server = WebServer(("127.0.0.1", port), Webseite)
-        fingerabdruck = ""
+        server = WebServer(("127.0.0.1", port), Website)
+        fingerprint = ""
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    return {"port": port, "https": bool(settings["webseite"].get("https")), "fingerabdruck": fingerabdruck, "fehler": ""}
+    return {"port": port, "https": bool(settings["website"].get("https")), "fingerprint": fingerprint, "error": ""}

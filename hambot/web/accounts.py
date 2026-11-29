@@ -10,49 +10,50 @@ import secrets
 import threading
 import time
 
-from ..i18n import merken
+from ..i18n import mark
+from ..migrate import migrate
 
 
-SITZUNG_STUNDEN = 12
-SITZUNGEN = {}            # Cookie -> {"bis": Zeitpunkt, "meldung": Text, "name": Konto, "stand": Passwort-Stand}
-FEHLVERSUCHE = {}         # IP oder "konto:Name" -> [Zeitpunkte]
-SPERRE = threading.Lock()
+SESSION_HOURS = 12
+SESSIONS = {}            # Cookie -> {"bis": Zeitpunkt, "meldung": Text, "name": Konto, "stand": Passwort-Stand}
+FAILED_ATTEMPTS = {}         # IP oder "konto:Name" -> [Zeitpunkte]
+LOCK = threading.Lock()
 
 
 # Was Freunde dürfen, pro Konto per Häkchen. Der Admin darf alles, Einstellungen und Konten nur er.
-RECHTE = [("spiele_start", merken("Start and restart game servers")), ("spiele_stopp", merken("Stop game servers")),
-          ("musikbot", merken("Bring back the music bot")), ("leute", merken("Move, poke and message people")),
-          ("verwalten", merken("Change groups and kick people"))]
-AKTION_RECHT = {"server_start": "spiele_start", "server_neustart": "spiele_start", "server_stopp": "spiele_stopp",
-                "musikbot_holen": "musikbot", "verschieben": "leute", "anstupsen": "leute", "anschreiben": "leute",
-                "gruppe_geben": "verwalten", "gruppe_nehmen": "verwalten",
-                "kick_channel": "verwalten", "kick_server": "verwalten"}
+PERMISSIONS = [("games_start", mark("Start and restart game servers")), ("games_stop", mark("Stop game servers")),
+          ("music_bot", mark("Bring back the music bot")), ("crowd", mark("Move, poke and message people")),
+          ("manage", mark("Change groups and kick people"))]
+ACTION_PERMISSION = {"server_start": "games_start", "server_restart": "games_start", "server_stop": "games_stop",
+                "fetch_music_bot": "music_bot", "move": "crowd", "poke": "crowd", "message": "crowd",
+                "give_group": "manage", "take_group": "manage",
+                "kick_channel": "manage", "kick_server": "manage"}
 
 # Passwörter stehen nur als Hash in manage.json (PBKDF2, absichtlich langsam gegen Durchprobieren).
-HASH_RUNDEN = 300000
+HASH_CYCLES = 300000
 # Für Start-Passwörter: ohne Zeichen, die man leicht verwechselt (0/O, 1/l/I)
-PASSWORT_ZEICHEN = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-KONTO_NAME = re.compile(r"[A-Za-z0-9ÄÖÜäöüß _.-]{3,32}")
+PASSWORD_CHARS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+ACCOUNT_NAME = re.compile(r"[A-Za-z0-9ÄÖÜäöüß _.-]{3,32}")
 
 
-def passwort_hash(passwort):
-    salz = secrets.token_bytes(16)
-    wert = hashlib.pbkdf2_hmac("sha256", passwort.encode(), salz, HASH_RUNDEN)
-    return f"pbkdf2_sha256${HASH_RUNDEN}${base64.b64encode(salz).decode()}${base64.b64encode(wert).decode()}"
+def password_hash(password):
+    salt = secrets.token_bytes(16)
+    value = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, HASH_CYCLES)
+    return f"pbkdf2_sha256${HASH_CYCLES}${base64.b64encode(salt).decode()}${base64.b64encode(value).decode()}"
 
 
-def passwort_pruefen(passwort, gespeichert):
+def check_password(password, saved):
     try:
-        art, runden, salz, wert = str(gespeichert).split("$")
-        neu = hashlib.pbkdf2_hmac("sha256", passwort.encode(), base64.b64decode(salz), int(runden))
-        return art == "pbkdf2_sha256" and hmac.compare_digest(neu, base64.b64decode(wert))
+        kind, cycles, salt, value = str(saved).split("$")
+        new = hashlib.pbkdf2_hmac("sha256", password.encode(), base64.b64decode(salt), int(cycles))
+        return kind == "pbkdf2_sha256" and hmac.compare_digest(new, base64.b64decode(value))
     except ValueError:
         return False
 
 
 # Für unbekannte Namen wird gegen diesen Hash geprüft, damit die Antwort gleich lange dauert und
 # man nicht an der Zeit erkennt, welche Namen es gibt.
-BLIND_HASH = passwort_hash(secrets.token_urlsafe(16))
+BLIND_HASH = password_hash(secrets.token_urlsafe(16))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -61,67 +62,70 @@ BLIND_HASH = passwort_hash(secrets.token_urlsafe(16))
 # Ein Code gilt einmal, bis zu seinem Ablauf und höchstens für CODE_VERSUCHE falsche Eingaben.
 # ---------------------------------------------------------------------------------------------
 
-CODE_ZEICHEN = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # ohne 0/O und 1/I, gut abzutippen
-CODE_VERSUCHE = 5
+CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # ohne 0/O und 1/I, gut abzutippen
+CODE_ATTEMPTS = 5
 
 
-def _code_datei():
-    from ..common import DATEN_ORDNER
-    return os.path.join(DATEN_ORDNER, "one_time_code.json")
+def code_file():
+    from ..common import DATA_FOLDER
+    return os.path.join(DATA_FOLDER, "one_time_code.json")
 
 
 def _code_hash(code):
-    sauber = "".join(z for z in str(code).upper() if z.isalnum())
-    return hashlib.sha256(("hambot-einmal:" + sauber).encode()).hexdigest()
+    clean = "".join(z for z in str(code).upper() if z.isalnum())
+    return hashlib.sha256(("hambot-einmal:" + clean).encode()).hexdigest()
 
 
-def einmal_code_erzeugen(name, zweck, minuten, gruppen=3):
+def generate_one_time_code(name, purpose, minutes, groups=3):
     """Neuer Code für das Konto name (ersetzt einen alten). Gibt den Code zurück, z. B. „7K4P-M2QX-9TRB“."""
-    from ..common import nur_fuer_mich
-    code = "-".join("".join(secrets.choice(CODE_ZEICHEN) for _ in range(4)) for _ in range(gruppen))
-    with SPERRE, nur_fuer_mich(_code_datei()) as f:
-        json.dump({"name": str(name), "zweck": zweck, "hash": _code_hash(code), "bis": time.time() + minuten * 60,
-                   "fehler": 0}, f)
+    from ..common import only_for_me
+    code = "-".join("".join(secrets.choice(CODE_CHARS) for _ in range(4)) for _ in range(groups))
+    with LOCK, only_for_me(code_file()) as f:
+        json.dump({"name": str(name), "purpose": purpose, "hash": _code_hash(code), "until": time.time() + minutes * 60,
+                   "error": 0}, f)
     return code
 
 
-def einmal_code_offen():
+def one_time_code_open():
     """Der gültige Code-Eintrag (ohne den Code) oder None."""
     try:
-        with open(_code_datei(), encoding="utf-8") as f:
-            eintrag = json.load(f)
+        with open(code_file(), encoding="utf-8") as f:
+            record = json.load(f)
     except (OSError, ValueError):
         return None
-    if eintrag.get("bis", 0) < time.time() or eintrag.get("fehler", 0) >= CODE_VERSUCHE:
+    if not isinstance(record, dict):
         return None
-    return eintrag
+    migrate(record)   # code file from before 1.0.1 (German names)
+    if record.get("until", 0) < time.time() or record.get("error", 0) >= CODE_ATTEMPTS:
+        return None
+    return record
 
 
-def einmal_code_einloesen(name, code):
+def redeem_one_time_code(name, code):
     """
     True, wenn der Code für dieses Konto stimmt. Dann ist er verbraucht. Ein falscher Code zählt als Fehlversuch,
     nach CODE_VERSUCHE gilt er nicht mehr. Gibt (ok, eintrag) zurück.
     """
-    from ..common import nur_fuer_mich
-    eintrag = einmal_code_offen()
-    if not eintrag or str(eintrag.get("name", "")).lower() != str(name).strip().lower():
+    from ..common import only_for_me
+    record = one_time_code_open()
+    if not record or str(record.get("name", "")).lower() != str(name).strip().lower():
         return False, None
-    ok = hmac.compare_digest(eintrag["hash"], _code_hash(code))
-    with SPERRE:
+    ok = hmac.compare_digest(record["hash"], _code_hash(code))
+    with LOCK:
         if ok:
             try:
-                os.remove(_code_datei())
+                os.remove(code_file())
             except OSError:
                 pass
         else:
-            eintrag["fehler"] = eintrag.get("fehler", 0) + 1
-            with nur_fuer_mich(_code_datei()) as f:
-                json.dump(eintrag, f)
-    return ok, eintrag
+            record["error"] = record.get("error", 0) + 1
+            with only_for_me(code_file()) as f:
+                json.dump(record, f)
+    return ok, record
 
 
-CODE_MUSTER = re.compile(r"[A-Za-z2-9]{4}(-[A-Za-z2-9]{4}){1,2}")
+CODE_PATTERN = re.compile(r"[A-Za-z2-9]{4}(-[A-Za-z2-9]{4}){1,2}")
 
 
-def sieht_wie_code(text):
-    return bool(CODE_MUSTER.fullmatch(str(text or "").strip()))
+def looks_like_code(text):
+    return bool(CODE_PATTERN.fullmatch(str(text or "").strip()))

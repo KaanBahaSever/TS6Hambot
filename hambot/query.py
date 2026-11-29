@@ -22,15 +22,15 @@ class QueryError(Exception):
         self.code = code
 
 
-class FalscherFingerabdruck(ssl.SSLError):
+class WrongFingerprint(ssl.SSLError):
     """Der TS-Server zeigt ein anderes Zertifikat als das angepinnte. Der API-Key wurde nicht geschickt."""
 
-    def __init__(self, gesehen):
-        super().__init__(tr_bot("Fingerprint does not match, the server shows {seen}", seen=gesehen))
-        self.gesehen = gesehen
+    def __init__(self, seen):
+        super().__init__(tr_bot("Fingerprint does not match, the server shows {seen}", seen=seen))
+        self.seen = seen
 
 
-def fingerabdruck_normal(text):
+def fingerprint_normal(text):
     """„ab:cd…“, „ABCD…“ oder mit Leerzeichen → „AB:CD:…“ (64 Hex-Zeichen), sonst ""."""
     hexa = "".join(z for z in str(text or "") if not z.isspace() and z != ":").upper()
     if len(hexa) != 64 or any(z not in "0123456789ABCDEF" for z in hexa):
@@ -48,26 +48,26 @@ def _tls_kontext():
     return kontext
 
 
-class _AngepinnteVerbindung(http.client.HTTPSConnection):
+class _PinnedConnection(http.client.HTTPSConnection):
     """https-Verbindung, die vor der ersten Anfrage den Fingerabdruck des Zertifikats prüft."""
 
-    def __init__(self, host, port, fingerabdruck, timeout):
+    def __init__(self, host, port, fingerprint, timeout):
         super().__init__(host, port, timeout=timeout, context=_tls_kontext())
-        self.fingerabdruck = fingerabdruck
+        self.fingerprint = fingerprint
 
     def connect(self):
         super().connect()
-        gesehen = fingerabdruck_normal(hashlib.sha256(self.sock.getpeercert(binary_form=True)).hexdigest())
-        if not hmac.compare_digest(gesehen, self.fingerabdruck):
+        seen = fingerprint_normal(hashlib.sha256(self.sock.getpeercert(binary_form=True)).hexdigest())
+        if not hmac.compare_digest(seen, self.fingerprint):
             self.close()
-            raise FalscherFingerabdruck(gesehen)
+            raise WrongFingerprint(seen)
 
 
-def server_fingerabdruck(host, port, timeout=10):
+def server_fingerprint(host, port, timeout=10):
     """Fingerabdruck (SHA-256) des Zertifikats, das der TS-Server zeigt. Schickt nichts außer dem TLS-Handshake."""
-    with socket.create_connection((host, int(port)), timeout=timeout) as roh:
-        with _tls_kontext().wrap_socket(roh) as s:
-            return fingerabdruck_normal(hashlib.sha256(s.getpeercert(binary_form=True)).hexdigest())
+    with socket.create_connection((host, int(port)), timeout=timeout) as raw:
+        with _tls_kontext().wrap_socket(raw) as s:
+            return fingerprint_normal(hashlib.sha256(s.getpeercert(binary_form=True)).hexdigest())
 
 
 class Query:
@@ -76,56 +76,56 @@ class Query:
     # Der TS-Server sperrt Adressen, die zu viele Befehle kurz hintereinander schicken (Flood-Schutz).
     # Deshalb liegt zwischen zwei Befehlen immer mindestens dieser Abstand, auch wenn Bot und Webseite
     # gleichzeitig etwas wollen.
-    ABSTAND = 0.5
-    ABSTAND_HOECHSTENS = 2.0  # meldet der TS-Server trotzdem zu viele Anfragen, verdoppelt sich ABSTAND bis hierhin
-    _takt = threading.Lock()
-    _letzter = 0.0
+    GAP = 0.5
+    GAP_MAX = 2.0  # meldet der TS-Server trotzdem zu viele Anfragen, verdoppelt sich ABSTAND bis hierhin
+    _tick = threading.Lock()
+    _last = 0.0
     # Vorrang: Solange ein Thread in Query.vorrang() ist (die Falle), warten die anderen (Gruppen holen, Spieleserver,
     # Twitch, Webseite) mit neuen Befehlen. Der Abstand gegen den Flood-Schutz bleibt, nur die Reihenfolge ändert sich.
-    _vorrang = threading.Condition()
-    _eilig = None   # Thread, der gerade Vorrang hat
+    _priority = threading.Condition()
+    _urgent = None   # Thread, der gerade Vorrang hat
 
     @classmethod
     @contextlib.contextmanager
-    def vorrang(cls):
-        with cls._vorrang:
-            cls._eilig = threading.get_ident()
+    def priority(cls):
+        with cls._priority:
+            cls._urgent = threading.get_ident()
         try:
             yield
         finally:
-            with cls._vorrang:
-                cls._eilig = None
-                cls._vorrang.notify_all()
+            with cls._priority:
+                cls._urgent = None
+                cls._priority.notify_all()
 
-    def __init__(self, host, port, api_key, server_id, https=True, fingerabdruck=""):
+    def __init__(self, host, port, api_key, server_id, https=True, fingerprint=""):
         self.host = host
         self.port = port
         self.api_key = api_key
         self.server_id = server_id
         self.https = https
-        self.fingerabdruck = fingerabdruck_normal(fingerabdruck)
+        self.fingerprint = fingerprint_normal(fingerprint)
 
     def __str__(self):
         return f"{self.host}:{self.port}"
 
-    def _verbindung(self):
+    def _connection(self):
         if not self.https:
             return http.client.HTTPConnection(self.host, self.port, timeout=10)
-        if not self.fingerabdruck:
+        if not self.fingerprint:
             # Ohne gemerkten Fingerabdruck wäre nicht sicher, dass am anderen Ende der eigene TS-Server sitzt.
             # Dann geht der API-Key gar nicht erst raus.
-            raise FalscherFingerabdruck("")
-        return _AngepinnteVerbindung(self.host, self.port, self.fingerabdruck, timeout=10)
+            raise WrongFingerprint("")
+        return _PinnedConnection(self.host, self.port, self.fingerprint, timeout=10)
 
     def cmd(self, command, params=None, flags=(), server=True):
-        with Query._vorrang:
-            ich = threading.get_ident()
-            Query._vorrang.wait_for(lambda: Query._eilig in (None, ich), timeout=15)
-        with Query._takt:
-            warten = Query._letzter + self.ABSTAND - time.monotonic()
-            if warten > 0:
-                time.sleep(warten)
-            Query._letzter = time.monotonic()
+        with Query._priority:
+            me = threading.get_ident()
+            Query._priority.wait_for(lambda: Query._urgent in (None, me), timeout=15)
+        with Query._tick:
+            wait = Query._last + self.GAP - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            Query._last = time.monotonic()
         path = f"/{self.server_id}/{command}" if server else f"/{command}"
         parts = []
         if params:
@@ -133,10 +133,10 @@ class Query:
         parts += flags
         if parts:
             path += "?" + "&".join(parts)
-        verbindung = self._verbindung()
+        conn = self._connection()
         try:
-            verbindung.request("GET", path, headers={"x-api-key": self.api_key, "User-Agent": "ts6-manage-bot"})
-            resp = verbindung.getresponse()
+            conn.request("GET", path, headers={"x-api-key": self.api_key, "User-Agent": "ts6-manage-bot"})
+            resp = conn.getresponse()
             try:
                 data = json.load(resp)
             except ValueError:
@@ -144,18 +144,18 @@ class Query:
                     raise QueryError(resp.status, resp.reason) from None
                 raise
         finally:
-            verbindung.close()
+            conn.close()
         status = data.get("status") or {}
         code = int(status.get("code") or 0)
         if code == 1281:  # "database empty result set": leere Liste, kein echter Fehler
             return []
-        if code == 524 and Query.ABSTAND < self.ABSTAND_HOECHSTENS:
+        if code == 524 and Query.GAP < self.GAP_MAX:
             # „client is flooding“: Dieser TS-Server ist strenger. Ab jetzt für alle Befehle mehr Abstand.
-            Query.ABSTAND = min(self.ABSTAND_HOECHSTENS, Query.ABSTAND * 2)
+            Query.GAP = min(self.GAP_MAX, Query.GAP * 2)
             log(tr_bot("The TS server reports too many requests. From now on the bot sends commands at most every "
-                       "{gap} seconds.", gap=format(Query.ABSTAND, 'g')))
+                       "{gap} seconds.", gap=format(Query.GAP, 'g')))
         if code:
-            raise QueryError(code, status.get("message") or "unbekannt")
+            raise QueryError(code, status.get("message") or "unknown")
         body = data.get("body")
         if isinstance(body, list):
             return body
@@ -168,12 +168,12 @@ class Query:
             return None
         except QueryError as e:
             return tr_bot("The TS server answers but refuses: {error}. Is the API key right?", error=e)
-        except FalscherFingerabdruck as e:
-            if not self.fingerabdruck:
+        except WrongFingerprint as e:
+            if not self.fingerprint:
                 return tr_bot("The certificate fingerprint is missing (Admin → Connection).")
             return (tr_bot("The TS server's certificate has a different fingerprint ({seen}) than the saved one. The "
                            "API key was not sent. If the TS server got a new certificate, enter the new fingerprint "
-                           "from its console under Admin → Connection.", seen=e.gesehen))
+                           "from its console under Admin → Connection.", seen=e.seen))
         except (OSError, ValueError, http.client.HTTPException) as e:
             if isinstance(e, ssl.SSLError) and "WRONG_VERSION_NUMBER" in str(e).upper():
                 return tr_bot("The TS server does not speak https on this port. Turn on the Web Query with https on "
@@ -193,7 +193,7 @@ class Query:
             return f"Fehler: {e}"
 
 
-def absender_ip(host, port):
+def sender_ip(host, port):
     """
     Mit welcher eigenen Adresse der Bot beim TS-Server ankommt (für query_ip_allowlist.txt des TS-Servers). Ein
     UDP-Socket „verbindet“ sich nur zum Schein, es geht kein Paket raus. None, wenn es nicht geht.
@@ -252,46 +252,46 @@ def find_server(settings):
     port = int(settings["webquery_port"])
     key = str(settings["api_key"]).strip()
     sid = int(settings["server_id"])
-    host = str(settings["ts_adresse"]).strip()
+    host = str(settings["ts_address"]).strip()
     if not host or not key:
         # Noch nicht eingerichtet: Das sagt schon der Start, nicht jede Minute neu in die Konsole schreiben.
-        fehlt = tr_bot("Address and API key") if not host and not key else ("Adresse" if not host else "API-Key")
-        return None, tr_bot("Not set up yet: {missing} is missing (dashboard: Admin → Connection).", missing=fehlt)
+        missing = tr_bot("Address and API key") if not host and not key else ("Adresse" if not host else "API-Key")
+        return None, tr_bot("Not set up yet: {missing} is missing (dashboard: Admin → Connection).", missing=missing)
     https = settings.get("webquery_https") is not False
-    query = Query(host, port, key, sid, https, settings.get("webquery_fingerabdruck") or "")
-    grund = query.check()
-    if grund is None:
+    query = Query(host, port, key, sid, https, settings.get("webquery_fingerprint") or "")
+    reason = query.check()
+    if reason is None:
         return query, None
-    log(tr_bot("TS server at {host}:{port} not reachable: {reason}", host=host, port=port, reason=grund))
-    return None, grund
+    log(tr_bot("TS server at {host}:{port} not reachable: {reason}", host=host, port=port, reason=reason))
+    return None, reason
 
 
-def geduldig(q, befehl, werte=None, flags=()):
+def patient(q, command, values=None, flags=()):
     """
     Für lange Reihen von Befehlen (Rechte laden): vor jedem Befehl eine Sekunde Pause. Meldet der TS-Server trotzdem zu
     viele Anfragen (Fehler 524), wartet es eine Weile und versucht es noch einmal, höchstens dreimal.
     """
-    for versuch in range(4):
-        time.sleep(1 if versuch == 0 else 20)
+    for attempt in range(4):
+        time.sleep(1 if attempt == 0 else 20)
         try:
-            return q.cmd(befehl, werte, flags=flags)
+            return q.cmd(command, values, flags=flags)
         except QueryError as err:
-            if err.code != 524 or versuch == 3:
+            if err.code != 524 or attempt == 3:
                 raise
-            log(tr_bot("The TS server reports too many requests, {command} will be repeated in 20 seconds.", command=befehl))
+            log(tr_bot("The TS server reports too many requests, {command} will be repeated in 20 seconds.", command=command))
 
 
-def neue_gruppen_id(q, art, antwort, name):
+def new_groups_id(q, kind, answer, name):
     """
     ID einer eben angelegten oder kopierten Gruppe (art "server" oder "channel"). TS6 schickt sie bei *groupadd und
     *groupcopy nicht immer mit, angelegt ist die Gruppe trotzdem: dann über ihren Namen in der Gruppenliste suchen.
     Gibt "" zurück, wenn sie auch dort nicht steht.
     """
-    feld = "sgid" if art == "server" else "cgid"
-    gid = str((antwort or [{}])[0].get(feld) or "")
+    field = "sgid" if kind == "server" else "cgid"
+    gid = str((answer or [{}])[0].get(field) or "")
     if gid.isdigit():
         return gid
     time.sleep(1)
     # Nur normale Gruppen (type 1), Vorlagen und Query-Gruppen können gleich heißen
-    return next((str(g[feld]) for g in q.cmd(f"{art}grouplist")
+    return next((str(g[field]) for g in q.cmd(f"{kind}grouplist")
                  if g.get("name") == name and str(g.get("type", "1")) == "1"), "")

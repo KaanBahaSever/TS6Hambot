@@ -34,9 +34,9 @@ def read_varint(f):
     raise ValueError(tr_bot("invalid answer"))
 
 
-def minecraft_status(adresse):
+def minecraft_status(address):
     """Gibt (online, max) zurück, oder wirft OSError/ValueError, wenn der Server nicht antwortet."""
-    host, _, port = adresse.strip().rpartition(":")
+    host, _, port = address.strip().rpartition(":")
     if not host:
         host, port = port, "25565"
     port = int(port)
@@ -60,9 +60,9 @@ def minecraft_status(adresse):
 A2S_INFO = b"\xFF\xFF\xFF\xFFTSource Engine Query\x00"
 
 
-def steam_status(adresse):
+def steam_status(address):
     """Gibt (online, max) zurück, oder wirft OSError/ValueError, wenn der Server nicht antwortet."""
-    host, _, port = adresse.strip().rpartition(":")
+    host, _, port = address.strip().rpartition(":")
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.settimeout(3)
         s.sendto(A2S_INFO, (host, int(port)))
@@ -88,8 +88,8 @@ def scan_steam(port):
                 s.sendto(A2S_INFO, (candidate, port))
             except OSError:
                 pass
-        ende = time.time() + 2
-        while time.time() < ende:
+        end = time.time() + 2
+        while time.time() < end:
             try:
                 data, addr = s.recvfrom(4096)
             except OSError:  # Zeitüberschreitung oder "nicht erreichbar" von einer anderen Adresse
@@ -110,19 +110,19 @@ def scan_minecraft(port):
 
 
 # Spiel -> (Abfrage, Suche im internen Netz). "anderes": keine Spielerzahl, ob er läuft, sagt Panel oder Skript.
-SPIELE = {
+GAMES = {
     "minecraft": (minecraft_status, scan_minecraft),
     "steam": (steam_status, scan_steam),
 }
-SPIEL_ARTEN = ("steam", "minecraft", "anderes")
-ZUSTAENDE = ("running", "starting", "stopping", "offline")
+GAME_KINDS = ("steam", "minecraft", "other")
+CONDITIONS = ("running", "starting", "stopping", "offline")
 
 
 # ---------------------------------------------------------------------------------------------
 # Steuerung: Panel (Kinetic, Pterodactyl, Pelican) oder eigenes Skript
 # ---------------------------------------------------------------------------------------------
 
-class _OhneUmleitung(urllib.request.HTTPRedirectHandler):
+class _WithoutRedirect(urllib.request.HTTPRedirectHandler):
     """
     Keiner Umleitung folgen: Sonst ginge der Schlüssel im Kopf Authorization mit an die neue Adresse, und die könnte
     eine ganz andere sein. Eine Umleitung endet so als Fehler (HTTPError 30x).
@@ -131,23 +131,23 @@ class _OhneUmleitung(urllib.request.HTTPRedirectHandler):
         return None
 
 
-OEFFNER = urllib.request.build_opener(_OhneUmleitung)
+OPENER = urllib.request.build_opener(_WithoutRedirect)
 
 
-def anfrage(url, schluessel, method="GET", data=None, groesse=1_000_000):
+def send_request(url, key, method="GET", data=None, size=1_000_000):
     """JSON an eine https-Adresse schicken (Schlüssel als Bearer-Token) und die Antwort als JSON zurückgeben."""
     if not str(url).lower().startswith("https://"):
         raise ValueError(tr_bot("https addresses only"))
     req = urllib.request.Request(
         url, method=method, data=json.dumps(data).encode() if data is not None else None,
-        headers={"Authorization": f"Bearer {schluessel}", "Accept": "application/json",
+        headers={"Authorization": f"Bearer {key}", "Accept": "application/json",
                  "Content-Type": "application/json", "User-Agent": "ts6-manage-bot"})
-    with OEFFNER.open(req, timeout=15) as resp:
-        body = resp.read(groesse)
+    with OPENER.open(req, timeout=15) as resp:
+        body = resp.read(size)
     return json.loads(body) if body.strip() else {}
 
 
-def adresse_ok(text):
+def address_ok(text):
     return bool(re.fullmatch(r"[A-Za-z0-9.:-]{1,100}", text or ""))
 
 
@@ -162,73 +162,76 @@ class Panel:
         self.api_key = api_key
 
     def request(self, method, path, data=None):
-        return anfrage(self.api_url + path, self.api_key, method, data)
+        return send_request(self.api_url + path, self.api_key, method, data)
 
-    def zustand(self, server_id):
+    def condition(self, server_id):
         """running, starting, stopping oder offline"""
         data = self.request("GET", f"/api/client/servers/{server_id}/resources")
         # Normal steckt der Zustand in {"attributes": {"current_state": ...}}; zur Sicherheit auch flach.
-        for teil in (data.get("attributes") or {}, data.get("data") or {}, data):
-            if isinstance(teil, dict):
-                zustand = teil.get("current_state") or teil.get("state")
-                if zustand:
-                    return str(zustand).lower()
+        for part in (data.get("attributes") or {}, data.get("data") or {}, data):
+            if isinstance(part, dict):
+                condition = part.get("current_state") or part.get("state")
+                if condition:
+                    return str(condition).lower()
         raise ValueError(tr_bot("unknown answer from the panel: {data}", data=str(data)[:200]))
 
     def power(self, server_id, signal_name):
         self.request("POST", f"/api/client/servers/{server_id}/power", {"signal": signal_name})
 
-    def server_liste(self):
+    def server_list(self):
         """
         Alle Server im Konto: [{"id", "name", "ip", "port"}] mit der Haupt-Adresse (Spiel-Port). Wie bei Pterodactyl:
         GET /api/client, seitenweise, die Adressen unter relationships.allocations. Fremde Werte nur geprüft übernehmen,
         sie landen auf der Webseite.
         """
-        liste, seite = [], 1
-        while seite <= 10 and len(liste) < 200:
-            data = self.request("GET", f"/api/client?page={seite}")
-            for eintrag in data.get("data") or []:
-                a = (eintrag.get("attributes") if isinstance(eintrag, dict) else None) or eintrag
+        items, page = [], 1
+        while page <= 10 and len(items) < 200:
+            data = self.request("GET", f"/api/client?page={page}")
+            for record in data.get("data") or []:
+                a = (record.get("attributes") if isinstance(record, dict) else None) or record
                 if not isinstance(a, dict):
                     continue
                 sid = str(a.get("identifier") or a.get("id") or a.get("uuid") or "")
                 if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", sid):
                     continue
-                belegt = (((a.get("relationships") or {}).get("allocations") or {}).get("data")) or []
-                belegt = [(x.get("attributes") or x) for x in belegt if isinstance(x, dict)]
-                haupt = next((x for x in belegt if x.get("is_default")), belegt[0] if belegt else {})
-                ip = str(haupt.get("ip_alias") or haupt.get("ip") or "")
-                port = haupt.get("port")
-                liste.append({"id": sid, "name": re.sub(r"[\x00-\x1f]", "", str(a.get("name") or sid))[:60],
-                              "ip": ip if adresse_ok(ip) else "",
+                taken = (((a.get("relationships") or {}).get("allocations") or {}).get("data")) or []
+                taken = [(x.get("attributes") or x) for x in taken if isinstance(x, dict)]
+                main = next((x for x in taken if x.get("is_default")), taken[0] if taken else {})
+                ip = str(main.get("ip_alias") or main.get("ip") or "")
+                port = main.get("port")
+                items.append({"id": sid, "name": re.sub(r"[\x00-\x1f]", "", str(a.get("name") or sid))[:60],
+                              "ip": ip if address_ok(ip) else "",
                               "port": port if isinstance(port, int) and 0 < port < 65536 else 0})
-            seiten = ((data.get("meta") or {}).get("pagination") or {}).get("total_pages") or 1
-            if not isinstance(seiten, int) or seite >= seiten:
+            pages = ((data.get("meta") or {}).get("pagination") or {}).get("total_pages") or 1
+            if not isinstance(pages, int) or page >= pages:
                 break
-            seite += 1
-        return liste
+            page += 1
+        return items
 
 
-class Skript:
+class Script:
     """
     Eigenes Skript für Server ohne Panel (Docker, AMP, Home Assistant …): Der Bot schickt POST an eine https-Adresse,
-    {"aktion": "start" | "restart" | "stop" | "status", "server": Name}, mit dem Schlüssel als Bearer-Token.
-    Auf "status" antwortet das Skript {"laeuft": true/false} oder {"zustand": "running" | "starting" | ...}.
+    {"action": "start" | "restart" | "stop" | "status", "server": Name}, mit dem Schlüssel als Bearer-Token.
+    Auf "status" antwortet das Skript {"running": true/false} oder {"state": "running" | "starting" | ...}.
+    Ältere Skripte mit "aktion", "laeuft" und "zustand" gehen weiter.
     """
 
     def __init__(self, url, key):
         self.url = url
         self.key = key
 
-    def senden(self, aktion, name):
-        antwort = anfrage(self.url, self.key, "POST", {"aktion": aktion, "server": name}, groesse=10000)
-        return antwort if isinstance(antwort, dict) else {}
+    def send(self, action, name):
+        # "aktion" zusätzlich, damit Skripte aus der Zeit vor 1.0.1 weiter laufen
+        answer = send_request(self.url, self.key, "POST", {"action": action, "aktion": action, "server": name}, size=10000)
+        return answer if isinstance(answer, dict) else {}
 
-    def zustand(self, name):
-        d = self.senden("status", name)
-        zustand = str(d.get("zustand") or "").lower()
-        if zustand in ZUSTAENDE:
-            return zustand
-        if isinstance(d.get("laeuft"), bool):
-            return "running" if d["laeuft"] else "offline"
-        raise ValueError(tr_bot("the script does not say whether the server is running ({\"laeuft\": true} is missing)"))
+    def condition(self, name):
+        d = self.send("status", name)
+        condition = str(d.get("state") or d.get("zustand") or "").lower()
+        if condition in CONDITIONS:
+            return condition
+        running = d.get("running", d.get("laeuft"))
+        if isinstance(running, bool):
+            return "running" if running else "offline"
+        raise ValueError(tr_bot("the script does not say whether the server is running ({\"running\": true} is missing)"))

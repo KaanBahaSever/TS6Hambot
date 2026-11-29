@@ -7,87 +7,87 @@ Seitenleiste = Bestehendes bearbeiten, Dialog in der Mitte = Anlegen oder Bestä
 
 import urllib.parse
 
-from .layout import e, li, versteckt
+from .layout import e, li, hidden
 from ..i18n import tr
 
 
-def reihe(titel, hilfe="", ctrl=""):
+def entry(title, note="", ctrl=""):
     """Text links, Bedienung rechts. Passt die Bedienung nicht daneben, rutscht sie darunter."""
-    klein = f"<small>{hilfe}</small>" if hilfe else ""
-    return f"<div class=reihe><div class=txt><b>{titel}</b>{klein}</div><div class=ctrl>{ctrl}</div></div>"
+    small = f"<small>{note}</small>" if note else ""
+    return f"<div class=entry><div class=txt><b>{title}</b>{small}</div><div class=ctrl>{ctrl}</div></div>"
 
 
-def unter(titel, hilfe, inhalt):
+def nested(title, note, content):
     """Beschriftung oben, darunter in voller Breite (Textfelder, Chips, Listen)."""
-    klein = f"<small>{hilfe}</small>" if hilfe else ""
-    return f"<div class='reihe mehr'><div class=txt><b>{titel}</b>{klein}</div><div class=unter>{inhalt}</div></div>"
+    small = f"<small>{note}</small>" if note else ""
+    return f"<div class='entry more'><div class=txt><b>{title}</b>{small}</div><div class=nested>{content}</div></div>"
 
 
-def schalter(name, an, beschriftung, wert=""):
-    w = f" value='{e(wert)}'" if wert else ""
-    return (f"<label class=schalter><input type=checkbox name={name}{w}{' checked' if an else ''} "
-            f"aria-label='{e(beschriftung)}'><span class=spur></span></label>")
+def toggle_switch(name, on, label, value=""):
+    w = f" value='{e(value)}'" if value else ""
+    return (f"<label class=toggle_switch><input type=checkbox name={name}{w}{' checked' if on else ''} "
+            f"aria-label='{e(label)}'><span class=track></span></label>")
 
 
-def stepper(name, wert, beschriftung, leer="0"):
+def stepper(name, value, label, blank="0"):
     """Kleine Zahl mit − und +. leer: was ein leeres Feld bedeutet (Platzhalter)."""
-    if isinstance(wert, float) and wert.is_integer():
-        wert = int(wert)
-    return (f"<span class=stepper><button type=button data-schritt=-1 aria-label='{tr('Less')}'>−</button>"
-            f"<input type=text inputmode=decimal name={name} value='{e(wert)}' placeholder='{e(leer)}' "
-            f"aria-label='{e(beschriftung)}'><button type=button data-schritt=1 aria-label='{tr('More')}'>+</button></span>")
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return (f"<span class=stepper><button type=button data-step=-1 aria-label='{tr('Less')}'>−</button>"
+            f"<input type=text inputmode=decimal name={name} value='{e(value)}' placeholder='{e(blank)}' "
+            f"aria-label='{e(label)}'><button type=button data-step=1 aria-label='{tr('More')}'>+</button></span>")
 
 
-def dd(name, optionen, aktuell, beschriftung, klasse=""):
+def dd(name, options, current, label, css_class=""):
     """Dropdown (das Skript baut den eigenen Knopf). optionen: [(Wert, Text)]."""
-    teile = "".join(f"<option value='{e(w)}'{' selected' if str(w) == str(aktuell) else ''}>{e(t)}</option>"
-                    for w, t in optionen)
-    return f"<select class='dd {klasse}' name={name} aria-label='{e(beschriftung)}'>{teile}</select>"
+    parts = "".join(f"<option value='{e(w)}'{' selected' if str(w) == str(current) else ''}>{e(t)}</option>"
+                    for w, t in options)
+    return f"<select class='dd {css_class}' name={name} aria-label='{e(label)}'>{parts}</select>"
 
 
-def chips(name, optionen, gewaehlt):
+def chips(name, options, chosen):
     """Mehrfachwahl als Chips (Kästchen bleibt fürs Formular). optionen: [(Wert, Text)]."""
-    gewaehlt = {str(g).strip().lower() for g in gewaehlt or []}
+    chosen = {str(g).strip().lower() for g in chosen or []}
     return "<div class=lchips>" + "".join(
         f"<label class=lchip><input type=checkbox name={name} value='{e(w)}'"
-        f"{' checked' if str(w).strip().lower() in gewaehlt else ''}>{e(t)}</label>" for w, t in optionen) + "</div>"
+        f"{' checked' if str(w).strip().lower() in chosen else ''}>{e(t)}</label>" for w, t in options) + "</div>"
 
 
-def offen_param(pfad):
+def open_param(path):
     """Welche Seitenleiste offen sein soll (?open=…), für den Aufruf ohne Skript."""
-    return (urllib.parse.parse_qs(urllib.parse.urlsplit(pfad).query).get("open") or [""])[0]
+    return (urllib.parse.parse_qs(urllib.parse.urlsplit(path).query).get("open") or [""])[0]
 
 
-def leiste_link(pfad, ziel, text, klasse="btn"):
+def drawer_link(path, target, text, css_class="btn"):
     """Link, der die Seitenleiste ziel öffnet. Ohne Skript lädt er die Seite mit offener Leiste."""
-    trenner = "&" if "?" in pfad else "?"
-    return f"<a class='{klasse}' href='{e(pfad)}{trenner}offen={e(ziel)}' data-leiste='{e(ziel)}'>{text}</a>"
+    separator = "&" if "?" in path else "?"
+    return f"<a class='{css_class}' href='{e(path)}{separator}open={e(target)}' data-drawer='{e(target)}'>{text}</a>"
 
 
-def schublade(sid, ic, titel, inhalt, offen=False, aktion="/settings", felder=None, knopf=None, fuss=None,
-              flach=True, zu_link=""):
+def tray(sid, ic, title, content, opened=False, action="/settings", fields=None, button=None, footer=None,
+              flat=True, close_link=""):
     """
     Seitenleiste rechts. Mit aktion steht der Inhalt in einem Formular, Speichern schickt es ab.
     fuss: eigene Knöpfe statt Abbrechen und Speichern. zu_link: wohin Schließen ohne Skript führt.
     """
-    zu_text = tr("Close")
-    zu = (f"<a class='ibtn ohne' href='{e(zu_link)}' data-leiste-zu aria-label='{zu_text}'>{li('x')}</a>" if zu_link else
-          f"<button type=button class='ibtn ohne' data-leiste-zu aria-label='{zu_text}'>{li('x')}</button>")
-    if fuss is None:
-        fuss = (f"<button type=button class='btn leise' data-leiste-zu>{tr('Cancel')}</button>"
-                f"<button class='btn primary'>{knopf or tr('Save')}</button>")
-    rumpf = (f"<div class='sk-inhalt{' flach' if flach else ''}'>{inhalt}</div>"
-             + (f"<div class=sk-fuss>{fuss}</div>" if fuss else ""))
-    if aktion:
-        rumpf = f"<form method=post action='{e(aktion)}' class=sk-form>{versteckt(**(felder or {}))}{rumpf}</form>"
-    return (f"<aside class=schublade id='{e(sid)}'{'' if offen else ' hidden'} aria-label='{e(titel)}'>"
-            f"<div class=sk-kopf><span class=fico>{ic}</span><h2>{e(titel)}</h2>{zu}</div>{rumpf}</aside>")
+    close_text = tr("Close")
+    closing = (f"<a class='ibtn without' href='{e(close_link)}' data-drawer-close aria-label='{close_text}'>{li('x')}</a>" if close_link else
+          f"<button type=button class='ibtn without' data-drawer-close aria-label='{close_text}'>{li('x')}</button>")
+    if footer is None:
+        footer = (f"<button type=button class='btn quiet' data-drawer-close>{tr('Cancel')}</button>"
+                f"<button class='btn primary'>{button or tr('Save')}</button>")
+    body = (f"<div class='sk-content{' flach' if flat else ''}'>{content}</div>"
+             + (f"<div class=sk-footer>{footer}</div>" if footer else ""))
+    if action:
+        body = f"<form method=post action='{e(action)}' class=sk-form>{hidden(**(fields or {}))}{body}</form>"
+    return (f"<aside class=tray id='{e(sid)}'{'' if opened else ' hidden'} aria-label='{e(title)}'>"
+            f"<div class=sk-head><span class=fico>{ic}</span><h2>{e(title)}</h2>{closing}</div>{body}</aside>")
 
 
-def seitenreiter(pfad, aktiv, liste):
+def page_tabs(path, active, items):
     """Reiter oben unter dem Titel, jeder mit eigener Adresse (?view=…), ohne Sprungmarke. liste: [(Wert, Text)]."""
-    if not liste:
+    if not items:
         return ""
-    links = "".join(f"<a href='{pfad}{'?view=' + w if w else ''}'{' aria-current=page' if w == aktiv else ''}>{e(t)}</a>"
-                    for w, t in liste)
-    return f"<nav class='seg seitenreiter' aria-label='{tr('View')}'>{links}</nav>"
+    left = "".join(f"<a href='{path}{'?view=' + w if w else ''}'{' aria-current=page' if w == active else ''}>{e(t)}</a>"
+                    for w, t in items)
+    return f"<nav class='seg page_tabs' aria-label='{tr('View')}'>{left}</nav>"

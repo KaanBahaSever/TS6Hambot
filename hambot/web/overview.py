@@ -3,296 +3,296 @@
 import collections
 import time
 
-from ..common import EREIGNISSE, minuten
+from ..common import EVENTS, minutes
 from ..helpers import afk_channel
-from .layout import avatar, CHANNEL_ICONS, e, icon, icon_fuer, kachel, li, MONATE, pill, punkte_leiste, uhrzeit, versteckt
-from ..i18n import merken, tr, tr_bot
+from .layout import avatar, CHANNEL_ICONS, e, icon, icon_for, tile, li, MONTHS, pill, dots_drawer, time_of_day, hidden
+from ..i18n import mark, tr, tr_bot
 
 
-def beginnt(text, wort):
+def beginnt(text, word):
     """Ob ein Ereignis mit diesem Wort anfängt, auf Deutsch oder in der Sprache des Bots (so stehen sie im Log)."""
-    return text.startswith(wort) or text.startswith(tr_bot(wort))
+    return text.startswith(word) or text.startswith(tr_bot(word))
 
 
-def endet(text, satz):
+def ends(text, sentence):
     """Wie beginnt, für Sätze wie „{name} ist gekommen.“: verglichen wird das Ende nach dem letzten Platzhalter."""
-    return any(text.endswith(s.rsplit("}", 1)[-1]) for s in {satz, tr_bot(satz)})
+    return any(text.endswith(s.rsplit("}", 1)[-1]) for s in {sentence, tr_bot(sentence)})
 
 
-def ereignis_art(text):
+def event_kind(text):
     """Grobe Art eines Ereignisses für den Filter unter Aktivität."""
-    if beginnt(text, merken("Website")):
+    if beginnt(text, mark("Website")):
         return "web"
     if beginnt(text, "AFK"):
         return "afk"
-    if endet(text, merken("{name} joined.")) or endet(text, merken("{name} left.")):
-        return "leute"
+    if ends(text, mark("{name} joined.")) or ends(text, mark("{name} left.")):
+        return "crowd"
     return "bot"
 
 
-class UebersichtSeiten:
+class OverviewPages:
     """Übersicht, Statistik und Aktivität. Teil der Klasse Webseite (web/server.py)."""
 
-    def uebersicht(self, d):
-        spitze = self.hoechststand()
-        hoch = (f"<span class=count>{tr('Peak {n} at {time}', n=spitze[1], time=uhrzeit(spitze[0]))}</span>"
-                if spitze else "")
-        verlauf = (f"<section class=panel><div class=ph><h2>{tr('Online today')}</h2>{hoch}</div>"
-                   f"{self.verlauf_grafik()}</section>")
-        spiele = (f"<section class=panel><div class=ph><h2>Spieleserver</h2></div>"
-                  f"<div class=scroll>{self.spiele_kurz()}</div></section>")
-        log_teil = (f"<section class=panel><div class=ph><h2>{tr('Latest events')}</h2>"
-                    f"<a class='btn klein' href=/activity>{tr('Full log')}{li('rechts')}</a></div>"
-                    f"<div class=scroll>{self.ereignis_liste(6)}</div></section>")
+    def overview(self, d):
+        peak = self.peak()
+        up = (f"<span class=count>{tr('Peak {n} at {time}', n=peak[1], time=time_of_day(peak[0]))}</span>"
+                if peak else "")
+        history = (f"<section class=panel><div class=ph><h2>{tr('Online today')}</h2>{up}</div>"
+                   f"{self.history_chart()}</section>")
+        games = (f"<section class=panel><div class=ph><h2>Spieleserver</h2></div>"
+                  f"<div class=scroll>{self.games_short()}</div></section>")
+        log_part = (f"<section class=panel><div class=ph><h2>{tr('Latest events')}</h2>"
+                    f"<a class='btn small' href=/activity>{tr('Full log')}{li('right')}</a></div>"
+                    f"<div class=scroll>{self.event_list(6)}</div></section>")
         if d:
-            menschen = sum(1 for c in d['clients'] if self.bot.ist_mensch(c))
-            da = (f"<section class='panel da'><div class=ph><h2>{tr('Who is here')}</h2>{pill(tr('{n} online', n=menschen), 'akzent')}</div>"
-                  f"<div class=scroll>{self.wer_ist_da(d)}</div><a class=mehr href=/channels>{tr('All channels and actions')}</a></section>")
+            humans = sum(1 for c in d['clients'] if self.bot.is_human(c))
+            present = (f"<section class='panel here'><div class=ph><h2>{tr('Who is here')}</h2>{pill(tr('{n} online', n=humans), 'accent')}</div>"
+                  f"<div class=scroll>{self.who_is_here(d)}</div><a class=more href=/channels>{tr('All channels and actions')}</a></section>")
             kpis = self.kpis(d)
         else:
-            da, kpis = self.nicht_verbunden(), ""
-        return (f"{kpis}<div class=zwei-eins>{verlauf}{da}</div>"
-                f"<div class=zwei-eins>{log_teil}{spiele}</div>")
+            present, kpis = self.not_connected(), ""
+        return (f"{kpis}<div class=two-one>{history}{present}</div>"
+                f"<div class=two-one>{log_part}{games}</div>")
 
     def kpis(self, d):
         bot = self.bot
-        menschen = [c for c in d["clients"] if bot.ist_mensch(c)]
+        humans = [c for c in d["clients"] if bot.is_human(c)]
         slots = d["slots"]
-        anteil = len(menschen) * 100 / slots if slots else 0
+        share = len(humans) * 100 / slots if slots else 0
         afk_cid = afk_channel(d["channels"], bot.s["afk"].get("channel"))
-        im_afk = sum(1 for c in menschen if c["cid"] == afk_cid)
-        namen = {c["cid"]: c.get("channel_name", "") for c in d["channels"]}
+        in_afk = sum(1 for c in humans if c["cid"] == afk_cid)
+        names = {c["cid"]: c.get("channel_name", "") for c in d["channels"]}
 
-        musik = bot.musik
-        if musik:
-            musik_big = tr("Playing") if musik["titel"] else tr("Paused")
-            musik_sub = musik["titel"] or tr("waiting in {cid}", cid=namen.get(musik['cid'], '?'))
+        music = bot.music
+        if music:
+            music_big = tr("Playing") if music["title"] else tr("Paused")
+            music_sub = music["title"] or tr("waiting in {cid}", cid=names.get(music['cid'], '?'))
         else:
-            musik_big, musik_sub = "Offline", tr("not on the server")
+            music_big, music_sub = "Offline", tr("not on the server")
 
-        spiele = [bot.spiele.get(str(s.get("name") or "Server")) for s in bot.s["spieleserver"]]
-        laufen = sum(1 for i in spiele if i and i.get("zustand") == "online")
-        spieler = sum(i["online"] for i in spiele if i and i.get("online"))
-        spitze = self.hoechststand()
+        games = [bot.games.get(str(s.get("name") or "Server")) for s in bot.s["game_servers"]]
+        run = sum(1 for i in games if i and i.get("condition") == "online")
+        players = sum(i["online"] for i in games if i and i.get("online"))
+        peak = self.peak()
 
-        if not bot.s["afk"].get("aktiv"):
+        if not bot.s["afk"].get("active"):
             afk_sub = tr("AFK mover is off")
-        elif minuten(bot.s["afk"].get("minuten")):
-            afk_sub = tr("AFK mover on · after {n} min", n=f"{minuten(bot.s['afk'].get('minuten')):g}")
+        elif minutes(bot.s["afk"].get("minutes")):
+            afk_sub = tr("AFK mover on · after {n} min", n=f"{minutes(bot.s['afk'].get('minutes')):g}")
         else:
             afk_sub = tr("only when away or sound off")
-        online = f"{len(menschen)}<small> / {tr('{n} slots', n=slots)}</small>" if slots else str(len(menschen))
+        online = f"{len(humans)}<small> / {tr('{n} slots', n=slots)}</small>" if slots else str(len(humans))
         # Die Leiste zeigt nur, wie voll der Server ist. Der Höchststand steht als Text darunter, ein Schild auf der
         # Leiste würde ihren gefüllten Teil verdecken.
-        leiste = punkte_leiste(anteil)
-        unter = tr("without bots · peak {peak}", peak=spitze[1]) if spitze else tr("People on the server, without bots")
+        drawer = dots_drawer(share)
+        nested = tr("without bots · peak {peak}", peak=peak[1]) if peak else tr("People on the server, without bots")
         return "<div class='kpis u-n5'>" + "".join([
-            kachel(tr("Online"), online, unter, leiste, hell=True),
-            kachel(tr("In AFK"), str(im_afk), e(afk_sub)),
-            kachel(tr("Music bot"), e(musik_big), e(musik_sub), link="/music-bot"),
-            kachel(tr("Game servers"), f"{laufen}<small> / {tr('{n} running', n=len(spiele))}</small>" if spiele else "–",
-                   tr("{n} players right now", n=spieler) if spiele else tr("none added yet"), link="/game-servers"),
-            kachel(tr("Here today"), str(len(bot.heute)), tr("different people since midnight"), link="/statistics"),
+            tile(tr("Online"), online, nested, drawer, light=True),
+            tile(tr("In AFK"), str(in_afk), e(afk_sub)),
+            tile(tr("Music bot"), e(music_big), e(music_sub), link="/music-bot"),
+            tile(tr("Game servers"), f"{run}<small> / {tr('{n} running', n=len(games))}</small>" if games else "–",
+                   tr("{n} players right now", n=players) if games else tr("none added yet"), link="/game-servers"),
+            tile(tr("Here today"), str(len(bot.today)), tr("different people since midnight"), link="/statistics"),
         ]) + "</div>"
 
-    def wer_ist_da(self, d):
+    def who_is_here(self, d):
         """Nur die Channels, in denen gerade jemand ist, mit Pfad und Namen."""
-        musik_name = str(self.bot.s["musikbot"].get("name") or "").lower()
-        pfade = self.pfade(d["channels"])
-        leute = collections.defaultdict(list)
+        music_name = str(self.bot.s["music_bot"].get("name") or "").lower()
+        paths = self.paths(d["channels"])
+        crowd = collections.defaultdict(list)
         for c in sorted(d["clients"], key=lambda c: c.get("client_nickname", "").lower()):
-            leute[c["cid"]].append(c)
-        raeume = []
+            crowd[c["cid"]].append(c)
+        rooms = []
         for ch in d["channels"]:
-            drin = leute.get(ch["cid"])
-            if not drin:
+            inside = crowd.get(ch["cid"])
+            if not inside:
                 continue
-            namen = []
-            for c in drin:
+            names = []
+            for c in inside:
                 name = c.get("client_nickname", "")
-                bild = f"<div class='av img'>{icon('musikbot')}</div>" if musik_name and musik_name in name.lower() else avatar(name)
+                image = f"<div class='av img'>{icon('music_bot')}</div>" if music_name and music_name in name.lower() else avatar(name)
                 tag = ""
                 if c.get("client_away") == "1":
                     tag = f"<span class='tag warn'>{tr('away')}</span>"
                 elif c.get("client_output_muted") == "1":
                     tag = f"<span class='tag warn'>{tr('Sound off')}</span>"
-                namen.append(f"<span class=wer>{bild}{e(name)}{tag}</span>")
-            ic = icon_fuer(ch.get("channel_name", ""), CHANNEL_ICONS, "channels")
-            raeume.append(f"<div class=raum><div class=ch>{icon(ic)}{e(pfade.get(ch['cid'], ch.get('channel_name', '')).replace('/', ' / '))}"
-                          f"<span class=n>{len(drin)}</span></div><div class=leute>{''.join(namen)}</div></div>")
-        return "".join(raeume) or f"<p class=muted>{tr('Nobody is here right now.')}</p>"
+                names.append(f"<span class=person>{image}{e(name)}{tag}</span>")
+            ic = icon_for(ch.get("channel_name", ""), CHANNEL_ICONS, "channels")
+            rooms.append(f"<div class=room><div class=ch>{icon(ic)}{e(paths.get(ch['cid'], ch.get('channel_name', '')).replace('/', ' / '))}"
+                          f"<span class=n>{len(inside)}</span></div><div class=crowd>{''.join(names)}</div></div>")
+        return "".join(rooms) or f"<p class=muted>{tr('Nobody is here right now.')}</p>"
 
-    def verlauf_grafik(self, gross=False):
+    def history_chart(self, large=False):
         """
         Schraffierte Balken: wie viele höchstens in jeder Stunde von heute online waren. Die laufende Stunde leuchtet in
         der Akzentfarbe, Stunden, die noch kommen, sind nur gestrichelt.
         """
-        jetzt = time.localtime()
-        stunden = [None] * 24
-        for t, n in self.bot.verlauf:
+        now = time.localtime()
+        hours = [None] * 24
+        for t, n in self.bot.history:
             h = time.localtime(t).tm_hour
-            stunden[h] = max(n, stunden[h] or 0)
-        klasse = "chart gross" if gross else "chart"
-        if not any(n is not None for n in stunden):
-            return f"<div class='{klasse}'><div class=leer-chart>{tr('No data yet. The bot counts from now on.')}</div></div>"
-        oben = max(4, max(n or 0 for n in stunden))
-        oben += oben % 2   # gerade Zahl, damit die Mitte eine ganze Zahl ist
-        balken = []
-        for h, n in enumerate(stunden):
-            if h > jetzt.tm_hour or n is None:
-                balken.append(f"<div class='bar leer' title='{tr('{hour}:00', hour=h)}'><i></i><span class=x>{h}</span></div>")
+            hours[h] = max(n, hours[h] or 0)
+        css_class = "chart gross" if large else "chart"
+        if not any(n is not None for n in hours):
+            return f"<div class='{css_class}'><div class=empty-chart>{tr('No data yet. The bot counts from now on.')}</div></div>"
+        top = max(4, max(n or 0 for n in hours))
+        top += top % 2   # gerade Zahl, damit die Mitte eine ganze Zahl ist
+        bar = []
+        for h, n in enumerate(hours):
+            if h > now.tm_hour or n is None:
+                bar.append(f"<div class='bar blank' title='{tr('{hour}:00', hour=h)}'><i></i><span class=x>{h}</span></div>")
                 continue
-            hoehe = max(n / oben * 100, 1.5)
-            lauf = h == jetzt.tm_hour
-            tip = f"<span class='tip bb-{round(hoehe)}'>{tr('now')} · {n}</span>" if lauf else ""
-            balken.append(f"<div class='bar{' jetzt' if lauf else ''}' title='{tr('{hour}:00: at most {n} online', hour=h, n=n)}'>"
-                          f"<i class=bh-{round(hoehe)}></i>{tip}<span class=x>{h}</span></div>")
-        yachse = "".join(f"<span>{n}</span>" for n in (0, oben // 4, oben // 2, oben * 3 // 4, oben))
-        return (f"<div class='{klasse}'><div class=yachse>{yachse}</div><div class=plot role=img "
-                f"aria-label='{tr('Online per hour today, peak {n}', n=max(n or 0 for n in stunden))}'>{''.join(balken)}</div></div>")
+            height = max(n / top * 100, 1.5)
+            run = h == now.tm_hour
+            tip = f"<span class='tip bb-{round(height)}'>{tr('now')} · {n}</span>" if run else ""
+            bar.append(f"<div class='bar{' now' if run else ''}' title='{tr('{hour}:00: at most {n} online', hour=h, n=n)}'>"
+                          f"<i class=bh-{round(height)}></i>{tip}<span class=x>{h}</span></div>")
+        yachse = "".join(f"<span>{n}</span>" for n in (0, top // 4, top // 2, top * 3 // 4, top))
+        return (f"<div class='{css_class}'><div class=yachse>{yachse}</div><div class=plot role=img "
+                f"aria-label='{tr('Online per hour today, peak {n}', n=max(n or 0 for n in hours))}'>{''.join(bar)}</div></div>")
 
-    def spiele_kurz(self):
+    def games_short(self):
         bot = self.bot
-        if not bot.s["spieleserver"]:
-            if self.ist_admin():
+        if not bot.s["game_servers"]:
+            if self.is_admin():
                 return (f"<p class=muted>{tr('None created yet.')}</p>"
-                        f"<a class=mehr href=/game-servers>{tr('Create game server')}</a>")
+                        f"<a class=more href=/game-servers>{tr('Create game server')}</a>")
             return f"<p class=muted>{tr('None created yet.')}</p>"
-        texte = {"online": ("good", "Online"), "startet": ("warn", tr("Starting …")), "stoppt": ("warn", tr("Stopping …")),
+        text_map = {"online": ("good", "Online"), "starts": ("warn", tr("Starting …")), "stops": ("warn", tr("Stopping …")),
                  "offline": ("bad", "Offline")}
-        zeilen = []
-        for srv in bot.s["spieleserver"]:
+        lines = []
+        for srv in bot.s["game_servers"]:
             name = str(srv.get("name") or "Server")
-            info = bot.spiele.get(name) or {}
-            zustand = info.get("zustand")
-            klasse, text = texte.get(zustand, ("", tr("Checking …")))
+            info = bot.games.get(name) or {}
+            condition = info.get("condition")
+            css_class, text = text_map.get(condition, ("", tr("Checking …")))
             if info.get("online") is not None:
                 text += ", " + tr("{n} / {max} players", n=info["online"], max=info.get("max"))
-            steuerbar = not bot.steuer_fehlt(srv)
-            knopf = ""
-            if steuerbar and zustand == "offline" and self.darf("spiele_start"):
-                knopf = (f"<form method=post action=/action>{versteckt(was='server_start', server=name)}"
-                         f"<button class='btn primary klein'>{tr('Start')}</button></form>")
-            zeilen.append(f"<div class=zeile><span class=fico>{li('pad')}</span><div><b>{e(name)}</b>"
-                          f"<small class='state {klasse}'><span class=dot></span>{text}</small></div>{knopf}</div>")
-        return "".join(zeilen)
+            controllable = not bot.control_missing(srv)
+            button = ""
+            if controllable and condition == "offline" and self.may("games_start"):
+                button = (f"<form method=post action=/action>{hidden(op='server_start', server=name)}"
+                         f"<button class='btn primary small'>{tr('Start')}</button></form>")
+            lines.append(f"<div class=line><span class=fico>{li('pad')}</span><div><b>{e(name)}</b>"
+                          f"<small class='state {css_class}'><span class=dot></span>{text}</small></div>{button}</div>")
+        return "".join(lines)
 
-    def ereignis_liste(self, anzahl=None, art=""):
-        def ic_fuer(text):
-            for key, ic in (("AFK", "afk"), ("Musikbot", "musikbot"), ("Webseite", "admin"), (merken("Welcome message"), "uebersicht")):
+    def event_list(self, count=None, kind=""):
+        def ic_for(text):
+            for key, ic in (("AFK", "afk"), ("Musikbot", "music_bot"), ("Webseite", "admin"), (mark("Welcome message"), "overview")):
                 if beginnt(text, key):
                     return ic
-            if endet(text, merken("{name} joined.")):
-                return "konten"
-            if endet(text, merken("{name} left.")):
-                return "konto"
-            return "spieleserver"
+            if ends(text, mark("{name} joined.")):
+                return "accounts"
+            if ends(text, mark("{name} left.")):
+                return "account"
+            return "game_servers"
         # Links nur die Uhrzeit, das Datum steht im Tooltip.
-        eintraege = "".join(f"<li class=ev><time title='{e(t)}'>{e(t.split()[-1])}</time>{icon(ic_fuer(m))}<p>{e(m)}</p></li>"
-                            for t, m in [x for x in EREIGNISSE if not art or ereignis_art(x[1]) == art][:anzahl])
-        if not eintraege:
+        records = "".join(f"<li class=ev><time title='{e(t)}'>{e(t.split()[-1])}</time>{icon(ic_for(m))}<p>{e(m)}</p></li>"
+                            for t, m in [x for x in EVENTS if not kind or event_kind(x[1]) == kind][:count])
+        if not records:
             return ("<p class=muted>" + tr("Nothing happened yet. Here you see who joins and leaves, whom the bot "
                                            "moves to AFK and what was changed on this website.") + "</p>")
-        return f"<ul class=feed>{eintraege}</ul>"
+        return f"<ul class=feed>{records}</ul>"
 
-    def statistik_seite(self, d):
+    def statistics_page(self, d):
         bot = self.bot
-        spitze = self.hoechststand()
-        jetzt = sum(1 for c in d["clients"] if bot.ist_mensch(c)) if d else 0
-        gesamt = sum(p["sekunden"] for p in bot.heute.values())
+        peak = self.peak()
+        now = sum(1 for c in d["clients"] if bot.is_human(c)) if d else 0
+        total = sum(p["seconds"] for p in bot.today.values())
 
-        def stunden(sek):
-            sek = int(sek)
-            if sek < 60:
+        def hours(sec):
+            sec = int(sec)
+            if sec < 60:
                 return tr("under 1 min")
-            return f"{sek // 3600} h {sek % 3600 // 60} min" if sek >= 3600 else f"{sek // 60} min"
+            return f"{sec // 3600} h {sec % 3600 // 60} min" if sec >= 3600 else f"{sec // 60} min"
 
-        werte = [(tr("Online now"), "gruppen", str(jetzt), tr("People without bots")),
-                 (tr("Peak today"), "statistik", str(spitze[1]) if spitze else "–",
-                  tr("at {time}", time=uhrzeit(spitze[0])) if spitze else tr("no data yet")),
-                 (tr("Here today"), "konten", str(len(bot.heute)), tr("different people")),
-                 (tr("Together online"), "aktivitaet", stunden(gesamt) if gesamt else "–", tr("all times of today added up"))]
-        hud = "<div class='kpis u-n4'>" + "".join(kachel(t, e(v), e(s), hell=i == 0) for i, (t, _, v, s) in enumerate(werte)) + "</div>"
-        grafik = f"<section class=panel><div class=ph><h2>{tr('Online today')}</h2></div>{self.verlauf_grafik(gross=True)}</section>"
+        values = [(tr("Online now"), "groups", str(now), tr("People without bots")),
+                 (tr("Peak today"), "statistics", str(peak[1]) if peak else "–",
+                  tr("at {time}", time=time_of_day(peak[0])) if peak else tr("no data yet")),
+                 (tr("Here today"), "accounts", str(len(bot.today)), tr("different people")),
+                 (tr("Together online"), "activity", hours(total) if total else "–", tr("all times of today added up"))]
+        hud = "<div class='kpis u-n4'>" + "".join(tile(t, e(v), e(s), light=i == 0) for i, (t, _, v, s) in enumerate(values)) + "</div>"
+        chart = f"<section class=panel><div class=ph><h2>{tr('Online today')}</h2></div>{self.history_chart(large=True)}</section>"
 
         online = {c.get("client_database_id") or c["clid"] for c in d["clients"]} if d else set()
-        punkt = f"<span class='dot good' title='{tr('online right now')}'></span>"
-        zeilen = "".join(
-            f"<tr><td><span class=name>{punkt if k in online else ''}"
-            f"{e(p['name'])}</span></td><td class='zahl weg'>{uhrzeit(p['kam'])}</td>"
-            f"<td class=zahl>{tr('now') if k in online else uhrzeit(p['zuletzt'])}</td><td class=zahl>{stunden(p['sekunden'])}</td></tr>"
-            for k, p in sorted(bot.heute.items(), key=lambda kp: -kp[1]["sekunden"]))
-        tabelle = (f"<table class=tabelle><thead><tr><th>{tr('Name')}</th><th class=weg>{tr('First seen')}</th><th>{tr('Last')}</th>"
-                   f"<th>{tr('Online time')}</th></tr></thead><tbody>{zeilen}</tbody></table>" if zeilen
+        dot = f"<span class='dot good' title='{tr('online right now')}'></span>"
+        lines = "".join(
+            f"<tr><td><span class=name>{dot if k in online else ''}"
+            f"{e(p['name'])}</span></td><td class='number gone'>{time_of_day(p['kam'])}</td>"
+            f"<td class=number>{tr('now') if k in online else time_of_day(p['last_seen'])}</td><td class=number>{hours(p['seconds'])}</td></tr>"
+            for k, p in sorted(bot.today.items(), key=lambda kp: -kp[1]["seconds"]))
+        table = (f"<table class=table><thead><tr><th>{tr('Name')}</th><th class=gone>{tr('First seen')}</th><th>{tr('Last')}</th>"
+                   f"<th>{tr('Online time')}</th></tr></thead><tbody>{lines}</tbody></table>" if lines
                    else f"<p class=muted>{tr('Nobody has been here today yet.')}</p>")
-        wer = (f"<section class=panel><div class=ph><h2>{tr('Who was here today')}</h2></div>"
-               f"<p class=hint>{tr('Counts from midnight, but at the earliest since the bot last started.')}</p>{tabelle}</section>")
-        return hud + grafik + self.bestenliste(online, stunden) + wer
+        who = (f"<section class=panel><div class=ph><h2>{tr('Who was here today')}</h2></div>"
+               f"<p class=hint>{tr('Counts from midnight, but at the earliest since the bot last started.')}</p>{table}</section>")
+        return hud + chart + self.leaderboard(online, hours) + who
 
-    def bestenliste(self, online, stunden):
+    def leaderboard(self, online, hours):
         """Die Ränge als Leiter und wer insgesamt am längsten online war."""
-        def zeit(sek):  # ab 100 Stunden ohne Minuten, die spielen dann keine Rolle mehr
-            return f"{int(sek // 3600)} h" if sek >= 100 * 3600 else stunden(sek)
+        def time_text(sec):  # ab 100 Stunden ohne Minuten, die spielen dann keine Rolle mehr
+            return f"{int(sec // 3600)} h" if sec >= 100 * 3600 else hours(sec)
 
         bot = self.bot
-        admin = self.ist_admin()
-        r = bot.s["raenge"]
-        stufen = r.get("stufen") or []
-        afk_bekannt = afk_channel((bot.stand or {}).get("channels") or [], bot.s["afk"].get("channel"))
-        zeiten = sorted(bot.daten["zeiten"].items(), key=lambda kp: -kp[1].get("sekunden", 0))
-        anzahl = collections.Counter(bot.rang(p.get("sekunden", 0)) for _, p in zeiten)
-        leiter = "".join(
-            f"<div class=stufe-karte>{icon(self.bot.rang_bild(i))}<b>{e(st.get('name', ''))}</b>"
-            f"<small>{tr('from {n} h', n=format(minuten(st.get('stunden')), 'g'))}</small><span class=count>{anzahl[i]}</span></div>"
-            for i, st in enumerate(stufen))
-        zustand = tr("Ranks are on") if r.get("aktiv") else tr("Ranks are off")
-        kopf = (f"<div class=ph><h2>{tr('Ranks')}</h2><span class=count>{zustand}</span></div>"
+        admin = self.is_admin()
+        r = bot.s["ranks"]
+        levels = r.get("levels") or []
+        afk_known = afk_channel((bot.snapshot or {}).get("channels") or [], bot.s["afk"].get("channel"))
+        times = sorted(bot.data["times"].items(), key=lambda kp: -kp[1].get("seconds", 0))
+        count = collections.Counter(bot.rank(p.get("seconds", 0)) for _, p in times)
+        ladder = "".join(
+            f"<div class=level-card>{icon(self.bot.rank_image(i))}<b>{e(st.get('name', ''))}</b>"
+            f"<small>{tr('from {n} h', n=format(minutes(st.get('hours')), 'g'))}</small><span class=count>{count[i]}</span></div>"
+            for i, st in enumerate(levels))
+        condition = tr("Ranks are on") if r.get("active") else tr("Ranks are off")
+        head = (f"<div class=ph><h2>{tr('Ranks')}</h2><span class=count>{condition}</span></div>"
                 f"<p class=hint>{tr('Whoever has been online that long gets the rank as a badge in TeamSpeak. The number shows how many have it right now.')}</p>")
-        teile = [f"<section class=panel>{kopf}<div class=leiter>{leiter}</div></section>"] if stufen else []
+        parts = [f"<section class=panel>{head}<div class=ladder>{ladder}</div></section>"] if levels else []
 
-        zeilen = []
-        for platz, (k, p) in enumerate(zeiten[:50], 1):
-            sek = p.get("sekunden", 0)
-            stufe = bot.rang(sek)
-            rang = (f"<span class=name>{icon(self.bot.rang_bild(stufe))}{e(stufen[stufe].get('name', ''))}</span>"
-                    if stufe >= 0 else "<span class=muted>–</span>")
-            weiter = f"<span class=muted>{tr('Highest rank')}</span>"
-            if stufe + 1 < len(stufen):
-                von = minuten(stufen[stufe].get("stunden")) * 3600 if stufe >= 0 else 0
-                bis = minuten(stufen[stufe + 1].get("stunden")) * 3600
-                anteil = (sek - von) * 100 / (bis - von) if bis > von else 0
-                weiter = (f"{self.balken(anteil)}<small class=muted>"
-                          f"{tr('{time} more until {rank}', time=zeit(bis - sek), rank=e(stufen[stufe + 1].get('name', '')))}</small>")
-            punkt = f"<span class='dot good' title='{tr('online right now')}'></span>" if k in online else ""
+        lines = []
+        for place, (k, p) in enumerate(times[:50], 1):
+            sec = p.get("seconds", 0)
+            level = bot.rank(sec)
+            rank = (f"<span class=name>{icon(self.bot.rank_image(level))}{e(levels[level].get('name', ''))}</span>"
+                    if level >= 0 else "<span class=muted>–</span>")
+            proceed = f"<span class=muted>{tr('Highest rank')}</span>"
+            if level + 1 < len(levels):
+                source = minutes(levels[level].get("hours")) * 3600 if level >= 0 else 0
+                until = minutes(levels[level + 1].get("hours")) * 3600
+                share = (sec - source) * 100 / (until - source) if until > source else 0
+                proceed = (f"{self.bar(share)}<small class=muted>"
+                          f"{tr('{time} more until {rank}', time=time_text(until - sec), rank=e(levels[level + 1].get('name', '')))}</small>")
+            dot = f"<span class='dot good' title='{tr('online right now')}'></span>" if k in online else ""
             # Nur der Admin: Online-Zeit dieser Person auf null (z. B. nach dem Testen)
-            null = (f"<td class=ende><details class='k-menue menu'><summary class='ibtn ohne' aria-label='"
-                    f"{tr('More about {name}', name=e(p.get('name', '')))}'>{li('punkte')}</summary><div class=k-pop><form method=post action=/settings "
-                    f"data-frage='{tr('Set the online time of {name} to zero? The rank is lost too.', name=e(p.get('name', '')))}'>"
-                    f"{versteckt(teil='rang_zuruecksetzen', cldbid=k)}<button class=gefahr>{li('x')}{tr('Online time to zero')}"
+            null = (f"<td class=end><details class='k-menu menu'><summary class='ibtn without' aria-label='"
+                    f"{tr('More about {name}', name=e(p.get('name', '')))}'>{li('dots')}</summary><div class=k-pop><form method=post action=/settings "
+                    f"data-question='{tr('Set the online time of {name} to zero? The rank is lost too.', name=e(p.get('name', '')))}'>"
+                    f"{hidden(part='reset_rank', cldbid=k)}<button class=danger>{li('x')}{tr('Online time to zero')}"
                     f"</button></form></div></details></td>" if admin else "")
-            zeilen.append(f"<tr><td class=zahl>{platz}</td><td><span class=name>{punkt}{e(p.get('name', ''))}</span></td>"
-                          f"<td>{rang}</td><td class=zahl>{zeit(sek)}</td><td class='weiter weg'>{weiter}</td>{null}</tr>")
-        tabelle = (f"<table class='tabelle beste'><thead><tr><th>#</th><th>{tr('Name')}</th><th>{tr('Rank')}</th><th>{tr('Online time')}</th>"
-                   f"<th class=weg>{tr('Next rank')}</th>{'<th></th>' if admin else ''}</tr></thead><tbody>{''.join(zeilen)}</tbody></table>"
-                   if zeilen else f"<p class=muted>{tr('No data yet.')}</p>")
-        seit = time.localtime(bot.daten.get("seit") or time.time())
-        datum = tr("{month} {day}, {year}", day=seit.tm_mday, month=tr(MONATE[seit.tm_mon - 1]), year=seit.tm_year)
-        satz = (tr("Total online time since {date}. Bots don't count.", date=datum) if r.get("afk_zaehlt") or not afk_bekannt
-                else tr("Total online time since {date}, without time in the AFK channel. Bots don't count.", date=datum))
-        teile.append(f"<section class=panel><div class=ph><h2>{tr('Leaderboard')}</h2><span class=count>{tr('{n} people', n=len(zeiten))}</span></div>"
-                     f"<p class=hint>{satz}</p>{tabelle}</section>")
-        return "".join(teile)
+            lines.append(f"<tr><td class=number>{place}</td><td><span class=name>{dot}{e(p.get('name', ''))}</span></td>"
+                          f"<td>{rank}</td><td class=number>{time_text(sec)}</td><td class='proceed gone'>{proceed}</td>{null}</tr>")
+        table = (f"<table class='table best'><thead><tr><th>#</th><th>{tr('Name')}</th><th>{tr('Rank')}</th><th>{tr('Online time')}</th>"
+                   f"<th class=gone>{tr('Next rank')}</th>{'<th></th>' if admin else ''}</tr></thead><tbody>{''.join(lines)}</tbody></table>"
+                   if lines else f"<p class=muted>{tr('No data yet.')}</p>")
+        since = time.localtime(bot.data.get("since") or time.time())
+        date = tr("{month} {day}, {year}", day=since.tm_mday, month=tr(MONTHS[since.tm_mon - 1]), year=since.tm_year)
+        sentence = (tr("Total online time since {date}. Bots don't count.", date=date) if r.get("afk_counts") or not afk_known
+                else tr("Total online time since {date}, without time in the AFK channel. Bots don't count.", date=date))
+        parts.append(f"<section class=panel><div class=ph><h2>{tr('Leaderboard')}</h2><span class=count>{tr('{n} people', n=len(times))}</span></div>"
+                     f"<p class=hint>{sentence}</p>{table}</section>")
+        return "".join(parts)
 
-    def aktivitaet_seite(self, d):
+    def activity_page(self, d):
         import urllib.parse
-        wahl = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("filter") or [""])[0]
-        arten = [("", tr("Everything")), ("leute", tr("Join and leave")), ("afk", "AFK"), ("bot", "Bot"), ("web", tr("Website"))]
-        if wahl not in dict(arten):
-            wahl = ""
-        links = "".join(f"<a href='/aktivitaet{'?filter=' + w if w else ''}'{' aria-current=page' if w == wahl else ''}>{t}</a>"
-                        for w, t in arten)
-        n = sum(1 for _, m in EREIGNISSE if not wahl or ereignis_art(m) == wahl)
-        return (f"<div class=kopfzeile><nav class=seg aria-label=Filter>{links}</nav>"
-                f"<span class=dim>{tr('The last {n} since the bot started', n=len(EREIGNISSE))}</span></div>"
+        choice = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("filter") or [""])[0]
+        kinds = [("", tr("Everything")), ("crowd", tr("Join and leave")), ("afk", "AFK"), ("bot", "Bot"), ("web", tr("Website"))]
+        if choice not in dict(kinds):
+            choice = ""
+        left = "".join(f"<a href='/aktivitaet{'?filter=' + w if w else ''}'{' aria-current=page' if w == choice else ''}>{t}</a>"
+                        for w, t in kinds)
+        n = sum(1 for _, m in EVENTS if not choice or event_kind(m) == choice)
+        return (f"<div class=header><nav class=seg aria-label=Filter>{left}</nav>"
+                f"<span class=dim>{tr('The last {n} since the bot started', n=len(EVENTS))}</span></div>"
                 f"<section class=panel><div class=ph><h2>Log</h2><span class=count>{tr('1 entry') if n == 1 else tr('{n} entries', n=n)}"
-                f"</span></div>{self.ereignis_liste(art=wahl)}</section>")
+                f"</span></div>{self.event_list(kind=choice)}</section>")

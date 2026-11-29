@@ -5,271 +5,271 @@ Seitenleiste mit allen Einstellungen. Gespeichert wird wie bisher über /setting
 
 import collections
 
-from ..common import minuten
+from ..common import minutes
 from ..helpers import channel_ref, find_channel
-from ..permissions import BESITZER_GRUPPE, BESITZER_RECHTE
-from .layout import e, li, pill, versteckt
-from .widgets import chips, dd, leiste_link, offen_param, reihe, schalter, schublade, stepper, unter
+from ..permissions import OWNER_GROUP, OWNER_PERMISSIONS
+from .layout import e, li, pill, hidden
+from .widgets import chips, dd, drawer_link, open_param, entry, toggle_switch, tray, stepper, nested
 from ..i18n import tr
 
 
-class FunktionenSeiten:
+class FeaturesPages:
     """Teil der Klasse Webseite (web/server.py). Ersetzt die aufklappenden Kacheln."""
 
-    def kanal_optionen(self, channels, aktuell, leer_text=""):
+    def channel_options(self, channels, current, empty_text=""):
         """Optionen fürs Dropdown: Pfad als Wert (so speichert der Bot Channels), dazu ein fehlender alter Wert."""
-        pfade = self.pfade(channels)
-        cid = find_channel(channels, aktuell)
-        optionen = [(p, p) for p in pfade.values()]
-        if not str(aktuell or "").strip():
-            optionen.insert(0, ("", leer_text or tr("Please choose")))
-            return optionen, ""
+        paths = self.paths(channels)
+        cid = find_channel(channels, current)
+        options = [(p, p) for p in paths.values()]
+        if not str(current or "").strip():
+            options.insert(0, ("", empty_text or tr("Please choose")))
+            return options, ""
         if cid is None:
-            optionen.insert(0, (aktuell, tr("{name} (not found)", name=aktuell)))
-            return optionen, aktuell
-        return optionen, pfade.get(cid, aktuell)
+            options.insert(0, (current, tr("{name} (not found)", name=current)))
+            return options, current
+        return options, paths.get(cid, current)
 
-    def schalt_form(self, teil, titel, an):
+    def toggle_form(self, part, title, on):
         """Der Schalter auf der Karte: eigenes kleines Formular, wirkt sofort."""
-        wort = tr("Turn off {name}", name=titel) if an else tr("Turn on {name}", name=titel)
-        return (f"<form method=post action=/settings class=schnell>{versteckt(teil='schalten', was=teil)}"
-                f"<button class='schalter knopf' name=aktiv value={'0' if an else '1'} aria-pressed={'true' if an else 'false'} "
-                f"title='{wort}' aria-label='{wort}'><span class=spur></span></button></form>")
+        word = tr("Turn off {name}", name=title) if on else tr("Turn on {name}", name=title)
+        return (f"<form method=post action=/settings class=fast>{hidden(part='toggle', op=part)}"
+                f"<button class='toggle_switch button' name=active value={'0' if on else '1'} aria-pressed={'true' if on else 'false'} "
+                f"title='{word}' aria-label='{word}'><span class=track></span></button></form>")
 
-    def fkarte(self, teil, ic, titel, an, text, stand, sid=None, link=None):
-        knopf = (f"<a class=btn href='{link}'>{tr('Open')}{li('rechts')}</a>" if link else
-                 leiste_link("/features", sid, tr("Settings")))
-        schalt = self.schalt_form(teil, titel, an) if not link else ""
-        return (f"<article class='panel fkarte{' an' if an else ''}' data-leiste-karte='{sid or ''}'>"
-                f"<div class=fk-kopf><span class=fico>{li(ic)}</span><b>{titel}</b>{schalt}</div><p>{text}</p>"
-                f"<div class=fk-fuss>{pill(tr('On'), 'ok') if an else pill(tr('Off'))}<span class=fk-stand>{stand}</span>{knopf}</div></article>")
+    def fkarte(self, part, ic, title, on, text, snapshot, sid=None, link=None):
+        button = (f"<a class=btn href='{link}'>{tr('Open')}{li('right')}</a>" if link else
+                 drawer_link("/features", sid, tr("Settings")))
+        toggle = self.toggle_form(part, title, on) if not link else ""
+        return (f"<article class='panel fkarte{' an' if on else ''}' data-drawer-card='{sid or ''}'>"
+                f"<div class=fk-head><span class=fico>{li(ic)}</span><b>{title}</b>{toggle}</div><p>{text}</p>"
+                f"<div class=fk-footer>{pill(tr('On'), 'ok') if on else pill(tr('Off'))}<span class=fk-state>{snapshot}</span>{button}</div></article>")
 
-    def funktionen_seite(self, d):
+    def features_page(self, d):
         if not d:
-            return self.nicht_verbunden()
+            return self.not_connected()
         s = self.bot.s
-        offen = offen_param(self.path)
-        a, b, rm, nc, m, rg = s["afk"], s["begruessung"], s["raeume"], s["neue_channels"], s["musikbot"], s["raenge"]
-        if not minuten(a.get("minuten")) and not minuten(a.get("abwesend_minuten")):
-            afk_stand = tr("no time set")
+        is_open = open_param(self.path)
+        a, b, rm, nc, m, rg = s["afk"], s["welcome"], s["rooms"], s["new_channels"], s["music_bot"], s["ranks"]
+        if not minutes(a.get("minutes")) and not minutes(a.get("away_minutes")):
+            afk_state = tr("no time set")
         else:
-            afk_stand = " · ".join(x for x in (
-                tr("after {n} min silent", n=f"{minuten(a.get('minuten')):g}") if minuten(a.get("minuten")) else "",
-                tr("away after {n} min", n=f"{minuten(a.get('abwesend_minuten')):g}") if minuten(a.get("abwesend_minuten")) else "") if x)
+            afk_state = " · ".join(x for x in (
+                tr("after {n} min silent", n=f"{minutes(a.get('minutes')):g}") if minutes(a.get("minutes")) else "",
+                tr("away after {n} min", n=f"{minutes(a.get('away_minutes')):g}") if minutes(a.get("away_minutes")) else "") if x)
         text = str(b.get("text") or "").strip()
-        gruss_stand = f"„{e(text[:28])}{'…' if len(text) > 28 else ''}“" if text else tr("no text yet")
-        raeume_offen = len(self.bot.daten["raeume"])
-        karten = [
-            self.fkarte("afk", "mond", tr("AFK mover"), a.get("aktiv"),
-                        tr("Moves idle people to the AFK channel and brings them back."), afk_stand, "sl-afk"),
-            self.fkarte("begruessung", "nachricht", tr("Welcome message"), b.get("aktiv"),
-                        tr("Sends everyone who joins a message."), gruss_stand, "sl-begruessung"),
-            self.fkarte("raeume", "tuer", tr("Own rooms"), rm.get("aktiv"),
+        greeting_state = f"„{e(text[:28])}{'…' if len(text) > 28 else ''}“" if text else tr("no text yet")
+        rooms_open = len(self.bot.data["rooms"])
+        cards = [
+            self.fkarte("afk", "moon", tr("AFK mover"), a.get("active"),
+                        tr("Moves idle people to the AFK channel and brings them back."), afk_state, "sl-afk"),
+            self.fkarte("welcome", "message", tr("Welcome message"), b.get("active"),
+                        tr("Sends everyone who joins a message."), greeting_state, "sl-welcome"),
+            self.fkarte("rooms", "door", tr("Own rooms"), rm.get("active"),
                         tr("Own room via a button channel, deleted when empty."),
-                        tr("1 room open") if raeume_offen == 1 else tr("{n} rooms open", n=raeume_offen), "sl-raeume"),
-            self.fkarte("neue_channels", "ordner", tr("New channels"), nc.get("aktiv"),
+                        tr("1 room open") if rooms_open == 1 else tr("{n} rooms open", n=rooms_open), "sl-rooms"),
+            self.fkarte("new_channels", "folder", tr("New channels"), nc.get("active"),
                         tr("Sets up new channels once the way you want."),
-                        tr("Join: {join} · Upload: {upload}", join=tr("admins only") if nc.get("rein") == "admins" else tr("everyone"),
-                           upload=tr("everyone") if nc.get("hochladen") == "alle" else tr("admins only")), "sl-neue"),
-            self.fkarte("musikbot", "musik", tr("Music bot rules"), m.get("aktiv"),
+                        tr("Join: {join} · Upload: {upload}", join=tr("admins only") if nc.get("join") == "admins" else tr("everyone"),
+                           upload=tr("everyone") if nc.get("upload") == "alle" else tr("admins only")), "sl-new"),
+            self.fkarte("music_bot", "music", tr("Music bot rules"), m.get("active"),
                         tr("Brings it back when it is alone or plays nothing."),
-                        tr("Home: {place}", place=e(m.get("heimat_channel") or tr("not chosen yet"))), link="/music-bot"),
-            self.fkarte("raenge", "rang", tr("Ranks"), rg.get("aktiv"), tr("Gives ranks by online time, with badges."),
-                        tr("{n} ranks", n=len(rg.get("stufen") or [])), link="/ranks"),
+                        tr("Home: {place}", place=e(m.get("home_channel") or tr("not chosen yet"))), link="/music-bot"),
+            self.fkarte("ranks", "rank", tr("Ranks"), rg.get("active"), tr("Gives ranks by online time, with badges."),
+                        tr("{n} ranks", n=len(rg.get("levels") or [])), link="/ranks"),
         ]
-        leisten = (self.afk_leiste(d, offen == "sl-afk") + self.gruss_leiste(offen == "sl-begruessung")
-                   + self.raeume_leiste(d, offen == "sl-raeume") + self.neue_leiste(offen == "sl-neue"))
+        drawers = (self.afk_drawer(d, is_open == "sl-afk") + self.greeting_drawer(is_open == "sl-welcome")
+                   + self.rooms_drawer(d, is_open == "sl-rooms") + self.new_drawer(is_open == "sl-new"))
         return ("<p class=hint>" + tr("What the bot does on its own. The switch works right away, “Settings” opens "
                                       "the details on the right.")
-                + f"</p><div class=fkarten data-flip>{''.join(karten)}</div>{leisten}")
+                + f"</p><div class=fcards data-flip>{''.join(cards)}</div>{drawers}")
 
     # --- Seitenleisten ---
 
-    def afk_leiste(self, d, offen):
+    def afk_drawer(self, d, opened):
         s = self.bot.s
         a = s["afk"]
         channels = d["channels"]
-        optionen, aktuell = self.kanal_optionen(channels, a.get("channel"))
-        gruppen = [(g.get("name", ""), g.get("name", "")) for g in d["gruppen"] if g.get("name", "") != s["bot_gruppe"]]
-        pfade = self.pfade(channels)
-        ausnahme_c = {find_channel(channels, p) for p in a.get("ausnahme_channels") or []}
-        kanal_chips = "<div class=lchips>" + "".join(
-            f"<label class=lchip><input type=checkbox name=ausnahme_channels value='{e(p)}'{' checked' if c in ausnahme_c else ''}>"
-            f"{e(p)}</label>" for c, p in pfade.items()) + "</div>"
-        inhalt = ("<div class=reihen>"
-                  + reihe(tr("AFK after"), tr("Minutes without talking or writing. 0 means never."),
-                          stepper("minuten", minuten(a.get("minuten")), tr("Minutes until AFK")))
-                  + reihe(tr("When away or sound off"), tr("Minutes with status “away” or speakers off. 0 means "
+        options, current = self.channel_options(channels, a.get("channel"))
+        groups = [(g.get("name", ""), g.get("name", "")) for g in d["groups"] if g.get("name", "") != s["bot_group"]]
+        paths = self.paths(channels)
+        exempt_c = {find_channel(channels, p) for p in a.get("exempt_channels") or []}
+        channel_chips = "<div class=lchips>" + "".join(
+            f"<label class=lchip><input type=checkbox name=exempt_channels value='{e(p)}'{' checked' if c in exempt_c else ''}>"
+            f"{e(p)}</label>" for c, p in paths.items()) + "</div>"
+        content = ("<div class=entries>"
+                  + entry(tr("AFK after"), tr("Minutes without talking or writing. 0 means never."),
+                          stepper("minutes", minutes(a.get("minutes")), tr("Minutes until AFK")))
+                  + entry(tr("When away or sound off"), tr("Minutes with status “away” or speakers off. 0 means "
                                                               "never."),
-                          stepper("abwesend_minuten", minuten(a.get("abwesend_minuten")), tr("Minutes when away")))
-                  + reihe(tr("AFK channel"), "", dd("channel", optionen, aktuell, tr("AFK channel")))
-                  + reihe(tr("Bring back"), tr("As soon as someone talks or writes again."),
-                          schalter("zurueckholen", a.get("zurueckholen"), tr("Bring back")))
-                  + reihe(tr("Leave the music bot alone"), "", schalter("musikbot_ausnehmen", a.get("musikbot_ausnehmen"), tr("Leave the music bot alone")))
-                  + unter(tr("Message after moving"), tr("Empty means no message."),
-                          f"<textarea name=nachricht maxlength=1000>{e(a.get('nachricht') or '')}</textarea>")
-                  + unter(tr("Never move these groups"), tr("The group “{name}” stays where it is anyway.", name=e(s["bot_gruppe"])),
-                          chips("ausnahme_gruppen", gruppen, a.get("ausnahme_gruppen")))
-                  + unter(tr("Never move in these channels"), "", kanal_chips) + "</div>")
-        felder = {"teil": "afk", "leiste": "sl-afk"}
-        if a.get("aktiv"):
-            felder["aktiv"] = "on"
-        return schublade("sl-afk", li("mond"), tr("AFK mover"), inhalt, offen, felder=felder, zu_link="/features")
+                          stepper("away_minutes", minutes(a.get("away_minutes")), tr("Minutes when away")))
+                  + entry(tr("AFK channel"), "", dd("channel", options, current, tr("AFK channel")))
+                  + entry(tr("Bring back"), tr("As soon as someone talks or writes again."),
+                          toggle_switch("bring_back", a.get("bring_back"), tr("Bring back")))
+                  + entry(tr("Leave the music bot alone"), "", toggle_switch("music_bot_exempt", a.get("music_bot_exempt"), tr("Leave the music bot alone")))
+                  + nested(tr("Message after moving"), tr("Empty means no message."),
+                          f"<textarea name=message maxlength=1000>{e(a.get('message') or '')}</textarea>")
+                  + nested(tr("Never move these groups"), tr("The group “{name}” stays where it is anyway.", name=e(s["bot_group"])),
+                          chips("exempt_groups", groups, a.get("exempt_groups")))
+                  + nested(tr("Never move in these channels"), "", channel_chips) + "</div>")
+        fields = {"part": "afk", "drawer": "sl-afk"}
+        if a.get("active"):
+            fields["active"] = "on"
+        return tray("sl-afk", li("moon"), tr("AFK mover"), content, opened, fields=fields, close_link="/features")
 
-    def gruss_leiste(self, offen):
-        b = self.bot.s["begruessung"]
-        beispiel = str(b.get("text") or "").replace("{name}", "Lea").replace("{online}", "7")
-        inhalt = ("<div class=reihen>"
-                  + unter(tr("Text"), tr("Sent as a private message as soon as someone joins the server."),
-                          f"<textarea name=text maxlength=1000 data-vorschau=gruss-vorschau>{e(b.get('text') or '')}</textarea>"
-                          f"<div class=einfueg-reihe><span class=dim>{tr('Insert:')}</span>"
-                          "<button type=button class=einfueg data-einfuegen='{name}'>{name}</button>"
-                          "<button type=button class=einfueg data-einfuegen='{online}'>{online}</button></div>"
+    def greeting_drawer(self, opened):
+        b = self.bot.s["welcome"]
+        example = str(b.get("text") or "").replace("{name}", "Lea").replace("{online}", "7")
+        content = ("<div class=entries>"
+                  + nested(tr("Text"), tr("Sent as a private message as soon as someone joins the server."),
+                          f"<textarea name=text maxlength=1000 data-preview=greeting-preview>{e(b.get('text') or '')}</textarea>"
+                          f"<div class=insert-row><span class=dim>{tr('Insert:')}</span>"
+                          "<button type=button class=insert data-insert='{name}'>{name}</button>"
+                          "<button type=button class=insert data-insert='{online}'>{online}</button></div>"
                           f"<div class=chat><span class=dim>{tr('This is how it looks in the chat')}</span><div class=z><b>Bot:</b> "
-                          f"<span id=gruss-vorschau data-name=Lea data-online=7>{e(beispiel)}</span></div></div>")
+                          f"<span id=greeting-preview data-name=Lea data-online=7>{e(example)}</span></div></div>")
                   + "</div>")
-        felder = {"teil": "begruessung", "leiste": "sl-begruessung"}
-        if b.get("aktiv"):
-            felder["aktiv"] = "on"
-        return schublade("sl-begruessung", li("nachricht"), tr("Welcome message"), inhalt, offen, felder=felder, zu_link="/features")
+        fields = {"part": "welcome", "drawer": "sl-welcome"}
+        if b.get("active"):
+            fields["active"] = "on"
+        return tray("sl-welcome", li("message"), tr("Welcome message"), content, opened, fields=fields, close_link="/features")
 
-    def raeume_leiste(self, d, offen):
+    def rooms_drawer(self, d, opened):
         s = self.bot.s
-        rm, rg = s["raeume"], s["raenge"]
+        rm, rg = s["rooms"], s["ranks"]
         channels = d["channels"]
-        pfade = self.pfade(channels)
-        laufend = self.bot.daten["raeume"]
-        knopf = channel_ref(channels, rm.get("knopf_cid"))
-        oben = rm.get("eltern") == ""
-        eltern = "0" if oben else find_channel(channels, rm.get("eltern"))
-        eltern_opt = [("0", tr("Top level"))] + [(p, p) for c, p in pfade.items() if c != knopf and c not in laufend]
-        eltern_wert = "0" if oben else pfade.get(eltern, rm.get("eltern") or "")
-        if eltern is None and rm.get("eltern"):
-            eltern_opt.insert(0, (rm.get("eltern"), tr("{name} (not found)", name=rm.get("eltern"))))
-        besitzer = chips("besitzer_darf", [(k, tr(t)) for k, t, _ in BESITZER_RECHTE], rm.get("besitzer_darf"))
-        gruppen = [(g.get("name", ""), g.get("name", "")) for g in d["gruppen"]
-                   if g.get("name", "") != s["bot_gruppe"] and g["sgid"] not in self.rang_icons()]
-        ab_rang = str(rm.get("ab_rang") or "")
-        rang_opt = [("", tr("No rank"))] + [(str(st.get("name", "")), f"{st.get('name', '')} ({minuten(st.get('stunden')):g} h)")
-                                          for st in rg.get("stufen") or []]
-        if ab_rang and ab_rang not in [w for w, _ in rang_opt]:
-            rang_opt.insert(1, (ab_rang, tr("{name} (not found)", name=ab_rang)))
-        drin = collections.Counter(c["cid"] for c in d["clients"])
-        liste = "".join(f"<li>{e(r.get('titel', ''))}<span class=muted>&nbsp;{tr('by {name}, {n} inside', name=e(r.get('name', '')), n=drin[cid])}</span></li>"
-                        for cid, r in laufend.items())
-        inhalt = ("<div class=reihen>"
-                  + reihe(tr("Button channel is under"), tr("The rooms are created inside it as subchannels."),
-                          dd("eltern", eltern_opt, eltern_wert, tr("Button channel is under")))
-                  + unter(tr("Name of the button channel"), "", f"<input type=text name=knopf maxlength=40 value='{e(rm.get('knopf') or '')}'>")
-                  + unter(tr("Room name"), tr("{name} becomes the name: “Lea's room”."),
+        paths = self.paths(channels)
+        running = self.bot.data["rooms"]
+        button = channel_ref(channels, rm.get("button_cid"))
+        top = rm.get("parent") == ""
+        parent = "0" if top else find_channel(channels, rm.get("parent"))
+        parent_opt = [("0", tr("Top level"))] + [(p, p) for c, p in paths.items() if c != button and c not in running]
+        parent_value = "0" if top else paths.get(parent, rm.get("parent") or "")
+        if parent is None and rm.get("parent"):
+            parent_opt.insert(0, (rm.get("parent"), tr("{name} (not found)", name=rm.get("parent"))))
+        owner = chips("owner_may", [(k, tr(t)) for k, t, _ in OWNER_PERMISSIONS], rm.get("owner_may"))
+        groups = [(g.get("name", ""), g.get("name", "")) for g in d["groups"]
+                   if g.get("name", "") != s["bot_group"] and g["sgid"] not in self.rank_icons()]
+        min_rank = str(rm.get("min_rank") or "")
+        rank_opt = [("", tr("No rank"))] + [(str(st.get("name", "")), f"{st.get('name', '')} ({minutes(st.get('hours')):g} h)")
+                                          for st in rg.get("levels") or []]
+        if min_rank and min_rank not in [w for w, _ in rank_opt]:
+            rank_opt.insert(1, (min_rank, tr("{name} (not found)", name=min_rank)))
+        inside = collections.Counter(c["cid"] for c in d["clients"])
+        items = "".join(f"<li>{e(r.get('title', ''))}<span class=muted>&nbsp;{tr('by {name}, {n} inside', name=e(r.get('name', '')), n=inside[cid])}</span></li>"
+                        for cid, r in running.items())
+        content = ("<div class=entries>"
+                  + entry(tr("Button channel is under"), tr("The rooms are created inside it as subchannels."),
+                          dd("parent", parent_opt, parent_value, tr("Button channel is under")))
+                  + nested(tr("Name of the button channel"), "", f"<input type=text name=button maxlength=40 value='{e(rm.get('button') or '')}'>")
+                  + nested(tr("Room name"), tr("{name} becomes the name: “Lea's room”."),
                           f"<input type=text name=name maxlength=40 value='{e(rm.get('name') or '')}'>")
-                  + reihe(tr("Delete when empty for"), tr("Minutes, at least 1."),
-                          stepper("leer_minuten", minuten(rm.get("leer_minuten")), tr("Minutes until deletion"), "1"))
-                  + unter(tr("The owner may do this in their room"), tr("They get the channel group “{name}” there.", name=BESITZER_GRUPPE), besitzer)
-                  + unter(tr("Who may create a room"), tr("Nothing picked and no rank means: everyone."),
-                          chips("erlaubte_gruppen", gruppen, rm.get("erlaubte_gruppen")))
-                  + reihe(tr("Or from rank"), tr("Applies to this and all higher ranks."), dd("ab_rang", rang_opt, ab_rang, tr("From rank")))
-                  + unter(tr("Open right now"), "", f"<ul class=regeln>{liste}</ul>" if liste else f"<p class='muted u-m0'>{tr('No own room open.')}</p>")
+                  + entry(tr("Delete when empty for"), tr("Minutes, at least 1."),
+                          stepper("empty_minutes", minutes(rm.get("empty_minutes")), tr("Minutes until deletion"), "1"))
+                  + nested(tr("The owner may do this in their room"), tr("They get the channel group “{name}” there.", name=OWNER_GROUP), owner)
+                  + nested(tr("Who may create a room"), tr("Nothing picked and no rank means: everyone."),
+                          chips("allowed_groups", groups, rm.get("allowed_groups")))
+                  + entry(tr("Or from rank"), tr("Applies to this and all higher ranks."), dd("min_rank", rank_opt, min_rank, tr("From rank")))
+                  + nested(tr("Open right now"), "", f"<ul class=rules>{items}</ul>" if items else f"<p class='muted u-m0'>{tr('No own room open.')}</p>")
                   + "</div>")
-        felder = {"teil": "raeume", "leiste": "sl-raeume"}
-        if rm.get("aktiv"):
-            felder["aktiv"] = "on"
-        return schublade("sl-raeume", li("tuer"), tr("Own rooms"), inhalt, offen, felder=felder, zu_link="/features")
+        fields = {"part": "rooms", "drawer": "sl-rooms"}
+        if rm.get("active"):
+            fields["active"] = "on"
+        return tray("sl-rooms", li("door"), tr("Own rooms"), content, opened, fields=fields, close_link="/features")
 
-    def neue_leiste(self, offen):
-        nc = self.bot.s["neue_channels"]
-        inhalt = ("<div class=reihen>"
-                  + reihe(tr("Who may join"), tr("Admins only: groups that may go everywhere."),
-                          dd("rein", [("alle", tr("All")), ("admins", tr("Admins only"))], nc.get("rein") or "alle", tr("Who may join")))
-                  + reihe(tr("Who may upload"), tr("There is the upload channel for uploading."),
-                          dd("hochladen", [("admins", tr("Admins only")), ("alle", tr("All"))], nc.get("hochladen") or "admins", tr("Who may upload")))
-                  + "<p class=fussnote>" + tr("Only for new channels. You change existing ones under Channels → "
+    def new_drawer(self, opened):
+        nc = self.bot.s["new_channels"]
+        content = ("<div class=entries>"
+                  + entry(tr("Who may join"), tr("Admins only: groups that may go everywhere."),
+                          dd("join", [("everyone", tr("All")), ("admins", tr("Admins only"))], nc.get("join") or "everyone", tr("Who may join")))
+                  + entry(tr("Who may upload"), tr("There is the upload channel for uploading."),
+                          dd("upload", [("admins", tr("Admins only")), ("everyone", tr("All"))], nc.get("upload") or "admins", tr("Who may upload")))
+                  + "<p class=footnote>" + tr("Only for new channels. You change existing ones under Channels → "
                                               "Permissions.") + "</p></div>")
-        felder = {"teil": "neue_channels", "leiste": "sl-neue"}
-        if nc.get("aktiv"):
-            felder["aktiv"] = "on"
-        return schublade("sl-neue", li("ordner"), tr("New channels"), inhalt, offen, felder=felder, zu_link="/features")
+        fields = {"part": "new_channels", "drawer": "sl-new"}
+        if nc.get("active"):
+            fields["active"] = "on"
+        return tray("sl-new", li("folder"), tr("New channels"), content, opened, fields=fields, close_link="/features")
 
     # --- Bot → Musikbot ---
 
-    def musikbot_seite(self, d):
+    def music_bot_page(self, d):
         bot = self.bot
-        m = bot.s["musikbot"]
-        musik = bot.musik
-        pfade = self.pfade(d["channels"]) if d else {}
-        heimat = find_channel(d["channels"], m.get("heimat_channel")) if d else None
-        adresse = str(m.get("oberflaeche") or "").strip()
-        if not adresse.lower().startswith(("http://", "https://")):
-            adresse = ""
-        if musik:
-            klasse, status = ("good", tr("on the server"))
-            titel = e(musik["titel"]) if musik["titel"] else tr("Nothing is playing")
-            ort = e(pfade.get(musik["cid"], "?"))
-            zuhoerer = [c.get("client_nickname", "") for c in d["clients"] if c["cid"] == musik["cid"] and bot.ist_mensch(c)] if d else []
-            hoeren = str(len(zuhoerer)) if zuhoerer else tr("nobody")
+        m = bot.s["music_bot"]
+        music = bot.music
+        paths = self.paths(d["channels"]) if d else {}
+        home = find_channel(d["channels"], m.get("home_channel")) if d else None
+        address = str(m.get("interface") or "").strip()
+        if not address.lower().startswith(("http://", "https://")):
+            address = ""
+        if music:
+            css_class, status = ("good", tr("on the server"))
+            title = e(music["title"]) if music["title"] else tr("Nothing is playing")
+            place = e(paths.get(music["cid"], "?"))
+            listeners = [c.get("client_nickname", "") for c in d["clients"] if c["cid"] == music["cid"] and bot.is_human(c)] if d else []
+            listen = str(len(listeners)) if listeners else tr("nobody")
         else:
-            klasse, status = "bad", tr("not on the server")
-            titel, ort, hoeren = "–", "–", "–"
-        knoepfe = []
-        if adresse:
-            knoepfe.append(f"<a class=btn href='{e(adresse)}' target=_blank rel='noopener noreferrer'>{tr('Open interface')}{li('rechts')}</a>")
+            css_class, status = "bad", tr("not on the server")
+            title, place, listen = "–", "–", "–"
+        buttons = []
+        if address:
+            buttons.append(f"<a class=btn href='{e(address)}' target=_blank rel='noopener noreferrer'>{tr('Open interface')}{li('right')}</a>")
         else:
-            knoepfe.append(f"<button class=btn disabled title='{tr('Address missing in the settings')}'>{tr('Open interface')}</button>")
-        if self.darf("musikbot"):
-            daheim = bool(musik and musik["cid"] == heimat)
-            aus = f" disabled title='{tr('Is already there')}'" if daheim else (f" disabled title='{tr('Not on the server')}'" if not musik else "")
-            knoepfe.append(f"<form method=post action=/action>{versteckt(was='musikbot_holen')}"
-                           f"<button class=btn{aus}>{tr('Back to {place}', place=e(m.get('heimat_channel') or '?'))}</button></form>")
+            buttons.append(f"<button class=btn disabled title='{tr('Address missing in the settings')}'>{tr('Open interface')}</button>")
+        if self.may("music_bot"):
+            at_home = bool(music and music["cid"] == home)
+            off = f" disabled title='{tr('Is already there')}'" if at_home else (f" disabled title='{tr('Not on the server')}'" if not music else "")
+            buttons.append(f"<form method=post action=/action>{hidden(op='fetch_music_bot')}"
+                           f"<button class=btn{off}>{tr('Back to {place}', place=e(m.get('home_channel') or '?'))}</button></form>")
         kv = "".join(f"<div><span class=dim>{k}</span><b>{v}</b></div>" for k, v in
-                     ((tr("Playing"), titel), (tr("Is in"), ort), (tr("Listeners"), hoeren), (tr("Home"), e(m.get("heimat_channel") or "?"))))
-        jetzt = (f"<section class='panel flach karte-sp'><div class=ph><h2>{tr('Now')}</h2><span class='state {klasse}'><span class=dot></span>"
-                 f"{status}</span></div><div class=kv>{kv}</div><div class=knopfreihe2>{''.join(knoepfe)}</div>"
-                 f"<p class='fussnote dim'>{tr('You control the music in its own interface.')}</p></section>")
-        heim = e(m.get("heimat_channel") or "?")
-        an = m.get("aktiv")
+                     ((tr("Playing"), title), (tr("Is in"), place), (tr("Listeners"), listen), (tr("Home"), e(m.get("home_channel") or "?"))))
+        now = (f"<section class='panel flat card-sp'><div class=ph><h2>{tr('Now')}</h2><span class='state {css_class}'><span class=dot></span>"
+                 f"{status}</span></div><div class=kv>{kv}</div><div class=button_row2>{''.join(buttons)}</div>"
+                 f"<p class='footnote dim'>{tr('You control the music in its own interface.')}</p></section>")
+        home_cid = e(m.get("home_channel") or "?")
+        on = m.get("active")
         afk = bot.s["afk"]
-        regeln = []
-        if minuten(m.get("allein_minuten")):
-            regeln.append((an, tr("Back to {place} when it has been alone for {n} minutes", place=heim, n=f"{minuten(m.get('allein_minuten')):g}")))
-        if minuten(m.get("ohne_musik_minuten")):
-            regeln.append((an, tr("Back to {place} when no music has played for {n} minutes", place=heim, n=f"{minuten(m.get('ohne_musik_minuten')):g}")))
-        regeln.append((bool(afk.get("musikbot_ausnehmen") or not afk.get("aktiv")), tr("The AFK mover always leaves it alone")))
+        rules = []
+        if minutes(m.get("alone_minutes")):
+            rules.append((on, tr("Back to {place} when it has been alone for {n} minutes", place=home_cid, n=f"{minutes(m.get('alone_minutes')):g}")))
+        if minutes(m.get("without_music_minutes")):
+            rules.append((on, tr("Back to {place} when no music has played for {n} minutes", place=home_cid, n=f"{minutes(m.get('without_music_minutes')):g}")))
+        rules.append((bool(afk.get("music_bot_exempt") or not afk.get("active")), tr("The AFK mover always leaves it alone")))
         song = str(m.get("song_channel_id") or "0")
-        regeln.append((song != "0", tr("A channel shows the current song")))
-        zeilen = "".join(f"<div class=reihe><span class='regel{' an' if ok else ''}'>{li('haken' if ok else 'x')}</span>"
-                         f"<div class=txt>{t}</div></div>" for ok, t in regeln)
-        admin = self.ist_admin() and d
-        kopf_schalter = self.schalt_form("musikbot", tr("Music bot rules"), an) if admin else (pill(tr("on"), "ok") if an else pill(tr("off")))
-        fuss = (f"<div class='fk-fuss u-p-fuss'><span class=fk-stand>"
-                f"{tr('Music bot: “{name}” · Home: {place}', name=e(m.get('name') or '?'), place=heim)}</span>{leiste_link('/music-bot', 'sl-musik', tr('Settings'))}</div>" if admin else "")
-        regel_karte = (f"<section class='panel flach karte-sp' data-leiste-karte=sl-musik><div class=ph><h2>{tr('What the bot does with it')}</h2>"
-                       f"<span class='u-ml-auto'>{kopf_schalter}</span></div><div class=reihen>{zeilen}</div>{fuss}</section>")
-        leiste = self.musik_leiste(d, offen_param(self.path) == "sl-musik") if admin else ""
-        return f"<div class=gleich2 data-flip>{jetzt}{regel_karte}</div>{leiste}"
+        rules.append((song != "0", tr("A channel shows the current song")))
+        lines = "".join(f"<div class=entry><span class='rule{' an' if ok else ''}'>{li('tick' if ok else 'x')}</span>"
+                         f"<div class=txt>{t}</div></div>" for ok, t in rules)
+        admin = self.is_admin() and d
+        head_switch = self.toggle_form("music_bot", tr("Music bot rules"), on) if admin else (pill(tr("on"), "ok") if on else pill(tr("off")))
+        footer = (f"<div class='fk-footer u-p-footer'><span class=fk-state>"
+                f"{tr('Music bot: “{name}” · Home: {place}', name=e(m.get('name') or '?'), place=home_cid)}</span>{drawer_link('/music-bot', 'sl-music', tr('Settings'))}</div>" if admin else "")
+        rule_card = (f"<section class='panel flat card-sp' data-drawer-card=sl-music><div class=ph><h2>{tr('What the bot does with it')}</h2>"
+                       f"<span class='u-ml-auto'>{head_switch}</span></div><div class=entries>{lines}</div>{footer}</section>")
+        drawer = self.music_drawer(d, open_param(self.path) == "sl-music") if admin else ""
+        return f"<div class=same2 data-flip>{now}{rule_card}</div>{drawer}"
 
-    def musik_leiste(self, d, offen):
-        m = self.bot.s["musikbot"]
+    def music_drawer(self, d, opened):
+        m = self.bot.s["music_bot"]
         channels = d["channels"]
-        pfade = self.pfade(channels)
-        optionen, aktuell = self.kanal_optionen(channels, m.get("heimat_channel"))
+        paths = self.paths(channels)
+        options, current = self.channel_options(channels, m.get("home_channel"))
         song = str(m.get("song_channel_id") or "0")
-        song_opt = [("0", "Keiner")] + [(c, p) for c, p in pfade.items()]
-        inhalt = ("<div class=reihen>"
-                  + unter(tr("Name of the music bot"), tr("Part of the name is enough."),
+        song_opt = [("0", "Keiner")] + [(c, p) for c, p in paths.items()]
+        content = ("<div class=entries>"
+                  + nested(tr("Name of the music bot"), tr("Part of the name is enough."),
                           f"<input type=text name=name maxlength=100 value='{e(m.get('name') or '')}'>")
-                  + reihe(tr("Home"), tr("The bot brings it back here."), dd("heimat_channel", optionen, aktuell, tr("Home")))
-                  + reihe(tr("Back when alone"), tr("Minutes without listeners. 0 means never."),
-                          stepper("allein_minuten", minuten(m.get("allein_minuten")), tr("Minutes alone")))
-                  + reihe(tr("Back when no music"), tr("Minutes without a song. 0 means never."),
-                          stepper("ohne_musik_minuten", minuten(m.get("ohne_musik_minuten")), tr("Minutes without music")))
-                  + reihe(tr("Channel with the title"), tr("The music bot renames it to the current song."),
+                  + entry(tr("Home"), tr("The bot brings it back here."), dd("home_channel", options, current, tr("Home")))
+                  + entry(tr("Back when alone"), tr("Minutes without listeners. 0 means never."),
+                          stepper("alone_minutes", minutes(m.get("alone_minutes")), tr("Minutes alone")))
+                  + entry(tr("Back when no music"), tr("Minutes without a song. 0 means never."),
+                          stepper("without_music_minutes", minutes(m.get("without_music_minutes")), tr("Minutes without music")))
+                  + entry(tr("Channel with the title"), tr("The music bot renames it to the current song."),
                           dd("song_channel_id", song_opt, song, tr("Channel with the title")))
-                  + reihe(tr("Sign for “playing”"), tr("Shown before the title while music is playing."),
-                          f"<input type=text name=laeuft_zeichen maxlength=10 value='{e(m.get('laeuft_zeichen') or '')}' class='u-w80'>")
-                  + unter(tr("Address of its interface"), tr("For the “Open interface” button."),
-                          f"<input type=text name=oberflaeche maxlength=300 value='{e(m.get('oberflaeche') or '')}' placeholder='https://…'>")
+                  + entry(tr("Sign for “playing”"), tr("Shown before the title while music is playing."),
+                          f"<input type=text name=playing_symbol maxlength=10 value='{e(m.get('playing_symbol') or '')}' class='u-w80'>")
+                  + nested(tr("Address of its interface"), tr("For the “Open interface” button."),
+                          f"<input type=text name=interface maxlength=300 value='{e(m.get('interface') or '')}' placeholder='https://…'>")
                   + "</div>")
-        felder = {"teil": "musikbot", "leiste": "sl-musik"}
-        if m.get("aktiv"):
-            felder["aktiv"] = "on"
-        return schublade("sl-musik", li("musik"), tr("Music bot"), inhalt, offen, felder=felder, zu_link="/music-bot")
+        fields = {"part": "music_bot", "drawer": "sl-music"}
+        if m.get("active"):
+            fields["active"] = "on"
+        return tray("sl-music", li("music"), tr("Music bot"), content, opened, fields=fields, close_link="/music-bot")
