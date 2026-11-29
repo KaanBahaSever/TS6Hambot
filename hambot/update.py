@@ -14,8 +14,8 @@ import time
 import urllib.error
 import urllib.request
 
-from .grundlagen import log, VERSION
-from .sprache import tr_bot
+from .common import log, VERSION
+from .i18n import tr_bot
 
 # Das öffentliche Repo („Besitzer/Name“). Leer: Der Bot sieht nicht nach.
 REPO = "NennMichSchinken/TS6Hambot"

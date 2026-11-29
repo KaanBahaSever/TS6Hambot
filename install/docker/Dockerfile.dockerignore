@@ -1,0 +1,14 @@
+.git
+.gitignore
+__pycache__
+*.pyc
+manage.json
+data.json*
+one_time_code.json
+*.pem
+ts-cert
+hambot/icons/*
+!hambot/icons/README.md
+.env
+backups
+install

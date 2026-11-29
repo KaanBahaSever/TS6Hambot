@@ -12,8 +12,8 @@ import threading
 import time
 import urllib.parse
 
-from .grundlagen import log
-from .sprache import tr_bot
+from .common import log
+from .i18n import tr_bot
 
 
 class QueryError(Exception):

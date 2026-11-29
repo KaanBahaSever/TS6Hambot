@@ -13,7 +13,7 @@ Der Bot spricht über die Web Query (HTTP mit API-Key) mit dem TS-Server und
   7. legt jedem, der in den Knopf-Channel „➕ Eigener Channel“ geht, einen eigenen Raum an und löscht ihn, wenn er leer ist.
 
 Die Einstellungen stehen in manage.json, die beim ersten Start angelegt wird. Was sich der Bot merkt (Online-Zeiten,
-eigene Räume), steht in daten.json.
+eigene Räume), steht in data.json.
 Es werden nur Module aus der Python-Standardbibliothek benutzt, pip ist nicht nötig.
 """
 from hambot.starten import main

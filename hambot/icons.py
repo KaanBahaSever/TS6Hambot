@@ -7,7 +7,7 @@ import os
 
 
 # In Docker im Datenordner, sonst wie bisher in hambot/icons.
-ORDNER = (os.path.join(os.environ["HAMBOT_DATEN"], "icons") if os.environ.get("HAMBOT_DATEN")
+ORDNER = (os.path.join(os.environ["HAMBOT_DATA"], "icons") if os.environ.get("HAMBOT_DATA")
           else os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons"))
 
 

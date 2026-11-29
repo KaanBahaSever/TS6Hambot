@@ -27,14 +27,14 @@ Du brauchst einen TeamSpeak-6-Server mit eingeschalteter Web Query und ihrem API
 
 ```sh
 git clone https://github.com/NennMichSchinken/TS6Hambot.git && cd TS6Hambot
-cp .env.example .env          # dort einen zufälligen TS_API_KEY eintragen (steht in der Datei)
+cd install/docker && cp .env.example .env          # dort einen zufälligen TS_API_KEY eintragen (steht in der Datei)
 docker compose up -d
 docker compose logs hambot    # oben stehen Adresse und Einmal-Code
 ```
 
 ### Pterodactyl / Pelican
 
-`pterodactyl/egg-ts6hambot.json` als Egg importieren, damit einen Server anlegen und **HAMBOT_REPO** auf dieses
+`install/pterodactyl/egg-ts6hambot.json` als Egg importieren, damit einen Server anlegen und **HAMBOT_REPO** auf dieses
 Repo setzen. Starten: In der Konsole stehen Adresse und Einmal-Code. **Automatisch aktualisieren** (Standard an)
 holt bei jedem Start die neueste Version.
 
@@ -59,11 +59,11 @@ Passwort vergessen? In der Bot-Konsole `reset-password admin` eingeben oder den 
 Einmal am Tag sieht der Bot auf GitHub nach einer neuen Version (*Verwaltung → Verbindung*, abschaltbar). Gibt es
 eine, steht im Dashboard und in der Konsole, wie es für deine Installation geht:
 
-- **Docker:** `docker compose pull && docker compose up -d` (oder `docker compose build`, wenn du selbst baust)
+- **Docker:** `git pull`, dann in `install/docker`: `docker compose up -d --build`
 - **Pterodactyl:** Server neu starten (mit *Automatisch aktualisieren*)
 - **Python:** `git pull`, dann neu starten
 
-Vor dem ersten Start einer neuen Version kopiert der Bot `manage.json` und `daten.json` in den Ordner
+Vor dem ersten Start einer neuen Version kopiert der Bot `manage.json` und `data.json` in den Ordner
 `sicherungen` (die 5 neuesten bleiben). Einstellungen, Konten, Online-Zeiten und Ränge sind nie im Repo, ein Update
 fasst sie nicht an.
 
@@ -72,19 +72,19 @@ fasst sie nicht an.
 | Datei | Inhalt |
 |---|---|
 | `manage.json` | Einstellungen, Konten (Passwörter nur als PBKDF2-Hash), API-Keys |
-| `daten.json` | Online-Zeiten, Ränge, offene Räume |
+| `data.json` | Online-Zeiten, Ränge, offene Räume |
 | `webseite_*.pem` | Zertifikat des Dashboards |
-| `sicherungen/` | Kopien vor Updates |
+| `backups/` | Kopien vor Updates |
 
 Nur der Benutzer des Bots kann sie lesen, sie stehen in `.gitignore`. Nicht weitergeben.
 
 ## Sprachen
 
-Die Texte stehen in `sprachen/<code>.json`, der deutsche Text ist der Schlüssel. Neue Sprache: `sprachen/en.json`
-kopieren (z. B. nach `fr.json`), `"_name"` setzen und die rechte Seite übersetzen. `{Platzhalter}` so lassen.
-`python werkzeuge/sprachen.py fr` zeigt, was noch fehlt.
+Im Code stehen die englischen Texte. Andere Sprachen liegen in `languages/<code>.json`, der englische Text ist der
+Schlüssel. Neue Sprache: `python tools/languages.py fr` legt `languages/fr.json` mit allen Texten an. `"_name"` setzen
+und die rechte Seite übersetzen, `{Platzhalter}` so lassen. Ein zweiter Aufruf zeigt, was noch fehlt.
 
 ## Lizenz
 
 [Open Software License 3.0](LICENSE) (OSL-3.0). Schriften: Inter und Inter Tight, SIL Open Font License
-(`hambot/web/statisch/schriften`).
+(`hambot/web/static/fonts`).

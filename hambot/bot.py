@@ -6,21 +6,21 @@ import math
 import threading
 import time
 
-from .grundlagen import (
+from .common import (
     daten_laden, daten_speichern, ereignis, GRUPPEN_SEKUNDEN, KURZ_SEKUNDEN, log, minuten, RUNDE_SEKUNDEN,
     save_settings,
     SPEICHERN_SEKUNDEN, STATUS_SEKUNDEN, STATUS_SEKUNDEN_WARTEN, SUCHEN_SEKUNDEN, WARTEN_OHNE_SERVER
 )
-from .rechte import BESITZER_GRUPPE, BESITZER_RECHTE, IMMER, RAUM_WERFEN_POWER, SCHUTZ_NUR_BOT
+from .permissions import BESITZER_GRUPPE, BESITZER_RECHTE, IMMER, RAUM_WERFEN_POWER, SCHUTZ_NUR_BOT
 from .query import absender_ip, find_server, geduldig, neue_gruppen_id, Query, QueryError
-from .spiele import Panel, Skript, SPIEL_ARTEN, SPIELE
-from .hilfen import (
+from .games import Panel, Skript, SPIEL_ARTEN, SPIELE
+from .helpers import (
     afk_channel, channel_pfad, channel_ref, CHANNEL_SPERREN, find_channel, icon_wert, ist_spacer, num, rang_gruppe_name
 )
 from .icons import ICONS
-from .koeder import Koeder
+from .trap import Koeder
 from . import twitch
-from .sprache import tr_bot
+from .i18n import tr_bot
 
 
 class Bot(Koeder):
@@ -62,7 +62,7 @@ class Bot(Koeder):
         self.channel_selbst = set()  # Channels, die die Webseite angelegt hat (Spieleserver, Knopf): keine Vorlage
         self.channel_warten = set()  # neue Channels, die in der nächsten Runde die Vorlage bekommen
         self.letzte_runde = 0
-        self.daten = daten_laden()   # Online-Zeiten und eigene Räume, über Neustarts hinweg (daten.json)
+        self.daten = daten_laden()   # Online-Zeiten und eigene Räume, über Neustarts hinweg (data.json)
         self.daten_zeit = time.time()
         self.rang_fehler = {}        # cldbid -> Zeitpunkt, als Rang geben nicht ging (nicht alle 5 Sekunden neu versuchen)
         self.leer_seit = {}          # Channel-ID eines eigenen Raums -> seit wann er leer ist
@@ -281,7 +281,7 @@ class Bot(Koeder):
         try:
             daten_speichern(self.daten)
         except OSError as e:
-            self.warn_once("daten", tr_bot("Could not save daten.json: {error}", error=e))
+            self.warn_once("daten", tr_bot("Could not save data.json: {error}", error=e))
 
     # --- Hauptschleife ---
 
@@ -407,7 +407,7 @@ class Bot(Koeder):
     def twitch_pruefen(self):
         """
         Fragt Twitch nach allen eingetragenen Streamern (eine Anfrage) und meldet, wer seit dem letzten Mal live ging.
-        In daten.json steht pro Streamer die Stream-ID, die schon gemeldet ist: Nach einem Neustart gibt es für einen
+        In data.json steht pro Streamer die Stream-ID, die schon gemeldet ist: Nach einem Neustart gibt es für einen
         laufenden Stream keine zweite Meldung. Wer neu in der Liste steht, wird beim ersten Mal nur gemerkt.
         """
         t = self.s["twitch"]
@@ -458,7 +458,7 @@ class Bot(Koeder):
             st["offline_seit"] = None
             self.twitch_letzte[login] = sid
             neu[login] = st
-        # Ganz ersetzen statt ändern: Die Hauptschleife kann daten.json gerade schreiben.
+        # Ganz ersetzen statt ändern: Die Hauptschleife kann data.json gerade schreiben.
         self.daten["twitch"] = neu
         if neu != alt:
             self.daten_zeit = 0   # in der nächsten Runde sichern
@@ -706,7 +706,7 @@ class Bot(Koeder):
     def statistik(self, leute, channels):
         """
         Merkt sich, wie viele heute wann online waren, wer wie lange da war und wer kam und ging. Dazu die gesamte
-        Online-Zeit jeder Person für Ränge und Bestenliste, die in daten.json auch einen Neustart übersteht.
+        Online-Zeit jeder Person für Ränge und Bestenliste, die in data.json auch einen Neustart übersteht.
         """
         now = time.time()
         tag = time.strftime("%Y-%m-%d")

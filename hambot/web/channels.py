@@ -7,15 +7,15 @@ import threading
 import time
 import urllib.parse
 
-from ..grundlagen import ereignis
-from ..rechte import (CHANNEL_LEITERN, IMMER, KANAL_VORLAGEN, leiter_rechnen, recht_wert, SPACER_RECHTE, STUMM,
+from ..common import ereignis
+from ..permissions import (CHANNEL_LEITERN, IMMER, KANAL_VORLAGEN, leiter_rechnen, recht_wert, SPACER_RECHTE, STUMM,
                       Unpassend)
 from ..query import geduldig, QueryError
-from ..hilfen import channel_ref, ist_spacer, num
-from .konten import SPERRE
-from .teile import seitenreiter
-from .aussehen import avatar, CHANNEL_ICONS, dauer, e, lade_karte, icon, icon_fuer, li, pill, ts_icon, uhrzeit, versteckt
-from ..sprache import merken, tr, tr_bot
+from ..helpers import channel_ref, ist_spacer, num
+from .accounts import SPERRE
+from .widgets import seitenreiter
+from .layout import avatar, CHANNEL_ICONS, dauer, e, lade_karte, icon, icon_fuer, li, pill, ts_icon, uhrzeit, versteckt
+from ..i18n import merken, tr, tr_bot
 
 
 class ChannelSeiten:
@@ -25,10 +25,10 @@ class ChannelSeiten:
         if not d:
             return self.nicht_verbunden()
         # Keine Karte „Nachricht an alle“: Sie schrieb in den Server-Chat, und den zeigt der TS6-Client nicht an.
-        ansicht = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("ansicht") or [""])[0]
-        if not self.ist_admin() or ansicht not in ("rechte", "alle"):
+        ansicht = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("view") or [""])[0]
+        if not self.ist_admin() or ansicht not in ("permissions", "all"):
             ansicht = ""
-        reiter = seitenreiter("/channels", ansicht, [("", "Live"), ("rechte", tr("Permissions")), ("alle", tr("All at a glance"))]
+        reiter = seitenreiter("/channels", ansicht, [("", "Live"), ("permissions", tr("Permissions")), ("all", tr("All at a glance"))]
                               if self.ist_admin() else [])
         if ansicht:
             return reiter + self.kanal_rechte_seite(d)
@@ -70,26 +70,26 @@ class ChannelSeiten:
             unter = tr("idle for {idle}", idle=inaktiv) if inaktiv else tr("active")
             entfernen = "".join(
                 f"<span class=chip>{icon(self.gruppen_icon(s, gruppen_namen[s]))}{e(gruppen_namen[s])}"
-                f"<form method=post action=/aktion>{versteckt(was='gruppe_nehmen', sgid=s, cldbid=cldbid, name=name)}"
+                f"<form method=post action=/action>{versteckt(was='gruppe_nehmen', sgid=s, cldbid=cldbid, name=name)}"
                 f"<button class=x title='{tr('Remove from the group')}' aria-label='{tr('Remove from {name}', name=e(gruppen_namen[s]))}'>×</button></form></span>"
                 for s in meine if s in regulaer)
             # Im Menü steht nur, was das angemeldete Konto darf.
             teile = []
             if self.darf("leute"):
                 # Bei „Nachricht“ entscheidet der gedrückte Knopf, ob angestupst oder geschrieben wird.
-                teile.append(f"""<form method=post action=/aktion>{versteckt(was='verschieben', clid=c['clid'], name=name)}<label>{tr('Move to')}</label>
+                teile.append(f"""<form method=post action=/action>{versteckt(was='verschieben', clid=c['clid'], name=name)}<label>{tr('Move to')}</label>
 <div class=row><select name=cid>{channel_optionen}</select><button class="btn primary">{tr('Move')}</button></div></form>
-<form method=post action=/aktion>{versteckt(clid=c['clid'], name=name)}<label>{tr('Message')}</label>
+<form method=post action=/action>{versteckt(clid=c['clid'], name=name)}<label>{tr('Message')}</label>
 <input type=text name=text maxlength=1000 placeholder='Text' aria-label='{tr('Message to {name}', name=e(name))}' class='u-w-voll'>
 <div class=knoepfe><button class=btn name=was value=anstupsen title='{tr('Shows up as a pop-up, at most 100 characters')}'>{tr('Poke')}</button>
 <button class=btn name=was value=anschreiben title='{tr('Private message in the chat')}'>{tr('Write')}</button></div></form>""")
             if self.darf("verwalten"):
                 in_gruppen = (f"<div><span class=lbl2>{tr('In these groups')}</span><div class=chips>{entfernen}</div></div>"
                               if entfernen else "")
-                teile.append(f"""<form method=post action=/aktion>{versteckt(was='gruppe_geben', cldbid=cldbid, name=name)}<label>{tr('Give group')}</label>
+                teile.append(f"""<form method=post action=/action>{versteckt(was='gruppe_geben', cldbid=cldbid, name=name)}<label>{tr('Give group')}</label>
 <div class=row><select name=sgid>{gruppen_optionen}</select><button class="btn primary">{tr('Give')}</button></div></form>
 {in_gruppen}
-<form method=post action=/aktion>{versteckt(clid=c['clid'], name=name)}<span class=lbl2>{tr('Kick')}</span>
+<form method=post action=/action>{versteckt(clid=c['clid'], name=name)}<span class=lbl2>{tr('Kick')}</span>
 <div class=knoepfe><button class='btn gefahr' name=was value=kick_channel>{tr('From the channel')}</button>
 <button class='btn gefahr' name=was value=kick_server data-frage="{tr('Really kick from the server?')}">{tr('From the server')}</button></div></form>""")
             menue = ""
@@ -287,7 +287,7 @@ class ChannelSeiten:
         """Formulare der Channel-Rechte. Nur für den Admin. Gibt (Meldung, Adresse für danach) zurück."""
         was = (roh.get("was") or [""])[0]
         key = (roh.get("k") or [""])[0].strip()[:20]
-        zurueck = f"/channels?ansicht=rechte&k={urllib.parse.quote(key)}" if key else "/channels?ansicht=rechte"
+        zurueck = f"/channels?view=permissions&k={urllib.parse.quote(key)}" if key else "/channels?view=permissions"
         if was == "lesen":
             return self.kanal_rechte_lesen(), zurueck
         if was not in ("speichern", "spacer_sperren", "spacer_entsperren"):
@@ -299,10 +299,10 @@ class ChannelSeiten:
         if self.bot.lese_job:
             return tr("The bot is still reading the permissions. Please wait until it is done."), zurueck
         if was in ("spacer_sperren", "spacer_entsperren"):
-            return self.spacer_aendern(was == "spacer_sperren", key), "/channels?ansicht=rechte#spacer"
+            return self.spacer_aendern(was == "spacer_sperren", key), "/channels?view=permissions#spacer"
         kanal = next((k for k in self.bot.kanal_rechte["kanaele"] if k["key"] == key), None)
         if kanal is None:
-            return tr("I don't know this channel. Please reload the permissions."), "/channels?ansicht=rechte"
+            return tr("I don't know this channel. Please reload the permissions."), "/channels?view=permissions"
         try:
             aenderungen = self.kanal_plan(kanal, roh)
         except ValueError as err:
@@ -310,7 +310,7 @@ class ChannelSeiten:
         # Beim Wechsel auf einen anderen Channel speichert die Seite selbst und geht danach dorthin.
         weiter = (roh.get("weiter") or [""])[0].strip()[:20]
         if weiter[1:].isdigit() and weiter[0] == "k":
-            zurueck = f"/channels?ansicht=rechte&k={weiter}"
+            zurueck = f"/channels?view=permissions&k={weiter}"
         if not aenderungen:
             return ("" if weiter else tr("Nothing changed.")), zurueck
         self.bot.rechte_vormerken(aenderungen, kanal["name"])
@@ -457,7 +457,7 @@ class ChannelSeiten:
                            + (f"<span class=zahl title=Höchstzahl>{len(leute[k['id']])}/{k['plaetze']}</span>"
                               if k["plaetze"] is not None else ""))
                 an = " on" if k is kanal else ""
-                teile.append(f"<a class='kz{an} t-{min(tiefe, 30)}' href='/channels?ansicht=rechte&k={k['key']}' "
+                teile.append(f"<a class='kz{an} t-{min(tiefe, 30)}' href='/channels?view=permissions&k={k['key']}' "
                              f"data-name='{e(k['name'].lower())}'{' aria-current=page' if an else ''}>{blase(k)}"
                              f"<span class=nm>{e(k['name'])}</span><span class=zeichen>{zeichen}</span></a>")
                 teile += [f"<div class='cl{' stumm' if stumm else ''} t-{min(tiefe + 1, 30)}'><span class=ava></span>"
@@ -495,7 +495,7 @@ class ChannelSeiten:
         kanaele = stand["kanaele"]
         abfrage = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
         wahl = (abfrage.get("k") or [""])[0]
-        alle_ansicht = (abfrage.get("ansicht") or [""])[0] == "alle"
+        alle_ansicht = (abfrage.get("view") or [""])[0] == "all"
         k_param = ""
         kanal = next((k for k in kanaele if k["key"] == wahl), kanaele[0] if kanaele else None)
         jetzt = {c["cid"] for c in d["channels"] if not ist_spacer(c.get("channel_name", ""))}
@@ -607,7 +607,7 @@ class ChannelSeiten:
             return "alle" if len(namen) == len(server) else ", ".join(namen) or "niemand"
 
         zeilen = "".join(
-            f"<tr><td><a href='/channels?ansicht=rechte&k={k['key']}'>{e(k['name'])}</a></td>"
+            f"<tr><td><a href='/channels?view=permissions&k={k['key']}'>{e(k['name'])}</a></td>"
             + "".join(f"<td>{e(wer(k, power, needed))}</td>" for _, _, power, needed, _ in CHANNEL_LEITERN)
             + f"<td>{tr('nobody') if recht_wert(k, 'i_client_needed_talk_power') >= STUMM else tr('everyone')}</td>"
             f"<td>{li('schloss') if k['passwort'] else '<span class=dim>–</span>'}</td>"

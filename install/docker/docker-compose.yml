@@ -1,0 +1,81 @@
+# TeamSpeak 6 server and TS6Hambot together. How to:
+#   1. Copy .env.example to .env and put a TS_API_KEY in it (see the file).
+#   2. docker compose up -d
+#   3. docker compose logs hambot   → address and one-time code for the dashboard are at the top.
+# The Web Query (port 10443) is only reachable on the internal network, not from outside.
+
+services:
+  # Creates the Web Query certificate and the allowlist with the bot's address once, then exits.
+  prepare:
+    build:
+      context: ../..
+      dockerfile: install/docker/Dockerfile
+    image: ts6hambot
+    command: ["python", "/app/start.py", "ts-cert", "/cert"]
+    environment:
+      HAMBOT_ALLOWLIST: "172.31.250.10"
+    volumes:
+      - ts-cert:/cert
+    network_mode: none
+    restart: "no"
+
+  teamspeak:
+    image: teamspeaksystems/teamspeak6-server:latest
+    restart: unless-stopped
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    ports:
+      - "9987:9987/udp"      # voice
+      - "30033:30033"        # file transfer
+    environment:
+      TSSERVER_LICENSE_ACCEPTED: "accept"
+      TSSERVER_QUERY_HTTPS_ENABLED: "1"
+      TSSERVER_QUERY_HTTPS_PORT: "10443"
+      TSSERVER_QUERY_HTTPS_CERT: /cert/query.pem
+      TSSERVER_QUERY_HTTPS_PRIVATE_KEY: /cert/query-key.pem
+      TSSERVER_QUERY_ALLOW_LIST: /cert/query_ip_allowlist.txt
+      TSSERVER_QUERY_ADMIN_API_KEY: ${TS_API_KEY:?Create .env first and put TS_API_KEY in it (see .env.example)}
+    volumes:
+      - teamspeak-data:/var/tsserver
+      - ts-cert:/cert:ro
+    networks:
+      internal:
+
+  hambot:
+    build:
+      context: ../..
+      dockerfile: install/docker/Dockerfile
+    image: ts6hambot
+    restart: unless-stopped
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+      teamspeak:
+        condition: service_started
+    ports:
+      - "8443:8443"          # dashboard (https)
+    environment:
+      HAMBOT_TS_ADDRESS: teamspeak
+      HAMBOT_TS_PORT: "10443"
+      HAMBOT_TS_API_KEY: ${TS_API_KEY:?Create .env first and put TS_API_KEY in it (see .env.example)}
+      HAMBOT_TS_CERT: /cert/query.pem
+      # Optional: domain of the dashboard, only shown in the console, e.g. bot.example.org
+      HAMBOT_ADDRESS: ${HAMBOT_ADDRESS:-}
+    volumes:
+      - hambot-data:/data
+      - ts-cert:/cert:ro
+    networks:
+      internal:
+        ipv4_address: 172.31.250.10
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+
+volumes:
+  teamspeak-data:
+  hambot-data:
+  ts-cert:

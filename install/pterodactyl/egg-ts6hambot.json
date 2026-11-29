@@ -1,0 +1,72 @@
+{
+    "_comment": "Pterodactyl-/Pelican-Egg für TS6Hambot. Im Panel unter Nests importieren.",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "exported_at": "2026-11-29T00:00:00+00:00",
+    "name": "TS6Hambot",
+    "author": "noreply@example.com",
+    "description": "Verwaltungs-Bot mit Dashboard für einen TeamSpeak-6-Server: AFK, Ränge, Channel- und Gruppenrechte, eigene Räume. Nur Python-Standardbibliothek.",
+    "features": null,
+    "docker_images": {
+        "Python 3.12": "ghcr.io/parkervcp/yolks:python_3.12"
+    },
+    "file_denylist": [],
+    "startup": "if [[ \"{{AUTO_UPDATE}}\" == \"1\" ]] && [[ -n \"{{HAMBOT_REPO}}\" ]]; then rm -rf /tmp/hambot-neu && git clone -q --depth 1 --branch \"{{HAMBOT_BRANCH}}\" \"{{HAMBOT_REPO}}\" /tmp/hambot-neu && cp -a /tmp/hambot-neu/start.py /tmp/hambot-neu/hambot /tmp/hambot-neu/languages /home/container/ && echo \"TS6Hambot: auf den neuesten Stand gebracht.\" || echo \"TS6Hambot: Aktualisieren ging nicht, der Bot startet mit dem bisherigen Stand.\"; fi; python start.py",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\": \"Bot läuft\"}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# Installiert oder aktualisiert TS6Hambot aus dem Git-Repo. Einstellungen und Daten (manage.json, daten.json,\n# Zertifikate) bleiben dabei erhalten.\napt-get update -qq && apt-get install -y -qq git ca-certificates > /dev/null\ncd /mnt/server || exit 1\nif [ -z \"${HAMBOT_REPO}\" ]; then\n  echo \"Bitte unter Startup die Variable HAMBOT_REPO (Adresse des Git-Repos) setzen.\"\n  exit 1\nfi\nrm -rf /tmp/hambot\ngit clone --depth 1 --branch \"${HAMBOT_BRANCH:-main}\" \"${HAMBOT_REPO}\" /tmp/hambot || exit 1\ncp -a /tmp/hambot/start.py /tmp/hambot/hambot /tmp/hambot/languages /mnt/server/\nfor datei in README.md LICENSE manage.example.json; do\n  [ -f \"/tmp/hambot/${datei}\" ] && cp -a \"/tmp/hambot/${datei}\" /mnt/server/\ndone\necho \"TS6Hambot ist installiert. Beim ersten Start stehen Adresse und Einmal-Code oben in der Konsole.\"\n",
+            "container": "ghcr.io/parkervcp/installers:debian",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Git-Repo",
+            "description": "Adresse des Git-Repos von TS6Hambot (https).",
+            "env_variable": "HAMBOT_REPO",
+            "default_value": "https://github.com/NennMichSchinken/TS6Hambot",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "Branch",
+            "description": "Welcher Stand installiert wird.",
+            "env_variable": "HAMBOT_BRANCH",
+            "default_value": "main",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Automatisch aktualisieren",
+            "description": "1 = bei jedem Start die neueste Version aus dem Git-Repo holen (Einstellungen und Daten bleiben). 0 = aus.",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Eigenes Egg",
+            "description": "Sagt dem Bot, dass er in diesem Egg läuft (Startmeldung „Bot läuft“). Nicht ändern.",
+            "env_variable": "HAMBOT_EGG",
+            "default_value": "1",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "required|string|in:1",
+            "field_type": "text"
+        }
+    ]
+}

@@ -8,7 +8,7 @@ hambot/icons/ts_<ID>.png daneben, und der Bot weiß, dass sie im TeamSpeak liegt
 import os
 import zlib
 
-from .grundlagen import log
+from .common import log
 from .icons import ICONS, ORDNER
 from .query import geduldig, QueryError
 

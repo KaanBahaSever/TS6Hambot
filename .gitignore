@@ -1,12 +1,21 @@
-# Geheimnisse und Daten vom Server: nie ins Repo
+# Secrets and server data: never in the repo
 manage.json
+data.json
+data.json.broken
+one_time_code.json
+*.pem
+backups/
+ts-cert/
+.env
+
+# Earlier (German) names of the same files
 daten.json
 daten.json.kaputt
-webseite_schluessel.pem
-webseite_zertifikat.pem
-*.pem
+einmal_code.json
+sicherungen/
+ts-zertifikat/
 
-# Von Python erzeugt
+# Created by Python
 __pycache__/
 *.pyc
 
@@ -14,14 +23,6 @@ __pycache__/
 .cache/
 .local/
 
-# Eigene Icons: jeder legt seine eigenen in hambot/icons (siehe LIESMICH.md dort)
+# Own icons: everyone puts their own into hambot/icons (see README.md there)
 hambot/icons/*
-!hambot/icons/LIESMICH.md
-
-# Einmal-Codes (nur Hash), Zertifikat für den TS-Server, Docker-Geheimnisse
-einmal_code.json
-ts-zertifikat/
-.env
-
-# Sicherungen vor Updates (manage.json, daten.json)
-sicherungen/
+!hambot/icons/README.md

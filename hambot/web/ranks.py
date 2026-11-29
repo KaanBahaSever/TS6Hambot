@@ -1,0 +1,499 @@
+"""
+Bot → Ränge: Übersicht der Ränge und der Assistent, der sie einrichtet (Ränge festlegen, Icons hochladen und
+prüfen, Icons zuordnen, erstellen). Der Bot kann über die Web Query keine Dateien vom TS-Server holen oder dorthin
+laden. Deshalb lädt man die Abzeichen zweimal hoch: im TS-Programm und hier. Der Bot vergleicht die Prüfsummen.
+"""
+
+import re
+import threading
+
+from ..common import DEFAULT_SETTINGS, ereignis, minuten, save_settings
+from ..icons import ICONS
+from ..query import QueryError
+from ..ts_icons import aufraeumen, icon_ids
+from .layout import lade_karte, e, icon, li, versteckt
+from ..i18n import merken, tr, tr_bot
+
+HOECHSTENS = 12   # Ränge insgesamt
+# Schritte des Assistenten je Art: alles neu einrichten, einen Rang dazu, das Icon eines Rangs ändern
+SCHRITTE = {
+    "alle": [("raenge", merken("Ranks")), ("icons", "Icons"), ("zuordnen", merken("Assign")), ("erstellen", merken("Create"))],
+    "neu": [("raenge", merken("Rank")), ("icons", "Icon"), ("erstellen", merken("Create"))],
+    "icon": [("icons", "Icon"), ("erstellen", merken("Apply"))],
+}
+
+
+class RaengeSeiten:
+    """Ränge: Übersicht und Assistent. Teil der Klasse Webseite (web/server.py)."""
+
+    # --- Hilfen ---
+
+    def rang_gruppen_im_ts(self):
+        """sgid -> Anzahl Mitglieder, für alle Servergruppen, die es im TeamSpeak gerade gibt."""
+        stand = self.bot.gruppen_stand or {}
+        return {g.get("sgid"): len([m for m in stand.get("mitglieder", {}).get(g.get("sgid"), []) if m.get("cldbid")])
+                for g in stand.get("liste") or []}
+
+    def icons_pruefen(self):
+        """Liest neu, welche Icons es im TeamSpeak gibt (bot.ts_icon_ids). Gibt None oder den Fehler als Text zurück."""
+        q = self.bot.q
+        if q is None:
+            return tr("Not connected to the TS server.")
+        try:
+            ids, self.bot.ts_icons_alle = icon_ids(q)
+            self.bot.ts_icon_ids = set(ids)
+        except QueryError as err:
+            return tr("Could not read the icons in TeamSpeak: {error}", error=err)
+        except (OSError, ValueError) as err:
+            return tr("TS server not reachable: {error}", error=err)
+        return None
+
+    def im_ts(self, icon_id):
+        return self.bot.ts_icon_ids is not None and int(icon_id) in self.bot.ts_icon_ids
+
+    def pruefbar(self):
+        """Ob der Bot sicher sagen kann, dass ein Icon fehlt (nur mit der Dateiliste, siehe ts_icons.icon_ids)."""
+        return self.bot.ts_icons_alle
+
+    def entwurf_aufraeumen(self):
+        """Hochgeladene Icons, die weder im TeamSpeak liegen noch ein Rang benutzt, wieder wegräumen."""
+        if self.bot.ts_icon_ids is None:
+            return
+        benutzt = {int(st["icon_id"]) for st in self.bot.s["raenge"].get("stufen") or [] if st.get("icon_id")}
+        aufraeumen(self.bot.ts_icon_ids | benutzt)
+
+    # --- Seite ---
+
+    def raenge_bereich(self, d, teile):
+        """
+        Bot → Ränge: links die Leiter (kleine Karten, Klick öffnet rechts die Seitenleiste), rechts die Optionen. Alles in
+        einem Formular mit Speichern-Leiste (teil=raenge, wie bisher). Neue Ränge und Abzeichen gehen weiter über den
+        Assistenten, der die Gruppen im TeamSpeak anlegt.
+        """
+        rg = self.bot.s["raenge"]
+        if rg.get("entwurf"):
+            return self.rang_assistent_seite(rg["entwurf"])
+        band = ""
+        if self.bot.rang_job:
+            band = lade_karte(tr("The bot is setting up the rank groups"), self.bot.rang_job.get("stand", ""),
+                              tr("One request per second so the TS server doesn't slow down. You can leave the page."),
+                              zeilen=3)
+        stufen = rg.get("stufen") or []
+        if not any(st.get("sgid") for st in stufen):
+            return (f"{band}<section class='panel leer-karte'><span class=leer-sym>{li('rang')}</span><div><h2>"
+                    f"{tr('No ranks yet')}</h2><p>"
+                    f"{tr('Ranks by online time, with badges. The wizard goes through everything with you, easiest with the suggestion (9 levels).')}"
+                    f"</p></div><div class=knoepfe><form method=post action=/settings>{versteckt(teil='rang_start', modus='alle')}"
+                    f"<button class='btn primary'>{tr('Set up ranks')}</button></form></div></section>")
+        return band + self.rang_seite(stufen, teile)
+
+    def rang_seite(self, stufen, teile):
+        rg = self.bot.s["raenge"]
+        im_ts = self.rang_gruppen_im_ts()
+        leute = [im_ts.get(str(st.get("sgid") or ""), 0) for st in stufen]
+        meiste = max(leute + [1])
+        fehlen = [st for st in stufen if str(st.get("sgid") or "") not in im_ts]
+        zeilen = []
+        for i, st in enumerate(stufen):
+            sgid = str(st.get("sgid") or "")
+            da = sgid in im_ts
+            stunden = minuten(st.get("stunden"))
+            n = leute[i]
+            wer = tr("1 person") if n == 1 else tr("{n} people", n=n)
+            bild = icon(self.bot.rang_bild(i)) or f"<span class=abz-leer title='{tr('No badge yet')}'>{li('rang')}</span>"
+            zustand = (f"<span class='dot good'></span>{tr('in TeamSpeak')}" if da else
+                       f"<span class='dot warn'></span>{tr('missing in TeamSpeak')}")
+            ab = f"{stunden:,.0f}".replace(",", ".") if stunden.is_integer() else f"{stunden:g}".replace(".", ",")
+            zeilen.append(
+                f"<li class=luecke><button type=submit form=rang-neu class=zone aria-label='{tr('Insert a new rank')}'>"
+                f"<span class=linie></span><span class=plus>{li('plus')}</span></button></li>"
+                f"<li class='kkarte klickbar rang' data-rang={i} data-leute='{e(wer)}' tabindex=0 role=button "
+                f"aria-label='{tr('Edit {name}', name=e(st.get('name', '')))}'><span class=abz>{bild}</span>"
+                f"<div class=nm><b data-zeigt=stufe_name>{e(st.get('name', ''))}</b><small>{zustand}</small></div>"
+                f"<span class=h>{tr('from {n} h', n='<span data-zeigt=stufe_stunden>' + ab + '</span>')}</span>"
+                f"<span class=rleute><span class=lbar><i class=bw-{round(n * 100 / meiste)}></i></span><span>{wer}</span></span>"
+                f"<span class='ibtn ohne' aria-hidden=true>{li('punkte')}</span>"
+                f"<input class=still type=text name=stufe_name value='{e(st.get('name', ''))}' tabindex=-1 aria-hidden=true>"
+                f"<input class=still type=text name=stufe_stunden value='{stunden:g}' tabindex=-1 aria-hidden=true>"
+                f"<input type=hidden name=stufe_sgid value='{e(sgid)}'><input type=hidden name=stufe_nr value={i}></li>")
+        summe = sum(leute)
+        voll = len(stufen) >= HOECHSTENS
+        leiter = (f"<section class='panel flach'><div class=ph><h2>{tr('Ladder')}</h2><span class=count>"
+                  f"{tr('{n} ranks · {people} people with a rank', n=len(stufen), people=summe)}</span>"
+                  f"<button type=submit form=rang-neu class=btn{' disabled' if voll else ''}>"
+                  f"{li('plus')}{tr('Rank')}</button></div><ol class='kliste raenge-leiter'>{''.join(zeilen)}</ol>"
+                  f"<p class='hint fussnote'>{tr('Click a rank to edit, the + between two ranks inserts one. Ranks have the permissions of Guest.')}"
+                  f"</p></section>")
+        warn = ""
+        if fehlen:
+            namen = ", ".join(f"„{e(st.get('name', ''))}“" for st in fehlen)
+            kurz = (tr("{names} is missing in TeamSpeak.", names=namen) if len(fehlen) == 1 else
+                    tr("{names} are missing in TeamSpeak.", names=namen))
+            warn = (f"<div class=warn-box><p><b>{kurz}</b> "
+                    f"{tr('Someone deleted the group there, or it hasn’t been created yet.')}</p>"
+                    f"<div class=knoepfe><button class=btn>{tr('Create again')}</button></div></div>")
+
+        def schalter(name, an, titel, hilfe, unter=""):
+            return (f"<div class='reihe{' mehr' if unter else ''}'><div class=txt><b>{titel}</b><small>{hilfe}</small></div>"
+                    f"<div class=ctrl><label class=schalter><input type=checkbox name={name}{' checked' if an else ''} "
+                    f"aria-label='{e(titel)}'><span class=spur></span></label></div>{unter}</div>")
+
+        einfuegen = "".join(f"<button type=button class=einfueg data-einfuegen='{{{k}}}' data-ziel=rang-text>{{{k}}}</button>"
+                            for k in ("name", "rang", "stunden"))
+        beispiel = {"name": "Lea", "rang": stufen[min(1, len(stufen) - 1)].get("name", "") if stufen else "", "stunden": "20"}
+        vorschau = re.sub(r"\{(name|rang|stunden)\}", lambda m: beispiel[m.group(1)], rg.get("text") or "")
+        afk = teile["afk_hinweis"]
+        afk_text = re.sub(r"<[^>]+>", "", afk) if "<small" in afk else tr("Otherwise only time outside the AFK "
+                                                                          "channel counts.")
+        feiern = (f"<div class=unter><textarea id=rang-text name=text maxlength=500 data-vorschau=rang-vorschau "
+                  f"aria-label='{tr('Text for the promotion')}'>{e(rg.get('text') or '')}</textarea>"
+                  f"<div class=einfueg-reihe><span class=dim>{tr('Insert:')}</span>{einfuegen}</div>"
+                  f"<div class=chat><span class=dim>{tr('This is how it looks in the chat')}</span><div class=z><span class=t>20:14</span>"
+                  f"<b>{e(self.bot.s.get('bot_name') or 'Hambot')}:</b> <span id=rang-vorschau data-name='{e(beispiel['name'])}' "
+                  f"data-rang='{e(beispiel['rang'])}' data-stunden=20>{e(vorschau)}</span></div></div>"
+                  f"<div class=test-reihe><select class=dd name=cid form=testnachricht aria-label='{tr('Channel for the test message')}'>"
+                  f"{teile['channel_optionen']}</select><button type=submit class=btn form=testnachricht>"
+                  f"{li('nachricht')}{tr('Send test message')}</button></div></div>")
+        optionen = (f"<section class='panel flach'><div class=ph><h2>{tr('Options')}</h2></div><div class=reihen>"
+                    + schalter("aktiv", rg.get("aktiv"), tr("Assign ranks"), tr("Off means: nobody moves up, the groups "
+                                                                                  "stay."))
+                    + schalter("afk_zaehlt", rg.get("afk_zaehlt"), tr("Time in the AFK channel counts"), afk_text)
+                    + (f"<div class=reihe>{afk}</div>" if "warn-box" in afk else "")
+                    + schalter("ankuendigen", rg.get("ankuendigen"), tr("Celebrate promotions in the chat"),
+                               tr("Goes to the chat of the channel the person is in right now."), feiern)
+                    + "</div></section>")
+        schublade = (f"<aside class=schublade id=rang-schublade hidden aria-label='{tr('Edit rank')}'>"
+                     f"<div class=sk-kopf><span class=abz-gross></span><h2>{tr('Rank')}</h2><button type=button class='ibtn ohne' "
+                     f"data-schublade=zu aria-label='{tr('Close')}'>{li('x')}</button></div><div class=sk-inhalt>"
+                     f"<div class='felder u-grid-110'>"
+                     f"<label class=feld><span>{tr('Name')}</span><input type=text data-spiegel=stufe_name maxlength=20></label>"
+                     f"<label class=feld><span>{tr('From hours')}</span><input type=number data-spiegel=stufe_stunden min=0 step=any>"
+                     f"</label></div>"
+                     f"<div class=feld><span>{tr('Badge')}</span><div class=abzeichen-reihe><span class=abz-gross></span>"
+                     f"<button type=submit form=rang-icon class=btn>{li('bild')}{tr('Change badge')}</button></div>"
+                     f"<small class=muted>{tr('You upload a badge in the TS program and here, the wizard guides you.')}</small></div>"
+                     f"<p class='hint leute-info'></p>"
+                     f"<button type=submit form=rang-weg class='btn leise gefahr u-as-start'>"
+                     f"{li('x')}{tr('Delete, also in TeamSpeak')}</button></div>"
+                     f"<div class=sk-fuss><button type=button class='btn leise' data-schublade=zu>{tr('Cancel')}</button>"
+                     f"<button type=button class='btn primary' data-schublade=ok>{tr('Apply')}</button></div></aside>")
+        formulare = (f"<form id=rang-neu method=post action=/settings>{versteckt(teil='rang_start', modus='neu')}</form>"
+                     f"<form id=rang-icon method=post action=/settings data-rang-index>"
+                     f"{versteckt(teil='rang_start', modus='icon')}<input type=hidden name=index value=0></form>"
+                     f"<form id=rang-weg method=post action=/settings data-rang-index data-frage='{tr('Delete this rank, including the group in TeamSpeak?')}'>"
+                     f"{versteckt(teil='rang_loeschen')}<input type=hidden name=index value=0></form>"
+                     f"<form id=testnachricht method=post action=/settings>{versteckt(teil='test_nachricht')}</form>")
+        return (f"<form method=post action=/settings data-entwurf class=gleich data-flip>{versteckt(teil='raenge')}{leiter}"
+                f"<div class=spalte>{warn}{optionen}</div></form>"
+                f"<div class='u-mt16'>{teile['zuruecksetzen']}</div>{formulare}{schublade}")
+
+    def rang_assistent_seite(self, ent):
+        schritte = SCHRITTE[ent["modus"]]
+        jetzt = ent["schritt"]
+        kopf = "".join(f"<li{' class=on aria-current=step' if k == jetzt else ''}><span>{n}</span>{tr(t)}</li>"
+                       for n, (k, t) in enumerate(schritte, 1))
+        titel = {"alle": tr("Set up ranks"), "neu": tr("New rank"), "icon": tr("Change icon")}[ent["modus"]]
+        inhalt = {"raenge": self.schritt_raenge, "icons": self.schritt_icons, "zuordnen": self.schritt_zuordnen,
+                  "erstellen": self.schritt_erstellen}[jetzt](ent)
+        erster = jetzt == schritte[0][0]
+        zurueck = "" if erster else f"<button class=btn name=knopf value=zurueck formnovalidate>{tr('Back')}</button>"
+        return (f"<section class='panel einst assistent'><div class=ph><h2>{titel}</h2></div>"
+                f"<ol class=schritte>{kopf}</ol>{inhalt['oben'] if 'oben' in inhalt else ''}"
+                f"<form method=post action=/settings>{versteckt(teil='rang_assistent')}"
+                f"<button class=standard name=knopf value=weiter tabindex=-1 aria-hidden=true></button>{inhalt['form']}"
+                f"<div class=fuss><button class='btn klein' name=knopf value=abbrechen formnovalidate>{tr('Cancel')}"
+                f"</button>{zurueck}{inhalt['knoepfe']}</div></form></section>")
+
+    def schritt_raenge(self, ent):
+        zeilen = []
+        for i, st in enumerate(ent["stufen"]):
+            stunden = f"{minuten(st.get('stunden')):g}" if st.get("stunden") else ""
+            zeilen.append(f"<div class=stufe><span class=nr>{i + 1}</span>"
+                          f"<input type=text name=stufe_name maxlength=20 value='{e(st.get('name', ''))}' "
+                          f"placeholder='{tr('Name, e.g. Regular')}' aria-label='{tr('Name of rank {n}', n=i + 1)}'>"
+                          f"<label class=stunden><input type=number name=stufe_stunden min=0 step=any value='{stunden}' "
+                          f"aria-label='{tr('Hours for rank {n}', n=i + 1)}'><span>h</span></label>"
+                          + (f"<button class=x name=entfernen value={i} title='{tr('Remove this rank')}' "
+                             f"aria-label='{tr('Remove rank {n}', n=i + 1)}' formnovalidate>×</button>"
+                             if ent["modus"] == "alle" and len(ent["stufen"]) > 1 else "")
+                          + "</div>")
+        mehr = (f"<div class=mehr><button class='btn klein' name=knopf value=mehr>+ {tr('Another rank')}</button></div>"
+                if ent["modus"] == "alle" and len(ent["stufen"]) < HOECHSTENS else "")
+        hinweis = (tr("One name per rank and from how many hours online you get it. The bot sorts them by hours "
+                      "itself. Leaving a row empty means: this rank doesn't exist."))
+        if ent["modus"] == "neu":
+            hinweis = tr("Name of the new rank and from how many hours online you get it.")
+        return {"form": f"<p class=hint>{hinweis}</p><div class='stufen eine-spalte'>{''.join(zeilen)}</div>{mehr}",
+                "knoepfe": f"<button class='btn primary' name=knopf value=weiter>{tr('Next')}</button>"}
+
+    def schritt_icons(self, ent):
+        n = len(ent["stufen"])
+        icons = ent.get("icons") or []
+        kacheln = []
+        for icon_id in icons:
+            name = (ent.get("namen") or {}).get(str(icon_id)) or f"Icon {icon_id}"
+            if self.im_ts(icon_id):
+                zustand = f"<span class='tag good'>✓ {tr('is in TeamSpeak')}</span>"
+            elif self.pruefbar():
+                zustand = f"<span class='tag warn'>✗ {tr('still missing in TeamSpeak')}</span>"
+            else:
+                zustand = f"<span class=tag>{tr('uploaded')}</span>"
+            kacheln.append(f"<div class=icon-kachel>{icon(f'ts_{icon_id}')}<span>{e(name)}</span>{zustand}"
+                           f"<button class=x name=weg value={icon_id} title='{tr('Remove again')}' "
+                           f"aria-label='{tr('Remove {name}', name=e(name))}' formnovalidate>×</button></div>")
+        fehlen = [i for i in icons if not self.im_ts(i)]
+        wort = tr("the badge") if n == 1 else tr("the {n} badges", n=n)
+        vorlagen = "".join(f"<a href='/icon/rang{k}.png' download='rang-{k}.png' title='{tr('Download template {n}', n=k)}'>"
+                           f"{icon(f'rang{k}')}</a>" for k in range(1, 10) if f"rang{k}" in ICONS)
+        oben = ("<ol class=anleitung><li>"
+                + tr("<b>Upload in the TS program:</b> upload {what} as icons to the TS server, e.g. while editing a "
+                     "channel under Icon → Upload (then set the channel back to its old icon). TeamSpeak takes icons "
+                     "up to 8 KB.", what=wort)
+                + "</li><li>"
+                + tr("<b>Upload exactly the same files here.</b> The bot can't fetch them from the TS server itself. "
+                     "TeamSpeak recognizes an icon by its file, so it has to be the same one, not saved again or "
+                     "resized.")
+                + "</li></ol>"
+                + (f"<p class=hint>{tr('Templates from hambot/icons:')} <span class=abzeichen>{vorlagen}</span></p>" if vorlagen else "")
+                + f"<form method=post action=/icons enctype=multipart/form-data class=row>"
+                f"<input type=file name=icons accept='image/png,image/jpeg,image/gif' multiple required "
+                f"aria-label='{tr('Icon files')}'><button class='btn primary klein'>{tr('Upload')}</button></form>")
+        if not icons:
+            liste = f"<p class=muted>{tr('No file uploaded yet.')}</p>"
+        else:
+            liste = f"<div class=icon-liste>{''.join(kacheln)}</div>"
+            if fehlen and self.pruefbar():
+                liste += ("<p class=warn-box>" + tr("{n} of them are not in TeamSpeak yet. Upload them in the TS "
+                                                    "program first, then “Check again”. Or remove them with ×.", n=len(fehlen)) + "</p>")
+            elif fehlen:
+                # TS6: Unbenutzte Icons sieht der Bot nicht, das muss der Mensch bestätigen.
+                liste += (f"<div class=warn-box><p>{tr('The bot can’t check whether the badges are in TeamSpeak. After creating, you see them there next to the ranks.')}"
+                          f"</p><label class=schalter><input type=checkbox name=bestaetigt><span class=spur></span>"
+                          f"<span>{tr('I uploaded exactly these files in the TS program')}</span></label></div>")
+        bereit = icons and (not fehlen or not self.pruefbar())
+        knoepfe = (f"<button class=btn name=knopf value=pruefen formnovalidate>{tr('Check again')}</button>"
+                   + (f"<button class=btn name=knopf value=ohne formnovalidate>{tr('Continue without icons')}</button>"
+                      if ent["modus"] != "icon" else "")
+                   + f"<button class='btn primary' name=knopf value=weiter{'' if bereit else ' disabled'}>{tr('Next')}</button>")
+        return {"oben": oben, "form": liste, "knoepfe": knoepfe}
+
+    def schritt_zuordnen(self, ent):
+        icons = ent.get("icons") or []
+        namen = ent.get("namen") or {}
+        # Pro Rang ein Ausklappfeld mit allen Icons und ihren Dateinamen (Radio-Knöpfe, geht auch ohne Skript)
+        optionen = [("", tr("no badge"), "<span class=leer>–</span>")]
+        optionen += [(str(k), namen.get(str(k)) or f"Icon {k}", icon(f"ts_{k}")) for k in icons]
+        zeilen = []
+        for i, st in enumerate(ent["stufen"]):
+            gewaehlt = str(st.get("icon_id") or "")
+            _, text, bild = next((o for o in optionen if o[0] == gewaehlt), optionen[0])
+            liste = "".join(f"<label><input type=radio name=zuordnung_{i} value='{wert}'"
+                            f"{' checked' if wert == gewaehlt else ''}>{b}<span>{e(t)}</span></label>"
+                            for wert, t, b in optionen)
+            zeilen.append(f"<div class=reihe><b>{e(st['name'])}</b><small class=muted>{minuten(st['stunden']):g} h</small>"
+                          f"<details class=dropdown><summary aria-label='{tr('Badge for {name}', name=e(st['name']))}'>{bild}"
+                          f"<span>{e(text)}</span></summary><div class=liste>{liste}</div></details></div>")
+        return {"form": f"<p class=hint>{tr('Suggested in upload order. Only change what doesn’t fit.')}</p>"
+                        f"<div class=abzeichen-wahl>{''.join(zeilen)}</div>",
+                "knoepfe": f"<button class='btn primary' name=knopf value=weiter>{tr('Next')}</button>"}
+
+    def schritt_erstellen(self, ent):
+        rg = self.bot.s["raenge"]
+        zeilen = ""
+        for st in ent["stufen"]:
+            bild = icon(f"ts_{st['icon_id']}") if st.get("icon_id") else f"<span class=muted>{tr('no badge')}</span>"
+            zeilen += (f"<tr><td class=abz>{bild}</td><td><b>{e(st['name'])}</b></td>"
+                       f"<td class=zahl>{minuten(st['stunden']):g} h</td></tr>")
+        hinweis = {"alle": tr("The bot creates these ranks in TeamSpeak as copies of Guest with the badge. This "
+                              "takes about half a minute per rank (flood protection)."),
+                   "neu": tr("The bot creates the rank in TeamSpeak as a copy of Guest with the badge."),
+                   "icon": tr("The bot sets the new badge on the rank group in TeamSpeak.")}[ent["modus"]]
+        if ent["modus"] == "alle":
+            neue = {st["name"] for st in ent["stufen"]}
+            weg = [st["name"] for st in rg.get("stufen") or [] if st.get("sgid") and st["name"] not in neue]
+            if weg:
+                hinweis += tr(" It also deletes these previous ranks, in TeamSpeak too: {removed}.", removed=', '.join(weg))
+        knopf = {"alle": tr("Create ranks"), "neu": tr("Create rank"), "icon": tr("Apply")}[ent["modus"]]
+        return {"form": f"<p class=hint>{e(hinweis)}</p><table class='tabelle raenge'><tbody>{zeilen}</tbody></table>",
+                "knoepfe": f"<button class='btn primary' name=knopf value=erstellen>{knopf}</button>"}
+
+    # --- Formulare ---
+
+    def rang_starten(self, roh):
+        """Startet den Assistenten: alles neu (modus alle), einen neuen Rang oder ein neues Icon für einen Rang."""
+        rg = self.bot.s["raenge"]
+        stufen = rg.get("stufen") or []
+        modus = (roh.get("modus") or [""])[0]
+        if modus == "alle":
+            vorschlag = [st for st in stufen if st.get("sgid")] or DEFAULT_SETTINGS["raenge"]["stufen"]
+            ent = {"modus": "alle", "schritt": "raenge",
+                   "stufen": [{"name": st["name"], "stunden": st["stunden"]} for st in vorschlag]}
+        elif modus == "neu":
+            if len(stufen) >= HOECHSTENS:
+                return tr("At most {limit} ranks.", limit=HOECHSTENS)
+            ent = {"modus": "neu", "schritt": "raenge", "stufen": [{"name": "", "stunden": ""}]}
+        elif modus == "icon":
+            i = (roh.get("index") or [""])[0]
+            if not i.isdigit() or int(i) >= len(stufen):
+                return tr("This rank no longer exists.")
+            st = stufen[int(i)]
+            ent = {"modus": "icon", "schritt": "icons", "index": int(i),
+                   "stufen": [{"name": st["name"], "stunden": st["stunden"]}]}
+        else:
+            return tr("Unknown action.")
+        ent.update(icons=[], namen={})
+        rg["entwurf"] = ent
+        self.icons_pruefen()   # damit hochgeladene Icons gleich richtig als „liegt im TS“ erscheinen
+        save_settings(self.bot.s)
+        return ""
+
+    def rang_assistent(self, roh):
+        """Ein Knopf im Assistenten: weiter, zurück, abbrechen, Zeile dazu, prüfen, ohne Icons, Icon entfernen."""
+        def feld(name):
+            return (roh.get(name) or [""])[0].strip()
+
+        s = self.bot.s
+        rg = s["raenge"]
+        ent = rg.get("entwurf")
+        if not ent:
+            return tr("The wizard is already finished.")
+        schritte = [k for k, _ in SCHRITTE[ent["modus"]]]
+        knopf = feld("knopf")
+        if feld("weg"):
+            weg = feld("weg")
+            ent["icons"] = [i for i in ent["icons"] if str(i) != weg]
+            save_settings(s)
+            return ""
+        if knopf == "abbrechen":
+            rg.pop("entwurf", None)
+            self.entwurf_aufraeumen()
+            save_settings(s)
+            return tr("Cancelled, nothing changed.")
+        if knopf == "zurueck":
+            ent["schritt"] = schritte[max(0, schritte.index(ent["schritt"]) - 1)]
+            save_settings(s)
+            return ""
+
+        meldung = ""
+        if ent["schritt"] == "raenge":
+            zeilen = list(zip(roh.get("stufe_name", []), roh.get("stufe_stunden", [])))
+            if feld("entfernen").isdigit() and int(feld("entfernen")) < len(zeilen):
+                zeilen.pop(int(feld("entfernen")))   # × neben einer Zeile
+            stufen = []
+            for name, stunden in zeilen:
+                name = re.sub(r"[\x00-\x1f]", "", name).strip()[:20]
+                wert = minuten(stunden.replace(",", "."))
+                if not name and not stunden.strip():
+                    continue
+                stufen.append({"name": name, "stunden": int(wert) if wert.is_integer() else wert})
+            ent["stufen"] = stufen or [{"name": "", "stunden": ""}]
+            if feld("entfernen"):
+                save_settings(s)
+                return ""
+            if knopf == "mehr":
+                ent["stufen"].append({"name": "", "stunden": ""})
+                save_settings(s)
+                return ""
+            andere = [st for st in rg.get("stufen") or [] if st.get("sgid")] if ent["modus"] == "neu" else []
+            fehler = next((tr("The hours for “{name}” are missing.", name=st['name']) if st["name"] else tr("A rank has no name.")
+                           for st in stufen if not st["name"] or not st["stunden"]), None)
+            if not stufen:
+                fehler = tr("Please enter at least one rank.")
+            elif len({st["stunden"] for st in stufen + andere}) < len(stufen + andere):
+                fehler = tr("Two ranks have the same hours.")
+            elif len({st["name"].lower() for st in stufen + andere}) < len(stufen + andere):
+                fehler = tr("Two ranks have the same name.")
+            elif len(stufen + andere) > HOECHSTENS:
+                fehler = tr("At most {limit} ranks.", limit=HOECHSTENS)
+            if fehler:
+                save_settings(s)
+                return fehler
+            ent["stufen"].sort(key=lambda st: st["stunden"])
+            ent["schritt"] = "icons"
+        elif ent["schritt"] == "icons":
+            if knopf == "pruefen":
+                fehler = self.icons_pruefen()
+                save_settings(s)
+                return fehler or tr("Checked again.")
+            if knopf == "ohne":
+                ent["icons"] = []
+            elif not ent["icons"]:
+                return tr("Please upload the icons first (or “Continue without icons”).")
+            elif any(not self.im_ts(i) for i in ent["icons"]) and self.pruefbar():
+                return tr("Not all icons are in TeamSpeak yet.")
+            elif any(not self.im_ts(i) for i in ent["icons"]) and "bestaetigt" not in roh:
+                return tr("Please confirm that you uploaded exactly these files in the TS program.")
+            # Vorschlag: in der Reihenfolge, in der sie hochgeladen wurden
+            for st, icon_id in zip(ent["stufen"], ent["icons"] + [None] * len(ent["stufen"])):
+                if icon_id:
+                    st["icon_id"] = icon_id
+                else:
+                    st.pop("icon_id", None)
+            ent["schritt"] = "zuordnen" if ent["modus"] == "alle" and ent["icons"] else "erstellen"
+        elif ent["schritt"] == "zuordnen":
+            for i, st in enumerate(ent["stufen"]):
+                wert = feld(f"zuordnung_{i}")
+                if wert.isdigit() and int(wert) in ent["icons"]:
+                    st["icon_id"] = int(wert)
+                else:
+                    st.pop("icon_id", None)
+            ent["schritt"] = "erstellen"
+        elif ent["schritt"] == "erstellen" and knopf == "erstellen":
+            meldung = self.rang_erstellen(ent)
+        save_settings(s)
+        return meldung
+
+    def rang_erstellen(self, ent):
+        """Übernimmt den Entwurf in die Ränge und lässt den Bot die Gruppen im TeamSpeak einrichten."""
+        rg = self.bot.s["raenge"]
+        alt = list(rg.get("stufen") or [])
+        if self.bot.q is None:
+            return tr("Not connected to the TS server. Please press “Create” again later.")
+        weg = []
+        if ent["modus"] == "alle":
+            # Gleichnamige Ränge behalten ihre Gruppe im TeamSpeak, die anderen werden gelöscht.
+            alte = {st["name"]: st for st in alt if st.get("sgid")}
+            stufen = []
+            for st in ent["stufen"]:
+                neu = {k: v for k, v in st.items() if k in ("name", "stunden", "icon_id")}
+                if st["name"] in alte:
+                    neu["sgid"] = alte.pop(st["name"])["sgid"]
+                stufen.append(neu)
+            weg = [str(st["sgid"]) for st in alte.values()]
+            text = tr("{count} ranks saved.", count=len(stufen))
+        elif ent["modus"] == "neu":
+            stufen = alt + [{k: v for k, v in ent["stufen"][0].items() if k in ("name", "stunden", "icon_id")}]
+            text = tr("Rank “{name}” saved.", name=ent["stufen"][0]["name"])
+        else:
+            i = ent["index"]
+            if i >= len(alt) or alt[i]["name"] != ent["stufen"][0]["name"]:
+                rg.pop("entwurf", None)
+                return tr("The rank has changed in the meantime. Please use “Change icon” again.")
+            stufen = alt
+            if ent["stufen"][0].get("icon_id"):
+                stufen[i]["icon_id"] = ent["stufen"][0]["icon_id"]
+            text = tr("New badge for “{name}” saved.", name=alt[i]['name'])
+        stufen.sort(key=lambda st: minuten(st.get("stunden")))
+        rg.update(stufen=stufen, aktiv=True)
+        rg.pop("entwurf", None)
+        self.entwurf_aufraeumen()
+        threading.Thread(target=self.bot.rang_gruppen_einrichten, args=(weg, True), daemon=True).start()
+        text += tr(" The bot is setting up the groups in TeamSpeak now.")
+        ereignis(tr_bot("Website ({name}): {content}", name=self.konto["name"], content=text))
+        return text
+
+    def rang_loeschen(self, roh):
+        rg = self.bot.s["raenge"]
+        stufen = list(rg.get("stufen") or [])
+        i = (roh.get("index") or [""])[0]
+        if not i.isdigit() or int(i) >= len(stufen):
+            return tr("This rank no longer exists.")
+        st = stufen.pop(int(i))
+        rg["stufen"] = stufen
+        save_settings(self.bot.s)
+        text = tr("Rank “{name}” deleted.", name=st['name'])
+        if st.get("sgid") and self.bot.q is not None:
+            threading.Thread(target=self.bot.rang_gruppen_einrichten, args=([str(st["sgid"])], False), daemon=True).start()
+            text += tr(" The bot deletes the group in TeamSpeak in a moment.")
+        ereignis(tr_bot("Website ({name}): {content}", name=self.konto["name"], content=text))
+        return text

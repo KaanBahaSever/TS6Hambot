@@ -15,38 +15,38 @@ import urllib.parse
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from ..grundlagen import DATEN_ORDNER, ereignis, log, save_settings
+from ..common import DATEN_ORDNER, ereignis, log, save_settings
 from ..query import QueryError
-from ..hilfen import find_channel, ist_spacer
+from ..helpers import find_channel, ist_spacer
 from ..icons import ICONS
-from ..zertifikat import fingerabdruck_aus_datei, schreiben, zertifikat_erzeugen
-from .konten import (
+from ..certificate import fingerabdruck_aus_datei, schreiben, zertifikat_erzeugen
+from .accounts import (
     AKTION_RECHT, BLIND_HASH, einmal_code_einloesen, einmal_code_offen, FEHLVERSUCHE, passwort_hash, passwort_pruefen,
     sieht_wie_code, SITZUNG_STUNDEN, SITZUNGEN, SPERRE
 )
-from .aussehen import (
+from .layout import (
     e, GRUPPEN_ICONS, icon, icon_fuer, im_menue, li, MENUE, menue_gruppe, MONATE, punkte_leiste, SCHRIFT_DATEIEN, seite, SEITEN,
     SEITEN_PFADE, SKRIPT, stil_datei, SVG_ICONS, ts_icon, uhrzeit,
     WOCHENTAGE
 )
-from .uebersicht import UebersichtSeiten
+from .overview import UebersichtSeiten
 from .channels import ChannelSeiten
-from .spieleserver import SpieleSeiten
-from .gruppen import GruppenSeiten
-from .einstellungen import EinstellungenSeiten
-from .raenge import RaengeSeiten
-from .gruppen_assistent import GruppenAssistent
-from .farben import FarbSeiten, logo
-from .sicherheit import SicherheitSeiten
-from .bausteine import BausteineSeiten
-from .funktionen import FunktionenSeiten
-from .twitch_seite import TwitchSeiten
-from .verwaltung import VerwaltungSeiten
-from .ts_verknuepfung import TsVerknuepfung
-from .einrichtung import EinrichtungSeiten
-from .. import sprache
-from ..sprache import tr, tr_bot
-from .spiele_leiste import SpieleLeiste
+from .game_servers import SpieleSeiten
+from .groups import GruppenSeiten
+from .settings import EinstellungenSeiten
+from .ranks import RaengeSeiten
+from .group_wizard import GruppenAssistent
+from .colors import FarbSeiten, logo
+from .security import SicherheitSeiten
+from .components import BausteineSeiten
+from .features import FunktionenSeiten
+from .twitch_page import TwitchSeiten
+from .admin import VerwaltungSeiten
+from .ts_link import TsVerknuepfung
+from .setup import EinrichtungSeiten
+from .. import i18n
+from ..i18n import tr, tr_bot
+from .game_drawer import SpieleLeiste
 
 # Netze von Cloudflare (https://www.cloudflare.com/ips/). Läuft die Domain über Cloudflare (orangene Wolke), kommen alle
 # Anfragen von dort, und die echte Adresse des Besuchers steht im Kopf CF-Connecting-IP. Nur von diesen Netzen zählt der
@@ -56,6 +56,13 @@ CLOUDFLARE = [ipaddress.ip_network(n) for n in (
     "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
     "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22", "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32",
     "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32")]
+
+
+# Frühere deutsche Adressen der Seiten -> neue (Weiterleitung für alte Lesezeichen)
+ALTE_ADRESSEN = {"/statistik": "/statistics", "/aktivitaet": "/activity", "/gruppen": "/groups", "/spieleserver": "/game-servers",
+                 "/funktionen": "/features", "/musikbot": "/music-bot", "/raenge": "/ranks", "/sicherheit": "/security",
+                 "/konten": "/accounts", "/verbindung": "/connection", "/konto": "/account", "/bausteine": "/components",
+                 "/einstellungen": "/settings"}
 
 
 class WebServer(ThreadingHTTPServer):
@@ -119,7 +126,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
             konto = self.finde_konto(daten["name"]) if daten else None
             if daten and daten["bis"] > time.time() and konto and konto.get("stand", 0) == daten["stand"]:
                 self.konto = konto
-                sprache.setzen(konto.get("sprache", ""))   # eigene Sprache des Kontos, sonst die des Bots
+                i18n.setzen(konto.get("sprache", ""))   # eigene Sprache des Kontos, sonst die des Bots
                 return token, daten
             SITZUNGEN.pop(token, None)
         return None, None
@@ -129,7 +136,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         Das eigene Passwort für heikle Änderungen (Passwort, TS-Server, Panels, Ränge zurücksetzen). Fehlversuche zählen
         wie bei der Anmeldung pro Konto: Nach 10 in 15 Minuten geht 15 Minuten nichts, auch nicht mit dem richtigen.
         """
-        from .konten import passwort_pruefen
+        from .accounts import passwort_pruefen
         schluessel = "konto:" + str(self.konto.get("name", "")).lower()
         jetzt = time.time()
         with SPERRE:
@@ -155,7 +162,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         if self.https:
             # Der Browser merkt sich ein Jahr lang: diese Seite nur mit https öffnen, nie mehr unverschlüsselt.
             self.send_header("Strict-Transport-Security", "max-age=31536000")
-        # Skripte und Styles nur als eigene Dateien (/skript.js, /stil.css), nichts im HTML selbst: Schmuggelt jemand doch Code in die Seite,
+        # Skripte und Styles nur als eigene Dateien (/script.js, /style.css), nichts im HTML selbst: Schmuggelt jemand doch Code in die Seite,
         # führt der Browser ihn nicht aus.
         self.send_header("Content-Security-Policy",
                          "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; "
@@ -180,14 +187,14 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         werte = urllib.parse.parse_qs(teile.query)
         teil = (werte.get("teil") or [""])[0]
         behalten = {"teil": teil} if teil.replace("_", "").isalpha() else {}
-        ansicht = (werte.get("ansicht") or [""])[0]
-        if ansicht in ("rechte", "alle", "rangfolge", "einzeln"):
+        ansicht = (werte.get("view") or [""])[0]
+        if ansicht in ("permissions", "all", "hierarchy"):
             behalten["ansicht"] = ansicht
-        mehr = (werte.get("mehr") or [""])[0]
-        if teile.path == "/gruppen" and mehr.isdigit():
-            return f"/gruppen?mehr={mehr}#mehr"
+        mehr = (werte.get("more") or [""])[0]
+        if teile.path == "/groups" and mehr.isdigit():
+            return f"/groups?more={mehr}#mehr"
         plus = (werte.get("plus") or [""])[0]
-        if teile.path == "/gruppen" and plus.isdigit():
+        if teile.path == "/groups" and plus.isdigit():
             behalten["plus"] = plus
             such = re.sub(r"[\x00-\x1f]", "", (werte.get("q") or [""])[0])[:30]
             if such:
@@ -200,7 +207,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
     @staticmethod
     def fehlgeschlagen(text):
         """Ob eine Rückmeldung nach einem Fehler klingt (dann bleibt die Seitenleiste offen)."""
-        return sprache.beginnt_wie(text, ("Not ", "Please", "Your password", "The API key", "The port", "The fingerprint",
+        return i18n.beginnt_wie(text, ("Not ", "Please", "Your password", "The API key", "The port", "The fingerprint",
                                            "The address", "The name", "The key", "The script", "The hours", "The channels",
                                            "Unknown", "This ", "A real", "A game", "A panel", "With “", "Without a", "No ",
                                            "I don't", "I don’t", "TS server not", "To create", "Two "))
@@ -270,28 +277,31 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
                                                                  "exactly.") + "</p>"))
 
     def anfrage_get(self):
-        sprache.setzen("")
+        i18n.setzen("")
         pfad = self.path.split("?")[0]
+        if pfad in ALTE_ADRESSEN:   # Lesezeichen mit früheren deutschen Adressen
+            rest = self.path[len(pfad):]
+            return self.weiter(ziel=ALTE_ADRESSEN[pfad] + (rest if re.fullmatch(r"\?[\w=&%.-]{0,200}", rest) else ""))
         if pfad.startswith("/icon/") and pfad.endswith(".png") and pfad[6:-4] in ICONS:
             return self.antwort(200, ICONS[pfad[6:-4]], [("Cache-Control", "max-age=86400")],
                                 typ="image/png")
         if pfad.startswith("/icon/") and pfad.endswith(".svg") and pfad[6:-4] in SVG_ICONS:
             return self.antwort(200, SVG_ICONS[pfad[6:-4]], [("Cache-Control", "max-age=86400")], typ="image/svg+xml")
-        if pfad == "/stil.css":
+        if pfad == "/style.css":
             return self.antwort(200, stil_datei()[0], [("Cache-Control", "max-age=86400")], typ="text/css; charset=utf-8")
-        if pfad.startswith("/schrift/") and pfad[9:] in SCHRIFT_DATEIEN:
+        if pfad.startswith("/fonts/") and pfad[9:] in SCHRIFT_DATEIEN:
             return self.antwort(200, SCHRIFT_DATEIEN[pfad[9:]], [("Cache-Control", "max-age=31536000")], typ="font/woff2")
-        if pfad == "/skript.js":
+        if pfad == "/script.js":
             return self.antwort(200, SKRIPT, [("Cache-Control", "max-age=86400")], typ="text/javascript; charset=utf-8")
         if pfad not in SEITEN_PFADE:
             return self.antwort(404, seite(tr("Not found"), f"<p>{tr('Not found')}.</p>"))
         token, daten = self.sitzung()
         if not token:
-            vergessen = "vergessen" in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, keep_blank_values=True)
+            vergessen = "forgot" in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, keep_blank_values=True)
             return self.antwort(200, self.login_seite(modus="vergessen" if vergessen else "login"))
-        if (pfad == "/einstellungen" or SEITEN[pfad][2]) and not self.ist_admin():
+        if (pfad == "/settings" or SEITEN[pfad][2]) and not self.ist_admin():
             return self.weiter()
-        if pfad == "/einstellungen":
+        if pfad == "/settings":
             # Alte Adressen (Lesezeichen, Links im Log) auf die neuen Seiten umleiten
             teil = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("teil") or [""])[0]
             return self.weiter(ziel=self.einstellungen_ziel(teil))
@@ -299,7 +309,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         self.antwort(200, self.dashboard(pfad, meldung, daten))
 
     def anfrage_post(self):
-        sprache.setzen("")
+        i18n.setzen("")
         if not self.gleiche_herkunft():
             return self.antwort(403, tr("Not allowed."), typ="text/plain; charset=utf-8")
         if self.path == "/icons":
@@ -311,7 +321,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         form = {k: v[0] for k, v in roh.items()}
         if self.path == "/login":
             return self.login(form)
-        if self.path == "/vergessen":
+        if self.path == "/forgot":
             return self.vergessen(form)
         token, daten = self.sitzung()
         if not token:
@@ -321,14 +331,14 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
                 SITZUNGEN.pop(token, None)
             sicher = "; Secure" if self.https else ""
             return self.weiter([("Set-Cookie", f"sitzung=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/{sicher}")])
-        if self.konto.get("neues_passwort") and self.path not in ("/konto", "/einrichtung"):
+        if self.konto.get("neues_passwort") and self.path not in ("/account", "/setup"):
             return self.weiter()  # mit dem Start-Passwort geht erst mal nur: eigenes Passwort festlegen
-        if self.path == "/einrichtung" and self.ist_admin():
+        if self.path == "/setup" and self.ist_admin():
             daten["meldung"] = self.einrichtung_aendern(form, roh, daten)
             return self.weiter(ziel="/")
-        if self.path == "/aktion":
+        if self.path == "/action":
             daten["meldung"] = self.aktion(form)
-        elif self.path == "/einstellungen" and self.ist_admin():
+        elif self.path == "/settings" and self.ist_admin():
             daten["meldung"] = self.einstellungen_speichern(roh)
             # Auf den Seiten Funktionen bleibt die Kachel offen, die gerade gespeichert wurde.
             # Der Schalter allein klappt nichts auf, er springt nur zur Kachel.
@@ -342,29 +352,29 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
             if re.fullmatch(r"sl-[a-z]{2,20}", leiste) and self.fehlgeschlagen(daten["meldung"]):
                 ziel += ("&" if "?" in ziel else "?") + "offen=" + leiste
             return self.weiter(ziel=ziel)
-        elif self.path == "/konten" and self.ist_admin():
+        elif self.path == "/accounts" and self.ist_admin():
             daten["meldung"] = self.konten_aendern(roh, daten)
-        elif self.path == "/gruppen" and self.ist_admin():
+        elif self.path == "/groups" and self.ist_admin():
             daten["meldung"], ziel = self.gruppen_aendern(roh)
             return self.weiter(ziel=ziel)
         elif self.path == "/channels" and self.ist_admin():
             daten["meldung"], ziel = self.kanal_aendern(roh)
             return self.weiter(ziel=ziel)
-        elif self.path == "/spieleserver" and self.ist_admin():
+        elif self.path == "/game-servers" and self.ist_admin():
             daten["meldung"] = self.spieleserver_aendern(roh)
             leiste = (roh.get("leiste") or [""])[0]
             if re.fullmatch(r"sl-[a-z0-9]{2,20}", leiste) and self.fehlgeschlagen(daten["meldung"]):
                 ziel = self.zurueck()
                 return self.weiter(ziel=ziel + ("&" if "?" in ziel else "?") + "offen=" + leiste)
-        elif self.path == "/spieleserver/abfrage":
+        elif self.path == "/game-servers/query":
             # Fragen des Assistenten (Serverliste, Adresse prüfen …): Antwort als JSON statt einer neuen Seite.
             if not self.ist_admin():
                 return self.antwort(403, json.dumps({"ok": False, "text": tr("Admin only.")}), typ="application/json")
             return self.antwort(200, json.dumps(self.spiele_abfrage(roh), ensure_ascii=False),
                                 typ="application/json; charset=utf-8")
-        elif self.path == "/konto":
+        elif self.path == "/account":
             daten["meldung"] = self.passwort_aendern(form, daten)
-        elif self.path == "/farbe":
+        elif self.path == "/color":
             daten["meldung"] = self.farbe_aendern(form)
         self.weiter(ziel=self.zurueck())
 
@@ -552,7 +562,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         konsole = "<p class=hint>" + tr("Type <code>reset-password</code> into the bot's console, the code shows up "
                                         "below.") + "</p>"
         if modus == "vergessen":
-            ts = (f"<form method=post action=/vergessen class=lg-weg><b>{tr('By TeamSpeak message')}</b>"
+            ts = (f"<form method=post action=/forgot class=lg-weg><b>{tr('By TeamSpeak message')}</b>"
                   f"<small class=muted>{tr('Account is linked and you are online in TeamSpeak.')}</small>"
                   f"<input type=text name=name value='{e(name)}' placeholder='{tr('Name')}' aria-label='{tr('Name')}' "
                   f"autocomplete=username required autofocus><button class='btn primary wide'>{tr('Send code')}</button>"
@@ -566,8 +576,8 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
             unter = (tr("If the account is linked and you are online, you now have a message.") if gesendet else
                      tr("Sign in with your account."))
             feld = tr("Code from the message") if gesendet else tr("Password")
-            unten = (f"<a class='linkknopf' href=/?vergessen>{tr('No message? Other way')}</a>" if gesendet else
-                     f"<a class='linkknopf' href=/?vergessen>{tr('Forgot password?')}</a>")
+            unten = (f"<a class='linkknopf' href=/?forgot>{tr('No message? Other way')}</a>" if gesendet else
+                     f"<a class='linkknopf' href=/?forgot>{tr('Forgot password?')}</a>")
             inhalt = (f"<h1>{titel}</h1><p class=muted>{unter}</p>"
                       f"<form method=post action=/login><input type=text name=name value='{e(name)}' placeholder='{tr('Name')}' "
                       f"aria-label='{tr('Name')}' autocomplete=username required{'' if name else ' autofocus'}>"
@@ -581,11 +591,11 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
     def einstellungen_ziel(teil):
         """Wo ein Bereich der früheren Seite Einstellungen jetzt steht."""
         if teil == "musikbot":
-            return "/musikbot#f-musikbot"
+            return "/music-bot#f-musikbot"
         if teil in ("afk", "begruessung", "raeume", "neue_channels"):
-            return f"/funktionen?teil={teil}#f-{teil}"
-        return {"raenge": "/raenge", "twitch": "/twitch", "koeder": "/sicherheit", "ts_server": "/verbindung",
-                "bot_name": "/verbindung"}.get(teil, "/funktionen")
+            return f"/features?teil={teil}#f-{teil}"
+        return {"raenge": "/ranks", "twitch": "/twitch", "koeder": "/security", "ts_server": "/connection",
+                "bot_name": "/connection"}.get(teil, "/features")
 
     def seitenleiste(self, pfad, daten):
         """Links: Logo, der TS-Server, das Menü in Gruppen (aufklappbar), unten Mein Konto und Abmelden."""
@@ -615,7 +625,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
                 f"<div class=srv><span class=sq>{e(buchstabe)}</span><div><b>{e(servername)}</b><small>{status}</small></div></div>"
                 f"<nav aria-label='{tr('Menu')}'>{''.join(gruppen)}</nav>"
                 f"<div class=side-ende>"
-                f"<div class='me{' on' if pfad == '/konto' else ''}'><a href=/konto><span class='av weiss'>{e(ich)}</span>"
+                f"<div class='me{' on' if pfad == '/account' else ''}'><a href=/account><span class='av weiss'>{e(ich)}</span>"
                 f"<span><b>{e(name)}</b><small>{tr('My account')} · {'Admin' if admin else tr('Friend')}</small></span></a>"
                 f"<form method=post action=/logout><button class=ibtn title='{tr('Sign out')}' aria-label='{tr('Sign out')}'>{li('raus')}"
                 f"</button></form></div></div></aside>")
@@ -634,14 +644,14 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         else:
             titel = tr(SEITEN[pfad][0])
             gruppe = tr(menue_gruppe(pfad, self.ist_admin()))
-            teile = {"/": self.uebersicht, "/statistik": self.statistik_seite, "/aktivitaet": self.aktivitaet_seite,
-                     "/channels": self.channels_seite, "/gruppen": self.gruppen_seite, "/spieleserver": self.spiele_seite,
-                     "/musikbot": self.musikbot_seite, "/funktionen": self.funktionen_seite,
-                     "/raenge": self.raenge_seite, "/twitch": self.twitch_seite, "/sicherheit": self.sicherheit_seite,
-                     "/verbindung": self.verbindung_seite, "/bausteine": self.bausteine_seite}
-            if pfad == "/konten":
+            teile = {"/": self.uebersicht, "/statistics": self.statistik_seite, "/activity": self.aktivitaet_seite,
+                     "/channels": self.channels_seite, "/groups": self.gruppen_seite, "/game-servers": self.spiele_seite,
+                     "/music-bot": self.musikbot_seite, "/features": self.funktionen_seite,
+                     "/ranks": self.raenge_seite, "/twitch": self.twitch_seite, "/security": self.sicherheit_seite,
+                     "/connection": self.verbindung_seite, "/components": self.bausteine_seite}
+            if pfad == "/accounts":
                 inhalt = self.konten_seite(sitzung)
-            elif pfad == "/konto":
+            elif pfad == "/account":
                 inhalt = self.konto_seite()
             else:
                 inhalt = teile[pfad](daten)
@@ -667,7 +677,7 @@ class Webseite(FunktionenSeiten, TwitchSeiten, VerwaltungSeiten, TsVerknuepfung,
         if v["verbunden"] or time.time() - v["seit"] < 60 or (self.ist_admin() and self.einrichtung_schritt()):
             return ""
         if self.ist_admin():
-            weiter = tr("Did the internal address change? <a href='/verbindung'>Enter the new one under Admin → "
+            weiter = tr("Did the internal address change? <a href='/connection'>Enter the new one under Admin → "
                         "Connection</a>.")
         else:
             weiter = tr("Tell the admin, maybe the TS server's address changed.")
@@ -739,14 +749,14 @@ def https_kontext():
     und legt es neben start.py. Es ist selbst ausgestellt: Der Browser warnt beim ersten Besuch einmal, verschlüsselt
     ist trotzdem. Den Fingerabdruck in der Konsole mit dem im Browser vergleichen, dann ist es sicher das eigene.
     """
-    zert = os.path.join(DATEN_ORDNER, "webseite_zertifikat.pem")
-    schluessel = os.path.join(DATEN_ORDNER, "webseite_schluessel.pem")
+    zert = os.path.join(DATEN_ORDNER, "web_cert.pem")
+    schluessel = os.path.join(DATEN_ORDNER, "web_key.pem")
     try:
         if not (os.path.exists(zert) and os.path.exists(schluessel)):
             text_zert, text_schluessel, _ = zertifikat_erzeugen()
             schreiben(schluessel, text_schluessel, geheim=True)
             schreiben(zert, text_zert)
-            log(tr_bot("Certificate for https created (webseite_zertifikat.pem and webseite_schluessel.pem)."))
+            log(tr_bot("Certificate for https created (web_cert.pem and web_key.pem)."))
         kontext = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         kontext.minimum_version = ssl.TLSVersion.TLSv1_2
         kontext.load_cert_chain(zert, schluessel)
@@ -775,8 +785,8 @@ def start_webseite(bot, settings):
         if kontext is None:
             # Ohne https keine Webseite: Passwörter und der API-Key dürfen nie unverschlüsselt durchs Netz.
             return {"port": port, "https": True, "fingerabdruck": "",
-                    "fehler": tr("No certificate for https. Delete webseite_zertifikat.pem and "
-                                 "webseite_schluessel.pem and restart the bot, then it creates new ones.")}
+                    "fehler": tr("No certificate for https. Delete web_cert.pem and "
+                                 "web_key.pem and restart the bot, then it creates new ones.")}
         try:
             server = WebServer((os.environ.get("HAMBOT_BIND") or "0.0.0.0", port), Webseite)
         except OSError as err:
