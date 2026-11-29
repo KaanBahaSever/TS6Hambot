@@ -1,0 +1,3 @@
+# Zeilenenden im Repo immer LF, damit es auf Kinetic (Linux) und Windows gleich aussieht
+* text=auto eol=lf
+*.png binary

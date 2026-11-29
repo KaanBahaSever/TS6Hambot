@@ -1,0 +1,14 @@
+.git
+.gitignore
+__pycache__
+*.pyc
+manage.json
+daten.json*
+einmal_code.json
+*.pem
+ts-zertifikat
+hambot/icons/*
+!hambot/icons/LIESMICH.md
+.env
+ANLEITUNG.md
+sicherungen

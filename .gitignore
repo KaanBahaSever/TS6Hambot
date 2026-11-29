@@ -1,0 +1,27 @@
+# Geheimnisse und Daten vom Server: nie ins Repo
+manage.json
+daten.json
+daten.json.kaputt
+webseite_schluessel.pem
+webseite_zertifikat.pem
+*.pem
+
+# Von Python erzeugt
+__pycache__/
+*.pyc
+
+# Pterodactyl / Kinetic
+.cache/
+.local/
+
+# Eigene Icons: jeder legt seine eigenen in hambot/icons (siehe LIESMICH.md dort)
+hambot/icons/*
+!hambot/icons/LIESMICH.md
+
+# Einmal-Codes (nur Hash), Zertifikat für den TS-Server, Docker-Geheimnisse
+einmal_code.json
+ts-zertifikat/
+.env
+
+# Sicherungen vor Updates (manage.json, daten.json)
+sicherungen/
