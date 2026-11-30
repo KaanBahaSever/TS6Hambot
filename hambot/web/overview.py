@@ -39,7 +39,7 @@ class OverviewPages:
                 if peak else "")
         history = (f"<section class=panel><div class=ph><h2>{tr('Online today')}</h2>{up}</div>"
                    f"{self.history_chart()}</section>")
-        games = (f"<section class=panel><div class=ph><h2>Spieleserver</h2></div>"
+        games = (f"<section class=panel><div class=ph><h2>{tr('Game servers')}</h2></div>"
                   f"<div class=scroll>{self.games_short()}</div></section>")
         log_part = (f"<section class=panel><div class=ph><h2>{tr('Latest events')}</h2>"
                     f"<a class='btn small' href=/activity>{tr('Full log')}{li('right')}</a></div>"
@@ -179,7 +179,7 @@ class OverviewPages:
 
     def event_list(self, count=None, kind=""):
         def ic_for(text):
-            for key, ic in (("AFK", "afk"), ("Musikbot", "music_bot"), ("Webseite", "admin"), (mark("Welcome message"), "overview")):
+            for key, ic in (("AFK", "afk"), (mark("Music bot"), "music_bot"), (mark("Website"), "admin"), (mark("Welcome message"), "overview")):
                 if starts_with(text, key):
                     return ic
             if ends(text, mark("{name} joined.")):

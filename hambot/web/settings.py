@@ -342,7 +342,7 @@ class SettingsPages:
                             music_bot_exempt=on("music_bot_exempt"), message=field("message", 1000),
                             exempt_groups=[g[:100] for g in raw.get("exempt_groups", [])],
                             exempt_channels=[c[:200] for c in raw.get("exempt_channels", [])])
-            text = "AFK-Mover gespeichert."
+            text = tr("AFK mover saved.")
         elif part == "music_bot":
             song = field("song_channel_id")
             address = field("interface", 300)
@@ -566,7 +566,7 @@ class SettingsPages:
         op = (raw.get("op") or [""])[0]
         on = (raw.get("active") or [""])[0] == "1"
         s = self.bot.s
-        names = {"afk": "AFK-Mover", "music_bot": "Musikbot", "welcome": tr("Welcome message"), "rooms": tr("Own rooms"),
+        names = {"afk": tr("AFK mover"), "music_bot": tr("Music bot"), "welcome": tr("Welcome message"), "rooms": tr("Own rooms"),
                  "new_channels": tr("New channels")}
         if op not in names:
             return tr("Unknown setting.")

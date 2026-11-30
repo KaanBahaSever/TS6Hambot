@@ -238,7 +238,7 @@ class GamesPages:
                 else:
                     items.append(new)
                 self.bot.status_time = 0  # query right away and rename the status channel
-                text = f"Spieleserver {name} gespeichert." + changed
+                text = tr("Game server {name} saved.", name=name) + changed
             else:
                 return tr("Unknown action.")
             # New list instead of changing the old one, so the bot never sees a half-changed one.

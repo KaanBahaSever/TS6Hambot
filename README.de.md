@@ -1,93 +1,119 @@
 # TS6Hambot
 
-Ein Verwaltungs-Bot für **TeamSpeak-6-Server** mit Dashboard im Browser. Er spricht über die **Web Query** mit dem
-Server und braucht nur Python 3.10 oder neuer (nur die Standardbibliothek, nichts zu installieren).
+Verwaltungs-Bot mit Dashboard im Browser für deinen **TeamSpeak-6-Server**.
 
-🇬🇧 [English](README.md)
+![Version 1.0.1 beta](docs/badges/version.svg)
+![Lizenz OSL-3.0](docs/badges/license.svg)
+![Python 3.10+](docs/badges/python.svg)
+![Keine Abhängigkeiten](docs/badges/dependencies.svg)
+![TeamSpeak 6](docs/badges/teamspeak.svg)
+
+**[▶ Live-Demo](https://nennmichschinken.github.io/TS6Hambot/)** (Englisch) · 🇬🇧 [English](README.md)
+
+<a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="Übersicht: wer online ist, Verlauf von heute, Spieleserver" width="100%"></a>
+
+<table>
+  <tr>
+    <td width="50%"><a href="docs/screenshots/groups.png"><img src="docs/screenshots/groups.png" alt="Gruppen"></a><br><sub>Gruppen</sub></td>
+    <td width="50%"><a href="docs/screenshots/ranks.png"><img src="docs/screenshots/ranks.png" alt="Ränge"></a><br><sub>Ränge</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/screenshots/game-servers.png"><img src="docs/screenshots/game-servers.png" alt="Spieleserver"></a><br><sub>Spieleserver</sub></td>
+    <td width="50%"><a href="docs/screenshots/setup.png"><img src="docs/screenshots/setup.png" alt="Einrichtung im Browser"></a><br><sub>Einrichtung im Browser</sub></td>
+  </tr>
+</table>
 
 > **Beta.** Rückmeldungen und Fehler gern in den Issues.
 
 ## Was er kann
 
-- **Dashboard** mit Konten für dich und deine Freunde: wer online ist, Statistik, Aktivität, Channels und Gruppen
-- **AFK-Mover**, **Begrüßung**, **Eigene Räume** (ein Knopf-Channel legt jedem einen Raum an), **Vorlage für neue Channels**
+- **Dashboard** für dich und deine Freunde: wer online ist, Statistik, Aktivität
+- **AFK-Mover**, **Begrüßung**, **eigene Räume** pro Person, Vorlage für neue Channels
 - **Ränge** nach Online-Zeit, mit Abzeichen, eingerichtet über einen Assistenten
-- **Rechte wie bei Discord**: pro Gruppe, was sie darf, Rangfolge der Gruppen, Channel-Rechte in Klartext
-- **Spieleserver**: Status-Channel, Starten, Neustarten, Stoppen per TeamSpeak oder Dashboard (Pterodactyl, Pelican,
-  Kinetic oder eigenes Skript)
+- **Rechte wie bei Discord**: was jede Gruppe darf, Rangfolge der Gruppen, Channel-Rechte in Klartext
+- **Spieleserver**: Status-Channel, Starten, Neustarten und Stoppen per TeamSpeak oder Dashboard
+  (Pterodactyl, Pelican, Kinetic oder eigenes Skript)
 - **Musikbot-Regeln** und **Twitch-Meldungen**
-- **Sicherheit**: geschützte Gruppen, eine Falle, die rauswirft, wer sie vergibt, Bremse bei der Anmeldung
-- **Deutsch und Englisch**, pro Konto wählbar
+- **Deutsch und Englisch**, pro Konto wählbar ([Sprache hinzufügen](#sprachen))
 
 ## Installieren
 
-Du brauchst einen TeamSpeak-6-Server mit eingeschalteter Web Query und ihrem API-Key. Ein Weg reicht:
+Du brauchst einen TeamSpeak-6-Server mit eingeschalteter Web Query. Ein Weg reicht.
 
-### Docker Compose (TS-Server und Bot zusammen)
+### Docker Compose (TeamSpeak und Bot zusammen)
 
 ```sh
-git clone https://github.com/NennMichSchinken/TS6Hambot.git && cd TS6Hambot
-cd install/docker && cp .env.example .env          # dort einen zufälligen TS_API_KEY eintragen (steht in der Datei)
+git clone https://github.com/NennMichSchinken/TS6Hambot.git
+cd TS6Hambot/install/docker
+cp .env.example .env          # dort einen zufälligen TS_API_KEY eintragen, steht in der Datei
 docker compose up -d
 docker compose logs hambot    # oben stehen Adresse und Einmal-Code
 ```
 
 ### Pterodactyl / Pelican
 
-`install/pterodactyl/egg-ts6hambot.json` als Egg importieren, damit einen Server anlegen und **HAMBOT_REPO** auf dieses
-Repo setzen. Starten: In der Konsole stehen Adresse und Einmal-Code. **Automatisch aktualisieren** (Standard an)
-holt bei jedem Start die neueste Version.
+1. `install/pterodactyl/egg-ts6hambot.json` als Egg importieren.
+2. Damit einen Server anlegen. **HAMBOT_REPO** zeigt schon auf dieses Repo.
+3. Starten. In der Konsole stehen Adresse und Einmal-Code.
 
-### Einfach mit Python
+### Python
 
 ```sh
-git clone https://github.com/NennMichSchinken/TS6Hambot.git && cd TS6Hambot
+git clone https://github.com/NennMichSchinken/TS6Hambot.git
+cd TS6Hambot
 python start.py
 ```
 
 ## Erster Start
 
-In der Konsole steht ein Block mit der Adresse des Dashboards und einem **Einmal-Code** (24 Stunden gültig).
-Adresse öffnen, als `admin` mit dem Code anmelden, eigenes Passwort festlegen und der Einrichtung folgen. Der
-Browser warnt einmal, weil der Bot sein Zertifikat selbst ausstellt: den Fingerabdruck aus der Konsole vergleichen.
+1. Die Adresse aus der Konsole öffnen. Der Browser warnt einmal, weil der Bot sein Zertifikat selbst ausstellt:
+   den Fingerabdruck aus der Konsole vergleichen.
+2. Als `admin` mit dem Einmal-Code anmelden (24 Stunden gültig) und ein eigenes Passwort festlegen.
+3. Die Einrichtung führt durch den Rest: Sprache, TS-Server vorbereiten, verbinden, Funktionen wählen.
 
 Passwort vergessen? In der Bot-Konsole `reset-password admin` eingeben oder den Code per TeamSpeak schicken lassen
 (*Mein Konto → Mit TeamSpeak verknüpfen*).
 
 ## Updates
 
-Einmal am Tag sieht der Bot auf GitHub nach einer neuen Version (*Verwaltung → Verbindung*, abschaltbar). Gibt es
-eine, steht im Dashboard und in der Konsole, wie es für deine Installation geht:
+Einmal am Tag sieht der Bot auf GitHub nach einer neuen Version und meldet sie im Dashboard und in der Konsole
+(*Verwaltung → Verbindung*, abschaltbar).
 
-- **Docker:** `git pull`, dann in `install/docker`: `docker compose up -d --build`
-- **Pterodactyl:** Server neu starten (mit *Automatisch aktualisieren*)
-- **Python:** `git pull`, dann neu starten
+| Installation | Update |
+|---|---|
+| Docker | `git pull`, dann in `install/docker`: `docker compose up -d --build` |
+| Pterodactyl | Server neu starten (*Automatically update* ist standardmäßig an) |
+| Python | `git pull`, dann neu starten |
 
-Vor dem ersten Start einer neuen Version kopiert der Bot `manage.json` und `data.json` in den Ordner
-`backups` (die 5 neuesten bleiben). Einstellungen, Konten, Online-Zeiten und Ränge sind nie im Repo, ein Update
-fasst sie nicht an.
+Bevor eine neue Version startet, kopiert der Bot `manage.json` und `data.json` nach `backups/` (die 5 neuesten
+bleiben). Wer von 1.0.0 kommt: Der Bot stellt die alten deutschen Namen selbst um, Online-Zeiten, Ränge und Konten
+bleiben. Das Pterodactyl-Egg einmal neu importieren.
 
-Version 1.0.1 nutzt englische Namen in `manage.json` und `data.json` und für die Dateien im Datenordner. Beim
-ersten Start stellt der Bot ältere deutsche Namen selbst um (nach der Sicherung), Online-Zeiten, Ränge und Konten
-bleiben. Pterodactyl-Eggs, die vor 1.0.1 importiert wurden, kopieren einen Ordner, den es nicht mehr gibt: das Egg
-aus `install/pterodactyl` neu importieren.
-
-## Deine Daten
+## Deine Daten und Sicherheit
 
 | Datei | Inhalt |
 |---|---|
-| `manage.json` | Einstellungen, Konten (Passwörter nur als PBKDF2-Hash), API-Keys |
+| `manage.json` | Einstellungen, Konten, API-Keys |
 | `data.json` | Online-Zeiten, Ränge, offene Räume |
-| `webseite_*.pem` | Zertifikat des Dashboards |
+| `web_cert.pem`, `web_key.pem` | Zertifikat des Dashboards |
 | `backups/` | Kopien vor Updates |
 
-Nur der Benutzer des Bots kann sie lesen, sie stehen in `.gitignore`. Nicht weitergeben.
+- Nur der Benutzer des Bots kann diese Dateien lesen, sie stehen in `.gitignore`. Updates fassen sie nicht an.
+  Bei Docker liegen sie im Volume `hambot-data`.
+- Passwörter werden nur als PBKDF2-Hash gespeichert.
+- Das Dashboard läuft nur mit https (TLS 1.2 oder neuer), mit strenger Content Security Policy und einer Bremse bei
+  der Anmeldung pro Adresse und pro Konto.
 
 ## Sprachen
 
-Im Code stehen die englischen Texte. Andere Sprachen liegen in `languages/<code>.json`, der englische Text ist der
-Schlüssel. Neue Sprache: `python tools/languages.py fr` legt `languages/fr.json` mit allen Texten an. `"_name"` setzen
-und die rechte Seite übersetzen, `{Platzhalter}` so lassen. Ein zweiter Aufruf zeigt, was noch fehlt.
+Im Code stehen die englischen Texte, Deutsch liegt in `languages/de.json`. Neue Sprache hinzufügen:
+
+```sh
+python tools/languages.py fr
+```
+
+Das legt `languages/fr.json` mit allen Texten an. `"_name"` setzen, die rechte Seite übersetzen und `{Platzhalter}`
+so lassen. Ein zweiter Aufruf zeigt, was noch fehlt. Pull Requests willkommen.
 
 ## Lizenz
 

@@ -212,7 +212,7 @@ def start_block(settings, web, code):
                     + (tr_bot("(encrypted)") if settings.get('webquery_https') is not False else tr_bot("(unencrypted)")))
         else:
             console(tr_bot("  TS server     not set up yet, sign in to the dashboard"))
-        on = [t for k, t in (("afk", "AFK-Mover"), ("welcome", tr_bot("Welcome message")), ("ranks", tr_bot("Ranks")),
+        on = [t for k, t in (("afk", tr_bot("AFK mover")), ("welcome", tr_bot("Welcome message")), ("ranks", tr_bot("Ranks")),
                              ("rooms", tr_bot("Own rooms")), ("twitch", "Twitch")) if settings[k].get("active")]
         console("  " + tr_bot("Features      {list}", list=', '.join(on) if on else tr_bot("none on yet")))
         accounts = w.get("accounts") or []

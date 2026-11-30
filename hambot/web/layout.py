@@ -187,8 +187,8 @@ MENU = [(mark("Insights"), "home", False, [("/", "home", mark("Overview")), ("/s
                                                 ("/activity", "akt", mark("Activity"))]),
          ("Server", "mic", False, [("/channels", "mic", "Channels"), ("/groups", "crowd", mark("Groups")),
                                    ("/game-servers", "pad", mark("Game servers")),
-                                   ("/music-bot", "music", "Musikbot", "friend")]),
-         ("Bot", "bot", True, [("/features", "bot", mark("Features")), ("/music-bot", "music", "Musikbot"),
+                                   ("/music-bot", "music", mark("Music bot"), "friend")]),
+         ("Bot", "bot", True, [("/features", "bot", mark("Features")), ("/music-bot", "music", mark("Music bot")),
                                ("/ranks", "rank", mark("Ranks")), ("/twitch", "funk", "Twitch")]),
          (mark("Admin"), "plate", True, [("/security", "plate", mark("Security")),
                                                  ("/accounts", "identity", mark("Accounts")),
@@ -212,8 +212,8 @@ PAGES = {}
 for _group, _, _only_admin, _list in MENU:
     for _path, _, _text, *_ in _list:
         PAGES.setdefault(_path, (_text, _group, _only_admin))
-PAGES["/account"] = (mark("My account"), "Mein Konto", False)
-PAGES["/components"] = (mark("Components"), "Verwaltung", True)   # reference of the building blocks, not in the menu
+PAGES["/account"] = (mark("My account"), mark("My account"), False)
+PAGES["/components"] = (mark("Components"), mark("Admin"), True)   # reference of the building blocks, not in the menu
 PAGES_PATHS = set(PAGES) | {"/settings"}   # /settings forwards to the new pages
 
 

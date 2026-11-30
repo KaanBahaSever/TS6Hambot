@@ -1,0 +1,9 @@
+/* Demo on GitHub Pages (built by tools/demo.py): the band at the top of every page. Uses the tokens of style.css. */
+.demo-band{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:10px 16px;border-radius:var(--r-sm);
+background:rgba(var(--a),.07);border:1px solid rgba(var(--a),.28);color:var(--text);font-size:13px;line-height:1.4}
+.demo-band b{color:var(--mint);font-weight:600}
+.demo-band span{color:var(--muted)}
+.demo-band a{color:var(--mint);font-weight:500;white-space:nowrap}
+.demo-band a:hover{color:var(--text)}
+.demo-band b+span+a{margin-left:auto}
+.ew-band{grid-column:1/-1}

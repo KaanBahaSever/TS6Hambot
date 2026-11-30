@@ -234,9 +234,9 @@ class SetupPages:
         content = (f"<form method=post action=/setup id=ew-form class='panel flat'>{hidden(op='features')}<div class=entries>"
                   + line(tr("Name in chat"), tr("The bot's name when it writes."),
                           bottom=f"<input type=text name=bot_name maxlength=30 value='{e(s.get('bot_name') or 'Hambot')}'>")
-                  + line("AFK-Mover", tr("Whoever stays silent for long goes to the AFK channel and comes back on "
+                  + line(tr("AFK mover"), tr("Whoever stays silent for long goes to the AFK channel and comes back on "
                                           "talking."),
-                          toggle("afk", a.get("active", True), "AFK-Mover"),
+                          toggle("afk", a.get("active", True), tr("AFK mover")),
                           f"<div class=fields><label class=field><span>{tr('AFK channel')}</span><select class='dd voll' "
                           f"name=afk_channel>{channel_opt}</select></label><label class=field><span>{tr('After')}</span>"
                           f"<select class='dd voll' name=afk_minutes>{min_opt}</select></label></div>")
@@ -256,7 +256,7 @@ class SetupPages:
 
     def ew_step5(self, session):
         s, v = self.bot.s, self.bot.connection
-        on = [tr(t) for k, t in (("afk", "AFK-Mover"), ("welcome", mark("Welcome message")), ("rooms", mark("Own rooms")))
+        on = [tr(t) for k, t in (("afk", mark("AFK mover")), ("welcome", mark("Welcome message")), ("rooms", mark("Own rooms")))
               if s[k].get("active")]
         address = f"{'https' if self.https else 'http'}://{self.headers.get('Host', '')}"
         content = (f"<ul class=check><li>{li('tick')}{tr('Password set')}</li>"
