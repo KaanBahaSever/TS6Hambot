@@ -1,17 +1,16 @@
 
-/* Aussehen: Obsidian-Schwarz, ruhige Karten mit feinen Linien, keine Leuchteffekte, dahinter eine leise Aurora. Die Farbe
-   der Seite (Akzent) steht sonst nur dort, wo sie etwas bedeutet: gewählter Menüpunkt, die laufende Stunde im Diagramm,
-   Schalter, die an sind.
-   Grundtöne: --bg Hintergrund, --side Seitenleiste, --card Karten, --inset Felder, --hover darüber.
-   Drei Schriftrollen: --text (Haupttext, --light ist dasselbe), --muted (zweite Zeile), --dim (Nebeninfos).
-   Abstände im 4er-Raster, eine Kurve (--ease) für alle Bewegungen. */
+/* Look: obsidian black, calm cards with fine lines, no glow effects, a quiet aurora behind. The page color (accent)
+   only shows where it means something: the chosen menu item, the current hour in the chart, switches that are on.
+   Base tones: --bg background, --side side panel, --card cards, --inset fields, --hover above. Three text roles:
+   --text (main text, --light is the same), --muted (second line), --dim (side info). Spacing in a 4 grid, one curve
+   (--ease) for all motion. */
 :root{color-scheme:dark;--bg:#0a0a0c;--side:#0d0d0f;--card:#141416;--card-solid:#141416;--inset:#1b1b1e;
 --hover:#232327;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.12);--text:#ededed;--light:var(--text);--muted:#a1a1a6;
 --dim:#85858b;--ok:#4cc38a;--ok-a:76,195,138;--warn:#e8b04a;--warn-a:232,176,74;--bad:#ec5d62;--bad-a:236,93,98;
 --font:"Inter","Segoe UI Variable","Segoe UI",system-ui,sans-serif;--num:"Inter Tight","Inter","Segoe UI",system-ui,sans-serif;
 --r:14px;--r-sm:8px;--ease:cubic-bezier(.22,1,.36,1);
-/* Farbe der Seite (Mein Konto → Farbe der Seite). Mint ist der Standard: --mint Hauptfarbe, --a dieselbe als Zahlen für
-   rgba(), --mint2 heller (Darüberfahren), --on-mint Schrift auf Flächen in der Hauptfarbe. Aurora und Punkte nehmen --a. */
+/* Page color (My account → Page color). Mint is the default: --mint main color, --a the same as numbers for rgba(),
+   --mint2 lighter (hover), --on-mint text on areas in the main color. Aurora and dots use --a. */
 --mint:#6ff0c3;--a:111,240,195;--mint2:#9af7d6;--on-mint:#04211a;--ice:var(--mint2)}
 :root.f-pink{--mint:#ff8fcf;--a:255,143,207;--mint2:#ffb5e0;--on-mint:#3a0a26}
 :root.f-purple{--mint:#b58cff;--a:181,140,255;--mint2:#cdb0ff;--on-mint:#1d0a3d}
@@ -28,8 +27,8 @@ h1,h2,h3,h4{margin:0;font-weight:500;color:var(--text);letter-spacing:-.01em;tex
 svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .muted{color:var(--muted)}.dim{color:var(--dim);display:inline-flex}
 
-/* Grund, leise: ein schwacher Schein in der Farbe der Seite oben rechts und unten, steht still. Dazu ein Punktfeld nur am
-   Rand. Liegt hinter allem (die Karten sind deckend) und fängt keine Klicks. */
+/* Background, quiet: a faint glow in the page color top right and at the bottom, standing still. Plus a dot pattern
+   only at the edge. Sits behind everything (the cards are opaque) and catches no clicks. */
 .bg,.aurora{position:fixed;inset:0;pointer-events:none;z-index:0}
 .bg{background-image:radial-gradient(rgba(168,168,176,.16) 1px,transparent 1.5px);background-size:24px 24px;
 -webkit-mask-image:radial-gradient(ellipse 75% 70% at 58% 48%,transparent 40%,#000 100%);
@@ -37,7 +36,7 @@ mask-image:radial-gradient(ellipse 75% 70% at 58% 48%,transparent 40%,#000 100%)
 .aurora{background:radial-gradient(ellipse 34% 20% at 78% -4%,rgba(var(--a),.11),transparent 72%),
 radial-gradient(ellipse 70% 24% at 42% 108%,rgba(var(--a),.07),transparent 72%)}
 
-/* Gerüst: Seitenleiste links, rechts Kopf und Karten */
+/* Frame: side panel on the left, head and cards on the right */
 .app{position:relative;z-index:1;display:grid;grid-template-columns:268px minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:16px 12px;
 z-index:20;background:var(--side);border-right:1px solid var(--line);scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
@@ -86,12 +85,12 @@ main{min-width:0;padding:24px 32px 64px;display:flex;flex-direction:column;gap:1
 .live.bad{color:var(--bad)}
 .ibtn.mobile{display:none}
 
-/* Karten */
+/* Cards */
 .panel,.pop{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px 24px;min-width:0}
 .panel:has(details[open]){z-index:30}
 .panel.hl,.login .panel{border-color:var(--line2)}
 .stack{display:flex;flex-direction:column;gap:16px;min-width:0}
-/* Karten nebeneinander sind immer gleich hoch (die höchste gibt die Höhe vor), das wirkt ruhiger. */
+/* Cards next to each other are always the same height (the tallest sets it), that looks calmer. */
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .two-one{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
 .section{display:flex;flex-direction:column;gap:12px;margin-top:8px}
@@ -102,7 +101,7 @@ main{min-width:0;padding:24px 32px 64px;display:flex;flex-direction:column;gap:1
 .warn .dot,.dot.warn{background:var(--warn)}
 .bad .dot,.dot.bad{background:var(--bad)}
 
-/* Kacheln oben (KPI) */
+/* Tiles at the top (KPI) */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px}
 .kpi{display:flex;flex-direction:column;gap:8px;padding:20px;overflow:hidden}
 a.kpi.link{transition:border-color .15s var(--ease)}a.kpi.link:hover{border-color:var(--line2)}
@@ -121,7 +120,7 @@ background:var(--card-solid);color:var(--muted);white-space:nowrap;font-variant-
 .dotbar>b.left{transform:translate(0,-50%)}.dotbar>b.right{transform:translate(-100%,-50%)}
 .proceed .dotbar{margin-top:2px}
 
-/* Pillen, Knöpfe, Felder */
+/* Pills, buttons, fields */
 .pill,.count,.tag,.st{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;font-size:12px;
 font-weight:500;background:rgba(255,255,255,.06);color:var(--muted);white-space:nowrap;line-height:1}
 .count{height:auto;padding:0;background:none;font-weight:400;color:var(--dim);font-variant-numeric:tabular-nums}
@@ -140,8 +139,8 @@ background:var(--inset);color:var(--text);font-weight:500;font-size:13px;cursor:
 .btn.primary{background:var(--text);color:#121214;border-color:transparent}
 .btn.primary:hover{background:#fff}
 .btn.danger{color:var(--bad)}.btn.danger:hover{background:rgba(var(--bad-a),.12)}
-/* Alle Knöpfe sind gleich hoch, auch die kleinen: Stehen sie nebeneinander oder untereinander, passt die Linie. „klein“
-   spart nur seitlich Platz. */
+/* All buttons are the same height, the small ones too: side by side or stacked, the line fits. “small” only saves
+   room at the sides. */
 .btn.small{padding:0 12px}
 .btn.wide{width:100%}
 .btn:disabled{opacity:.45;cursor:default}
@@ -160,7 +159,7 @@ select:focus,input:focus,textarea:focus{border-color:rgba(var(--a),.55);box-shad
 textarea{width:100%;height:auto;min-height:80px;padding:10px 12px;resize:vertical;line-height:1.45}
 select option{background:var(--card-solid)}
 
-/* Kopf einer Karte */
+/* Head of a card */
 .ph{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:16px}
 .ph h2,.sec{font-size:15px;font-weight:500;color:var(--text);margin:0}
 .ph .count+.btn,.ph .count+form,.ph .pill+.toggle_switch{margin-left:0}
@@ -175,7 +174,7 @@ select option{background:var(--card-solid)}
 .blank{color:var(--dim);font-size:13px;margin:0}
 .nothing{color:var(--muted);text-align:center;padding:32px 12px}
 
-/* Übersicht */
+/* Overview */
 .here .scroll,.two-one .scroll{max-height:420px;overflow:auto}
 .scroll{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 .room{padding:4px 0 12px}
@@ -194,11 +193,11 @@ select option{background:var(--card-solid)}
 .line>form,.line>.right{margin-left:auto}
 .fico{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:var(--inset);border:1px solid var(--line);color:var(--muted);flex:none}
 
-/* Diagramm: ruhige Balken je Stunde, die laufende in der Akzentfarbe, kommende nur gestrichelt */
+/* Chart: calm bars per hour, the current one in the accent color, coming ones only dashed */
 .chart{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;height:240px;margin-top:4px}
 .chart.large{height:280px}
-/* Achse, Rasterlinien und Balken teilen sich denselben Bereich: 14 px Luft oben (für das Schild „jetzt“), 22 px unten
-   (für die Stunden). Jede Zahl der Achse ist ein Punkt ohne Höhe, ihr Text steht mittig auf der Höhe ihrer Linie. */
+/* Axis, grid lines and bars share the same area: 14 px air on top (for the label “now”), 22 px at the bottom (for
+   the hours). Each number of the axis is a point without height, its text sits centered at the height of its line. */
 .yachse{display:flex;flex-direction:column-reverse;justify-content:space-between;color:var(--dim);font-size:12px;padding:14px 0 22px;
 text-align:right;font-variant-numeric:tabular-nums}
 .yachse span{height:0;display:flex;align-items:center;justify-content:flex-end;line-height:1}
@@ -207,7 +206,7 @@ background:linear-gradient(rgba(255,255,255,.06),rgba(255,255,255,.06)) 0 14px/1
 repeating-linear-gradient(to top,rgba(255,255,255,.06) 0 1px,transparent 1px 25%) 0 14px/100% calc(100% - 36px) no-repeat}
 .bar{position:relative;height:100%;display:flex;align-items:flex-end}
 .bar i{display:block;width:100%;border-radius:4px 4px 2px 2px;min-height:4px;position:relative;background:rgba(255,255,255,.16)}
-/* Stunden, die noch kommen: kein Balken, die unterste Rasterlinie ist die Grundlinie */
+/* Hours still to come: no bar, the lowest grid line is the base line */
 .bar.blank i{background:none;min-height:0;height:0}
 .bar.now i{background:var(--mint)}
 .bar .tip{position:absolute;left:50%;transform:translateX(-50%);padding:2px 8px;border-radius:6px;background:var(--hover);border:1px solid var(--line2);
@@ -222,7 +221,7 @@ color:var(--text);font-size:12px;font-variant-numeric:tabular-nums;white-space:n
 .ev time{font:400 13px/20px var(--font);color:var(--dim);font-variant-numeric:tabular-nums}
 .ev .ic{width:20px;height:20px}.ev p{margin:0;line-height:20px;grid-column:3;color:var(--text)}
 
-/* Channel-Baum */
+/* Channel tree */
 .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .branch{margin-left:calc(var(--t) * 22px)}
 .tree .ch{display:flex;align-items:center;gap:10px;padding:8px 10px;font-weight:500;color:var(--text);border-radius:8px}
@@ -260,7 +259,7 @@ font-size:15px;line-height:1}
 .x svg.i{width:12px;height:12px}
 .x:hover,.x:focus-visible{color:var(--bad);background:rgba(var(--bad-a),.12);outline:none}
 
-/* Spieleserver und Musikbot */
+/* Game servers and music bot */
 .games{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
 .game{display:flex;flex-direction:column;gap:16px}
 .game.starts,.game.stops{border-color:rgba(var(--warn-a),.3)}
@@ -285,7 +284,7 @@ details.edit>form.once{margin-top:14px;padding-top:16px;border-top:1px solid var
 .rules li{display:flex;gap:10px}.rules li::before{content:"";width:6px;height:6px;margin-top:8px;flex:none;border-radius:50%;background:var(--mint)}
 .rules li.off::before{background:var(--dim)}
 
-/* Gruppen */
+/* Groups */
 .legend{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:13px}
 .legend span{display:inline-flex;align-items:center;gap:6px}.legend svg.i{width:14px;height:14px}
 .groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
@@ -299,7 +298,7 @@ details.edit>form.once{margin-top:14px;padding-top:16px;border-top:1px solid var
 .group{padding:16px;background:var(--inset);border-radius:12px;border:1px solid var(--line)}
 .gh{display:flex;align-items:center;gap:10px;font-weight:500;margin-bottom:10px}.gh .ic{width:24px;height:24px}
 
-/* Seitenpanel (Gruppen → „+“) */
+/* Side panel (Groups → “+”) */
 .scrim{position:fixed;inset:0;z-index:40;background:rgba(4,4,6,.7)}
 .side_panel{position:fixed;z-index:41;top:12px;bottom:12px;right:12px;width:min(440px,calc(100vw - 24px));display:flex;flex-direction:column;
 border-radius:16px;background:var(--card-solid);border:1px solid var(--line2);box-shadow:0 24px 64px -20px rgba(0,0,0,.8);animation:slide-in .32s var(--ease)}
@@ -336,7 +335,7 @@ input[type=file]::file-selector-button{margin-right:12px;height:32px;padding:0 1
 background:var(--hover);color:var(--text);font:500 13px var(--font);cursor:pointer}
 .panel-footer{padding:12px 20px 16px;border-top:1px solid var(--line);color:var(--dim);font-size:12px}
 
-/* Rechte wie bei Discord: links die Gruppen, rechts die Schalter der gewählten Gruppe */
+/* Permissions like on Discord: the groups on the left, the switches of the chosen group on the right */
 .ph form{display:contents}
 #permissions{display:flex;flex-direction:column;gap:12px}#permissions>.ph{margin:0}
 #permissions>.buttons{display:flex;flex-wrap:wrap;gap:8px}
@@ -373,7 +372,7 @@ border-bottom:1px solid var(--line)}
 .matrix th{white-space:nowrap;padding-right:14px}.matrix td{padding:6px 14px 6px 0}.matrix td.number{color:var(--text);text-align:center;font-variant-numeric:tabular-nums}
 .matrix td small{color:var(--dim);font-weight:500}
 
-/* Tabellen */
+/* Tables */
 .table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
 .table th{text-align:left;font-weight:500;color:var(--dim);font-size:12px;padding:4px 12px 8px 8px;white-space:nowrap}
 .table td{padding:12px 12px 12px 8px;border-top:1px solid var(--line);vertical-align:middle}
@@ -384,7 +383,7 @@ border-bottom:1px solid var(--line)}
 .table.best td:first-child{color:var(--muted);width:2.5em}
 .table .proceed{min-width:170px}.table .proceed small{display:block;margin-top:5px;font-size:12px}
 
-/* Formulare */
+/* Forms */
 .once{display:flex;flex-direction:column;gap:16px}
 .once .ph{margin:0}.once .hint{margin:-6px 0 0}
 .fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px 18px}
@@ -414,13 +413,13 @@ font-size:13px;color:var(--muted)}
 .color_picker .choice span::before{width:10px;height:10px;background:var(--color)}
 .color_picker .choice input:checked+span::before{background:var(--color)}
 .footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-top:16px;border-top:1px solid var(--line)}
-/* In gleich hohen Karten steht der Knopf zum Speichern immer unten, auch wenn eine Karte weniger Felder hat. */
+/* In cards of the same height the save button always sits at the bottom, even if a card has fewer fields. */
 .panel.once .footer{margin-top:auto}
 .panel.once>form.once{flex:1}
 .once .lbl2{display:block;font-weight:500;color:var(--muted);font-size:13px;margin-bottom:8px}
 .form{display:flex;flex-direction:column;gap:16px;max-width:440px}
 
-/* Bot → Funktionen: Kacheln mit Schalter, Einstellungen klappen auf die volle Breite auf */
+/* Bot → Features: tiles with a switch, settings expand to the full width */
 .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
 .fkachel{display:flex;flex-direction:column;gap:12px;padding:20px;scroll-margin-top:16px}
 .fkachel:has(details[open]){grid-column:1/-1}
@@ -430,13 +429,13 @@ font-size:13px;color:var(--muted)}
 .fkachel.on .fico{color:var(--mint)}
 .fkachel>p{margin:0;color:var(--muted);font-size:13px}
 .fstat{margin-top:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
-.feinst>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:4px 0 0;color:var(--muted);font-weight:500;font-size:13px}
-.feinst>summary:hover{color:var(--text)}
-.feinst>summary::-webkit-details-marker{display:none}
-.feinst>summary svg.i{width:16px;height:16px;transition:transform .18s var(--ease)}
+.fine>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:4px 0 0;color:var(--muted);font-weight:500;font-size:13px}
+.fine>summary:hover{color:var(--text)}
+.fine>summary::-webkit-details-marker{display:none}
+.fine>summary svg.i{width:16px;height:16px;transition:transform .18s var(--ease)}
 .feinst[open]>summary svg.i{transform:rotate(180deg)}
 .feinst>form{margin-top:12px;padding-top:16px;border-top:1px solid var(--line)}
-/* Bot → Twitch: Streamer-Liste mit Hinzufügen, Vorschau der Meldung */
+/* Bot → Twitch: streamer list with add, preview of the announcement */
 .streamer-list{display:flex;flex-direction:column}
 .streamer-list .line .av{width:30px;height:30px;font-size:12px}
 .streamer-info{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
@@ -453,7 +452,7 @@ font-size:13px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
 .link-tile small{color:var(--muted)}
 .link-tile>svg.i:last-child{margin-left:auto;color:var(--muted)}
 
-/* Ladekarte: Kreisel, Fortschritt, graue Platzhalterzeilen */
+/* Loading card: spinner, progress, gray placeholder lines */
 .loading{display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:12px;background:var(--inset);border:1px solid var(--line)}
 .loading-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--text)}.loading-head b{font-weight:500}
 .loading-head .snapshot{margin-left:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
@@ -471,9 +470,9 @@ background-size:400% 100%;animation:sk 1.4s ease infinite}
 .sk-line{display:grid;grid-template-columns:28px 1.4fr 1fr 1fr;gap:16px;align-items:center}
 .sk-line .sk.q{height:28px;border-radius:6px}
 
-/* Ränge und eigene Räume */
-/* Rang-Leiter: Karten breit genug für „Großmeister“ ohne Umbruch, alle Reihen gleich hoch (die höchste gibt die Höhe
-   vor). Abzeichen links, Name und Stunden in der Mitte, die Zahl oben rechts in einer eigenen Spalte. */
+/* Ranks and own rooms */
+/* Rank ladder: cards wide enough for “Grandmaster” without a break, all rows the same height (the tallest sets it).
+   Badge on the left, name and hours in the middle, the number top right in its own column. */
 .ladder{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));grid-auto-rows:1fr;gap:8px}
 .level-card{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:12px;align-items:center;
 align-content:center;padding:12px 16px;background:var(--inset);border:1px solid var(--line);border-radius:10px}
@@ -528,14 +527,14 @@ border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 30px rgba(0,0
 .dropdown label:hover{background:var(--hover)}.dropdown label:has(input:checked){background:var(--hover);color:var(--text)}
 .dropdown label input{position:absolute;opacity:0;pointer-events:none}.dropdown label:has(input:focus-visible){outline:2px solid rgba(var(--a),.6)}
 
-/* Konten und Mein Konto */
+/* Accounts and my account */
 .account{padding:14px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}.account:first-of-type{border-top:0;padding-top:0}
 .account-head{display:flex;align-items:center;gap:10px;font-weight:500;color:var(--text)}.account-head .ic{width:24px;height:24px}
 .pw{display:inline-block;font:500 20px Consolas,"Cascadia Mono",ui-monospace,monospace;letter-spacing:.04em;padding:8px 16px;margin-right:8px;
 border-radius:8px;background:rgba(var(--a),.1);color:var(--mint);user-select:all;overflow-wrap:anywhere}
 .new-pw{border-color:rgba(var(--a),.5);display:flex;flex-direction:column;gap:12px}.new-pw p{margin:0}
 
-/* Meldung, Hinweisband und Anmeldung */
+/* Message, notice band and sign-in */
 .toast{position:fixed;z-index:60;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(520px,calc(100vw - 32px));padding:10px 18px;
 border-radius:10px;background:var(--text);color:#111;font-weight:500;font-size:13px;box-shadow:0 16px 40px -12px rgba(0,0,0,.8);animation:toast 6s var(--ease) forwards}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,8px)}6%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;visibility:hidden}}
@@ -549,7 +548,7 @@ font-weight:500;border:1px solid rgba(var(--bad-a),.4);border-radius:10px;box-sh
 .login p{margin:0}.login form{display:flex;flex-direction:column;gap:10px;margin-top:24px}
 .login input{width:100%;height:44px}.login .btn{height:44px;font-size:14px;margin-top:4px}
 
-/* Kleinere Bildschirme: Seitenleiste klappt über das Menü-Symbol oben links auf */
+/* Smaller screens: the side panel opens via the menu symbol top left */
 @media (max-width:1100px){.two-one{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px){
 .app{grid-template-columns:minmax(0,1fr)}
@@ -569,9 +568,9 @@ main{padding:16px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(saf
 @media (max-width:480px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{padding:14px}.kpi .val{font-size:24px}
 .people{margin-left:8px}.pop{width:min(310px,calc(100vw - 40px))}.table .gone{display:none}
 .act{grid-template-columns:1fr}}
-/* Spieleserver: Karten mit „+“, Menü ⋮ und der Assistent (Dialog in der Mitte). Richtung wie überall: ruhig, der eine
-   reiche Moment ist die Vorschau des Channelbaums im Assistenten. Abstände im 4er-Raster. */
-/* Karten: gleich hoch, Knöpfe immer unten */
+/* Game servers: cards with “+”, menu ⋮ and the wizard (dialog in the middle). Direction as everywhere: calm, the one
+   rich moment is the preview of the channel tree in the wizard. Spacing in a 4 grid. */
+/* Cards: same height, buttons always at the bottom */
 .games{align-items:stretch;grid-auto-rows:1fr}
 .game{gap:16px}
 .game .t{gap:8px}
@@ -584,7 +583,7 @@ main{padding:16px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(saf
 .origin .addr{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--dim)}
 .only-status{margin-top:auto;display:flex;align-items:center;height:36px;color:var(--dim);font-size:13px}
 
-/* Menü ⋮ an der Karte */
+/* Menu ⋮ on the card */
 .k-menu{position:relative}
 .k-menu>summary{list-style:none;cursor:pointer;background:none;border-color:transparent;color:var(--muted)}
 .k-menu>summary::-webkit-details-marker{display:none}
@@ -598,7 +597,7 @@ cursor:pointer;text-align:left;transition:background-color .15s var(--ease),colo
 .k-pop button:hover{background:var(--hover);color:var(--text)}
 .k-pop button.danger{color:var(--bad)}.k-pop button.danger:hover{background:rgba(var(--bad-a),.12)}
 
-/* Leere Karte mit + */
+/* Empty card with + */
 .new-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:188px;padding:20px 24px;
 border:1px dashed var(--line2);border-radius:var(--r);background:none;color:var(--muted);cursor:pointer;text-align:center;
 transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease)}
@@ -611,7 +610,7 @@ background:var(--inset);color:var(--text);transition:border-color .15s var(--eas
 .new-card:hover .circle{border-color:rgba(var(--a),.6)}
 .new-card:active{transform:scale(.99)}
 
-/* Assistent als Dialog in der Mitte: feste Höhe, damit er zwischen den Schritten nicht springt */
+/* Wizard as a dialog in the middle: fixed height, so it does not jump between the steps */
 .dialog.wz{position:fixed;z-index:41;left:50%;top:50%;transform:translate(-50%,-50%);width:min(880px,calc(100vw - 32px));
 height:min(720px,calc(100vh - 48px));display:flex;flex-direction:column;border-radius:16px;background:var(--card-solid);
 border:1px solid var(--line2);box-shadow:0 24px 64px -20px rgba(0,0,0,.8);animation:zoom .24s var(--ease)}
@@ -641,7 +640,7 @@ border:1px solid var(--line2);box-shadow:0 24px 64px -20px rgba(0,0,0,.8);animat
 .wz-part>p.note{margin:-8px 0 0;color:var(--muted);font-size:13px;max-width:60ch}
 .wz-separator{border:0;border-top:1px solid var(--line);margin:0}
 
-/* Auswahlkarten (Radio) */
+/* Choice cards (radio) */
 .options{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
 .options.items{grid-template-columns:minmax(0,1fr)}
 .options.three{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -665,7 +664,7 @@ transition:background-color .15s var(--ease),border-color .15s var(--ease)}
 .opt:has(input:disabled):hover .opt-k{background:var(--inset)}
 .opt-k .reason{color:var(--dim);font-size:12px}
 
-/* Felder im Assistenten */
+/* Fields in the wizard */
 .wz input[type=text],.wz input[type=password],.wz input[type=number],.wz select{width:100%}
 .wz-line{display:flex;gap:8px;align-items:flex-start}
 .wz-line>.field{flex:1}
@@ -687,7 +686,7 @@ details.flap[open]>summary svg.i{transform:rotate(90deg)}
 details.flap>summary:hover{color:var(--text)}
 details.flap[open]>.box{margin-top:12px}
 
-/* Channel-Zeilen */
+/* Channel lines */
 .ch-list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .ch-z{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:12px;align-items:center;padding:12px 16px;background:var(--inset)}
 .ch-z+.ch-z{border-top:1px solid var(--line)}
@@ -696,7 +695,7 @@ details.flap[open]>.box{margin-top:12px}
 .ch-z select{height:34px}
 .ch-z.off{opacity:.5}
 
-/* Der Moment: so sieht es im TeamSpeak aus */
+/* The moment: this is how it looks in TeamSpeak */
 .ts-tree{padding:12px 8px;border-radius:12px;background:#0f1012;border:1px solid var(--line);font-size:13px}
 .ts-tree .headline{display:flex;align-items:center;gap:8px;padding:0 8px 8px;color:var(--dim);font-size:12px}
 .ts-tree .headline svg.i{width:14px;height:14px}
@@ -711,7 +710,7 @@ details.flap[open]>.box{margin-top:12px}
 .ts-z .tg{margin-left:auto;color:var(--mint);font-size:12px}
 .ts-z.moved .tg{color:var(--warn)}
 
-/* Zusammenfassung */
+/* Summary */
 .summ{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .summ>div{display:grid;grid-template-columns:140px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 16px;background:var(--inset)}
 .summ>div+div{border-top:1px solid var(--line)}
@@ -726,20 +725,20 @@ details.flap[open]>.box{margin-top:12px}
 .checklist li svg.i{width:16px;height:16px;color:var(--ok)}
 .checklist li.opened svg.i{color:var(--warn)}
 
-/* Frage-Dialog (statt confirm) */
+/* Question dialog (instead of confirm) */
 .question{position:fixed;z-index:42;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));display:flex;flex-direction:column;
 gap:16px;padding:24px;border-radius:16px;background:var(--card-solid);border:1px solid var(--line2);box-shadow:0 24px 64px -20px rgba(0,0,0,.8);
 animation:rise .2s var(--ease)}
 .question h2{font-size:18px}.question p{margin:0;color:var(--muted)}
 .question .footer{padding-top:16px}
 
-/* TeamSpeak-Schritt: links die Einstellungen, rechts die Vorschau, die beim Scrollen stehen bleibt */
+/* TeamSpeak step: the settings on the left, the preview on the right, which stays put when scrolling */
 .ts-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
 .ts-left{display:flex;flex-direction:column;gap:24px;min-width:0}
 .ts-right{position:sticky;top:0}
 .start-row{display:grid;grid-template-columns:minmax(0,1fr) 160px;gap:16px;align-items:start}
 
-/* Gruppen-Chips: gewählt = Chip mit x, danach „+“. Gleiche Höhe wie die .wahl-Chips der übrigen Seiten (32 px). */
+/* Group chips: chosen = chip with x, then “+”. Same height as the .choice chips of the other pages (32 px). */
 .gr-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .gchip{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 4px 0 12px;border-radius:8px;border:1px solid rgba(var(--a),.35);
 background:var(--hover);color:var(--text);font-size:13px;white-space:nowrap}
@@ -754,7 +753,7 @@ background:none;color:var(--muted);font-size:13px;cursor:pointer;transition:back
 .gchip-plus svg.i{width:16px;height:16px}
 .gchip-plus:hover,.gchip-plus[aria-expanded=true]{color:var(--text);border-color:rgba(var(--a),.5);background:rgba(255,255,255,.02)}
 
-/* Suche nach Gruppen: eigene Ebene über dem Dialog, öffnet nach unten oder, wenn kein Platz ist, nach oben */
+/* Group search: own layer above the dialog, opens downward or, if there is no room, upward */
 #pop-layer{position:relative;z-index:45}
 .gpop{position:fixed;width:min(320px,calc(100vw - 32px));display:flex;flex-direction:column;border-radius:12px;background:var(--card-solid);border:1px solid var(--line2);
 box-shadow:0 16px 40px -16px rgba(0,0,0,.8);animation:rise .16s var(--ease)}
@@ -801,21 +800,21 @@ font-size:13px;text-align:left;cursor:pointer;white-space:nowrap}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-/* ======================================================================================================================
-   Bausteine (Toolkit). Jede Seite baut aus diesen Teilen, die Größen stehen fest, damit nichts mitwächst oder über die
-   ganze Breite läuft. Alle zusammen zeigt die Seite /bausteine (nur Admin, nicht im Menü).
-   Knöpfe 36 px hoch. Dropdowns S 140 / M 200 (Standard) / L 280 px, im Formular volle Spalte, höchstens 320 px.
-   ==================================================================================================================== */
+/* ======================================================================================================
+   Building blocks (toolkit). Every page is built from these parts, the sizes are fixed so nothing grows along or
+   runs across the full width. The page /components shows them all (admin only, not in the menu). Buttons 36 px high.
+   Dropdowns S 140 / M 200 (default) / L 280 px, in forms the full column, at most 320 px.
+   ====================================================================================================== */
 :root{--hover2:#2e2e33}
 .ibtn{width:36px;height:36px}
 .ibtn.without{border-color:transparent;background:transparent;color:var(--muted)}.ibtn.without:hover{background:var(--hover);color:var(--text)}
 .btn.quiet{background:transparent;border-color:transparent;color:var(--muted)}.btn.quiet:hover{background:var(--hover);color:var(--text)}
 .btn.quiet.danger{color:var(--bad)}.btn.quiet.danger:hover{color:var(--bad);background:rgba(var(--bad-a),.12)}
-/* Hover über einer Auswahl: etwas heller als die Auswahl selbst */
+/* Hover over a selection: a bit lighter than the selection itself */
 a.nav.on:hover,.seg a[aria-current]:hover,.seg button[aria-current]:hover{background:var(--hover2)}
 
-/* Dropdown: echtes <select class=dd>, das Skript legt einen eigenen Knopf mit Liste darüber (ohne Skript bleibt das
-   normale Feld). s / l / voll für die Breite. */
+/* Dropdown: a real <select class=dd>, the script puts its own button with a list on top (without script the normal
+   field stays). s / l / full for the width. */
 select.dd{width:200px}select.dd.s{width:140px}select.dd.l{width:280px}select.dd.voll{width:100%;max-width:320px}
 .dd-k{position:relative;display:inline-block;width:200px;max-width:100%;vertical-align:middle}
 .dd-k.s{width:140px}.dd-k.l{width:280px}.dd-k.voll{display:block;width:100%;max-width:320px}
@@ -838,7 +837,7 @@ border-radius:7px;cursor:pointer;white-space:nowrap;color:var(--text);font-size:
 .dd-list button[aria-selected=true] svg.i{visibility:visible}
 .dd-list button[aria-selected=true]:hover,.dd-list button[aria-selected=true]:focus-visible{background:rgba(var(--a),.16)}
 
-/* Reihen: Text links, Bedienung rechts. Abschnitte mit .reihen-kopf. */
+/* Entries: text on the left, control on the right. Sections with .entries-head. */
 .entries{display:flex;flex-direction:column}
 .entry{display:flex;align-items:center;gap:16px;padding:14px 20px;border-top:1px solid var(--line)}
 .entry:first-child{border-top:0}
@@ -852,7 +851,8 @@ border-radius:7px;cursor:pointer;white-space:nowrap;color:var(--text);font-size:
 .panel.flat{padding:0;overflow:visible}
 .panel.flat>.ph{padding:16px 20px;margin:0;border-bottom:1px solid var(--line)}
 
-/* Chips als Leiter: gewählt heißt grün, ohne Haken, die Breite bleibt gleich. Das Kästchen darin bleibt fürs Formular. */
+/* Chips as a ladder: chosen means green, without a tick, the width stays the same. The checkbox inside stays for the
+   form. */
 .lchips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .lchip{position:relative;height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--line2);color:var(--muted);cursor:pointer;
 display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:13px;user-select:none}
@@ -863,7 +863,7 @@ display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:13px;us
 .lchip:has(input:focus-visible){outline:2px solid rgba(var(--a),.6);outline-offset:2px}
 .lchip.fixed{cursor:default}.lchip svg.i{width:14px;height:14px}
 
-/* Stepper: nur die Zahl, leer heißt ∞ (ohne Grenze) */
+/* Stepper: only the number, empty means ∞ (no limit) */
 .stepper{display:inline-flex;align-items:center;border:1px solid var(--line2);border-radius:8px;overflow:hidden;height:36px}
 .stepper button{width:34px;height:100%;border:0;background:var(--inset);cursor:pointer;color:var(--muted);font-size:15px}
 .stepper button:hover{color:var(--text);background:var(--hover)}
@@ -871,15 +871,15 @@ display:inline-flex;align-items:center;gap:6px;font-weight:500;font-size:13px;us
 font-family:var(--num);font-variant-numeric:tabular-nums}
 .stepper input:focus{box-shadow:none}
 
-/* Satz in Klartext oben auf einer Seite */
+/* Plain-text sentence at the top of a page */
 .sentence{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:12px;background:var(--inset);border:1px solid var(--line)}
 .sentence svg.i{color:var(--muted);margin-top:2px}.sentence p{margin:0;font-size:15px;line-height:1.55}.sentence p b{font-weight:500;color:var(--mint)}
 
-/* Karten nebeneinander immer gleich hoch */
+/* Cards next to each other always the same height */
 .same{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:stretch}
 .same>.column{display:flex;flex-direction:column;gap:16px;min-width:0}.same>.column>.panel:last-child{flex:1}
 
-/* Liste aus kleinen Karten mit Luft, dazwischen ein Plus zum Einfügen (nur an der Lücke unter der Maus) */
+/* List of small cards with air, a plus for inserting in between (only at the gap below the mouse) */
 .kliste{list-style:none;margin:0;padding:2px 12px 12px;display:flex;flex-direction:column}
 .kkarte{position:relative;background:var(--inset);border:1px solid var(--line);border-radius:10px;transition:background-color .12s var(--ease),border-color .12s var(--ease)}
 a.kkarte:hover,.kkarte.clickable:hover{background:var(--hover)}
@@ -894,7 +894,7 @@ border:1px solid var(--line2);background:var(--card);color:var(--muted);display:
 .gap .zone:hover .plus{color:var(--mint);border-color:rgba(var(--a),.5)}
 .gap .zone:focus-visible{outline:none}.gap .zone:focus-visible .plus{outline:2px solid rgba(var(--a),.6)}
 
-/* Seitenleiste rechts ohne Abdunkeln (unten als Blatt auf dem Handy) */
+/* Side drawer on the right without dimming (a sheet from the bottom on the phone) */
 .tray{position:fixed;top:12px;right:12px;bottom:12px;width:min(400px,calc(100vw - 24px));z-index:45;display:flex;flex-direction:column;
 background:var(--card-solid);border:1px solid var(--line2);border-radius:var(--r);box-shadow:-20px 0 50px rgba(0,0,0,.35)}
 .tray[hidden]{display:none}
@@ -903,26 +903,26 @@ background:var(--card-solid);border:1px solid var(--line2);border-radius:var(--r
 .tray .sk-content{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:18px}
 .tray .sk-footer{display:flex;gap:8px;justify-content:flex-end;padding:14px 20px;border-top:1px solid var(--line)}
 
-/* Speichern-Leiste: zählt geänderte Felder (nicht Klicks), Verwerfen setzt das Formular zurück */
+/* Save bar: counts changed fields (not clicks), Discard resets the form */
 .save_bar{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));z-index:50;transform:translate(-50%,0);display:flex;
 align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:12px;background:#1d1d21;border:1px solid var(--line2);
 box-shadow:0 12px 40px rgba(0,0,0,.5);max-width:calc(100vw - 32px);transition:transform .25s var(--ease),opacity .25s var(--ease)}
 .save_bar[hidden]{display:flex!important;opacity:0;transform:translate(-50%,20px);pointer-events:none}
 .save_bar span{color:var(--muted);white-space:nowrap}
 
-/* Leerer Zustand mit dem nächsten Schritt (linksbündig) */
+/* Empty state with the next step (left-aligned) */
 .empty-card{padding:28px;display:flex;flex-direction:column;align-items:flex-start;gap:14px}
 .empty-card h2{font-size:18px}.empty-card p{color:var(--muted);max-width:60ch;margin:6px 0 0}
 .empty-sym{width:44px;height:44px;border-radius:11px;background:rgba(var(--a),.1);color:var(--mint);display:grid;place-items:center}
 .empty-sym svg.i{width:22px;height:22px}
 .empty-card .buttons{display:flex;gap:8px;flex-wrap:wrap}
 
-/* Skeleton in Form des Inhalts */
+/* Skeleton in the shape of the content */
 .sk.plate{width:36px;height:36px;border-radius:0;clip-path:path("M18 2.8l11.8 4.5v9.2c0 7.4-5 12.8-11.8 16.1C11.2 29.4 6.2 24 6.2 16.5V7.3z")}
 .sk.switch-sk{width:38px;height:22px;border-radius:11px;flex:none}
 .sk.rounded{border-radius:50%}
 
-/* Seite Bausteine */
+/* Components page */
 .bs-line>.ctrl{max-width:64%}
 .bs-boxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:360px;max-width:100%}
 
@@ -933,7 +933,7 @@ box-shadow:0 12px 40px rgba(0,0,0,.5);max-width:calc(100vw - 32px);transition:tr
   .tray{top:auto;left:0;right:0;bottom:0;width:100vw;height:82vh;border-radius:16px 16px 0 0}
 }
 
-/* Ränge (Bot → Ränge) */
+/* Ranks (Bot → Ranks) */
 .ranks-ladder .rank{display:grid;grid-template-columns:40px minmax(0,1fr) 84px 120px 36px;align-items:center;gap:14px;
 padding:10px 8px 10px 14px;cursor:pointer}
 .rank .emb{width:36px;height:36px;display:grid;place-items:center}
@@ -961,7 +961,7 @@ font:12px ui-monospace,"Cascadia Mono",Consolas,monospace;display:inline-flex;al
 .test-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 @media (max-width:760px){.ranks-ladder .rank{grid-template-columns:36px minmax(0,1fr) 64px 36px}.rank .rleute{display:none}}
 
-/* Bestätigen in einem Dialog (z. B. mit Passwort). Knöpfe unten nach einer Linie, gefährliche Aktion rot. */
+/* Confirm in a dialog (e.g. with password). Buttons at the bottom after a line, dangerous action in red. */
 .btn.red{background:var(--bad);color:#fff;border-color:transparent}.btn.red:hover{background:#d94a50}
 dialog.confirm{width:min(440px,calc(100vw - 32px));padding:0;border:1px solid var(--line2);border-radius:var(--r);
 background:var(--card-solid);color:var(--text);box-shadow:0 24px 60px rgba(0,0,0,.6)}
@@ -971,7 +971,7 @@ dialog.confirm h2{font-size:17px}dialog.confirm p{margin:0;color:var(--muted)}
 dialog.confirm .field input{width:100%}
 dialog.confirm .b-footer{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px;border-top:1px solid var(--line)}
 
-/* Channel-Rechte: Baum wie im TeamSpeak links, Einstellungen rechts */
+/* Channel permissions: tree like in TeamSpeak on the left, settings on the right */
 .header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .reload{display:flex;align-items:center;gap:0;font-size:12.5px}
 .linkknopf{all:unset;cursor:pointer;color:var(--muted);text-decoration:underline;text-underline-offset:3px}.linkknopf:hover{color:var(--text)}
@@ -1002,7 +1002,7 @@ svg.bubble{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke
 .lchip.remove{color:var(--bad)}.lchip.remove:has(input:checked){background:rgba(var(--bad-a),.12);border-color:rgba(var(--bad-a),.45)}
 @media (max-width:980px){.grid-channel{grid-template-columns:minmax(0,1fr)}}
 
-/* Gruppen: Liste nach Stufen links, Gruppe im Aufbau der Channel-Rechte rechts */
+/* Groups: list by levels on the left, group in the layout of the channel permissions on the right */
 .gliste{padding:8px 6px 10px;display:flex;flex-direction:column}
 .gliste .lbl2{display:block;font-size:12px;color:var(--dim);padding:10px 8px 4px}
 .gl-st{display:grid;grid-template-columns:20px minmax(0,1fr);gap:2px;align-items:start;padding:3px 0}
@@ -1017,7 +1017,7 @@ svg.bubble{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke
 .mb{display:inline-flex;align-items:center;gap:8px;color:var(--muted)}
 .i-s{width:120px;text-align:right}
 
-/* Rangfolge: Stufen als kleine Karten, Gruppen als Chips zum Ziehen */
+/* Ranking: levels as small cards, groups as chips to drag */
 .levels-list{padding:12px}
 .stk{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px}
 .st-n{width:26px;height:26px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;font:500 12px var(--num)}
@@ -1046,14 +1046,14 @@ border-radius:10px;padding:4px;box-shadow:0 12px 32px rgba(0,0,0,.5);display:fle
 
 .head-left{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 
-/* Legende über den Gruppen: das kleine + mittig (die Regel für .legende span gilt sonst auch für den Knopf) */
+/* Legend above the groups: the small + centered (the rule for .legend span would otherwise apply to the button too) */
 .legend .ibtn{display:inline-grid;place-items:center;padding:0;gap:0}
 
-/* ======================================================================================================================
-   Seitenleiste rechts, Fassung 2 (Klickdummy v6/v7): schwebt als Karte, beginnt auf Höhe der ersten Karte, so hoch wie
-   ihr Inhalt. Ab 1000 px rückt die Seite zur Seite (nichts wird verdeckt). Fährt deckend von rechts herein.
-   Inhalt bricht um statt waagerecht zu scrollen. Auf dem Handy ein Blatt von unten.
-   ==================================================================================================================== */
+/* ======================================================================================================
+   Side drawer on the right, version 2 (click dummy v6/v7): floats as a card, starts at the height of the first card,
+   as tall as its content. From 1000 px on the page moves aside (nothing gets covered). Slides in opaque from the
+   right. Content wraps instead of scrolling sideways. On the phone a sheet from the bottom.
+   ====================================================================================================== */
 :root{--drawer-b:420px;--drawer-border:12px}
 .tray{top:var(--drawer-top,12px);bottom:auto;right:var(--drawer-border);height:auto;
 max-height:calc(100vh - var(--drawer-top,12px) - var(--drawer-border));width:min(var(--drawer-b),calc(100vw - 2 * var(--drawer-border)));
@@ -1075,7 +1075,7 @@ overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,.45);container:drawer / inline
 @keyframes drawer-in{from{transform:translateX(calc(100% + var(--drawer-border) + 8px))}to{transform:none}}
 @keyframes drawer-out{from{transform:none}to{transform:translateX(calc(100% + var(--drawer-border) + 8px))}}
 main{container:main / inline-size;overflow-x:clip}
-/* Rückt so weit zur Seite, wie die Leiste den Inhalt sonst verdecken würde (main ist höchstens 1500 px breit) */
+/* Moves aside as far as the drawer would otherwise cover the content (main is at most 1500 px wide) */
 @media (min-width:1000px){body.with-drawer main{padding-right:max(32px,calc(var(--drawer-b) + 2 * var(--drawer-border) + 20px - max(0px,100vw - 268px - 1500px)))}}
 [data-drawer-card].on{border-color:rgba(var(--a),.45)}
 @media (max-width:760px){
@@ -1083,15 +1083,15 @@ main{container:main / inline-size;overflow-x:clip}
   @keyframes drawer-in{from{transform:translateY(100%)}to{transform:none}}
   @keyframes drawer-out{from{transform:none}to{transform:translateY(100%)}}
 }
-/* Zeilen brechen um, statt über den Rand zu ragen. Textfelder stehen unter ihrer Beschriftung (.reihe.mehr > .unter). */
+/* Lines wrap instead of sticking out over the edge. Text fields sit below their label (.entry.more > .nested). */
 .entry{flex-wrap:wrap;row-gap:10px}.entry>.txt{min-width:min(180px,100%)}.entry>.ctrl{min-width:0}
 .entry>.nested input[type=text],.entry>.nested input[type=password],.entry>.nested input[type=number]{max-width:320px}
-/* Chips wachsen mit, wenn ihr Text umbricht */
+/* Chips grow along when their text wraps */
 .lchip{height:auto;min-height:30px;padding-block:5px;line-height:1.3}
 .chip{line-height:1.3}
 @media (prefers-reduced-motion:reduce){.tray.join,.tray.out{animation:none}}
 
-/* Funktionen: gleich hohe Karten, „Einstellen“ öffnet die Seitenleiste (Klickdummy v7) */
+/* Features: cards of the same height, “Configure” opens the side drawer (click dummy v7) */
 .fcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:16px;align-items:stretch}
 .fkarte{display:flex;flex-direction:column;gap:10px;padding:18px 20px}
 .fkarte.on .fico,.card-sp .fico{color:var(--mint)}
@@ -1099,7 +1099,7 @@ main{container:main / inline-size;overflow-x:clip}
 .fkarte>p{margin:0;color:var(--muted);font-size:13px;flex:1}
 .fk-footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:auto}
 .fk-state{flex:1;min-width:0;font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Zwei gleich hohe Karten nebeneinander, bei schmaler Seite untereinander */
+/* Two cards of the same height side by side, stacked on a narrow page */
 .same2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
 .same2>.panel{display:flex;flex-direction:column}
 @container main (max-width:720px){.same2,.same{grid-template-columns:minmax(0,1fr)}}
@@ -1112,7 +1112,7 @@ main{container:main / inline-size;overflow-x:clip}
 .panel.flat>.ph .state{margin:0}
 .entry:has(>.rule){flex-wrap:nowrap}.entry:has(>.rule)>.txt{min-width:0}
 
-/* Twitch: Streamer als kleine Karten, Schalter für die Meldungen über den Karten */
+/* Twitch: streamers as small cards, switch for the announcements above the cards */
 .kkarte.streamer{display:flex;align-items:center;gap:12px;padding:10px 8px 10px 12px}
 .kkarte.streamer .av{width:30px;height:30px;font-size:12px}
 .lp-nm{flex:1;min-width:0}.lp-nm b{display:block;font-weight:500;color:var(--text)}
@@ -1122,11 +1122,11 @@ main{container:main / inline-size;overflow-x:clip}
 .k-pop a.k-link:hover{background:var(--hover);color:var(--text)}.k-pop a.k-link svg.i{width:16px;height:16px}
 .k-pop form{display:contents}.k-pop button.danger{color:var(--bad)}
 
-/* Reiter oben unter dem Titel (eigene Adressen) */
+/* Tabs at the top below the title (own addresses) */
 .page_tabs{align-self:flex-start;margin:-8px 0 0}
 .seg a[aria-current]{background:var(--hover);color:var(--text)}
 
-/* Gruppen und Ränge: höchstens 5 Leute pro Karte, „+ N“ und die Zahl öffnen die Leiste mit allen und Suche */
+/* Groups and ranks: at most 5 people per card, “+ N” and the number open the drawer with everyone and search */
 .gcard .chip.more{padding:0 10px;color:var(--muted);background:transparent;border:1px dashed var(--line2);font-weight:500}
 .gcard .chip.more:hover{color:var(--text);border-color:rgba(var(--a),.5)}
 a.cnt.click:hover{color:var(--text);border-color:var(--line2)}
@@ -1137,7 +1137,7 @@ a.cnt.click:hover{color:var(--text);border-color:var(--line2)}
 .mg-list .prow .av{width:28px;height:28px;font-size:12px}
 .mg-list form{display:contents}
 
-/* Kennzahlen: in einer Reihe (--n Kacheln). Schmal zu zweit, eine übrige Kachel über die ganze Breite: nie ein Loch. */
+/* Key figures: in one row (--n tiles). Narrow in pairs, a leftover tile across the full width: never a hole. */
 .kpis{grid-template-columns:repeat(var(--n,4),minmax(0,1fr))}
 @container main (max-width:820px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis>:last-child:nth-child(odd){grid-column:span 2}}
 .table .end{width:52px;padding:4px 8px;position:relative}.table .k-pop{right:0}
@@ -1146,17 +1146,17 @@ a.cnt.click:hover{color:var(--text);border-color:var(--line2)}
 .pw-show{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pw-show .pw{margin:0}
 .gcard .lp-nm small{white-space:nowrap}
 
-/* Befehle in Hinweisen brechen nicht am Strich um */
+/* Commands in hints don't break at the dash */
 .hint code{white-space:nowrap}
 
-/* Anmeldung: Passwort vergessen (Code per TS-Nachricht oder aus der Konsole) */
+/* Sign-in: forgot password (code via TS message or from the console) */
 .login .lg-gone{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--inset)}
 .login .lg-gone b{font-weight:500;color:var(--text)}.login .lg-gone small{font-size:12.5px}.login .lg-gone .hint{margin:0}
 .login .lg-footer{margin:0;display:flex;justify-content:center;font-size:13px}
 .login a.btn.wide{justify-content:center}
 .code-field{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;letter-spacing:.12em;max-width:160px}
 
-/* Einrichtung in 5 Schritten: links die Schritte, rechts eine Karte mit Kopf, Inhalt und Knöpfen unten */
+/* Setup in 5 steps: the steps on the left, on the right a card with head, content and buttons at the bottom */
 .ew{position:relative;z-index:1;max-width:1040px;margin:0 auto;padding:32px max(16px,env(safe-area-inset-left,0px)) 64px;
 display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:start}
 .ew-page{position:sticky;top:24px;display:flex;flex-direction:column;gap:18px}
@@ -1213,17 +1213,17 @@ display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:star
 .ew-steps li .lbl{display:none}.ew-steps li.on .lbl{display:inline}.ew .places,.ew .next-k{grid-template-columns:minmax(0,1fr)}}
 .ew-steps .n{margin:0}
 .ew-content>form:not(.panel){display:flex;flex-direction:column;gap:16px}
-/* Wahlabhängige Bereiche in Reihen (data-bei): die Linie über der ersten Reihe bleibt */
+/* Choice-dependent areas in entries (data-at): the line above the first entry stays */
 .entries>div:not(.entry):not(.rows-head)>.entry:first-child{border-top:1px solid var(--line)}
-/* Anleitung: Text fließt normal, nur die Marke „wo“ steht als eigene Zeile darüber */
+/* Guide: text flows normally, only the label “where” sits as its own line above */
 .ew .steps-ts>li{display:block}
 .ew .steps-ts .where{display:flex;width:max-content;margin-bottom:6px}
 .ew .steps-ts .ew-code,.ew .steps-ts .ew-paths,.ew .steps-ts li>div{margin-top:8px}
 
-/* Mein Konto: Sprache wählen (Dropdown und Speichern nebeneinander) */
+/* My account: choose the language (dropdown and save side by side) */
 .language_picker{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 
-/* Hilfsklassen statt style="…" im HTML (die Content-Security-Policy erlaubt keine Inline-Styles) */
+/* Helper classes instead of style="…" in the HTML (the Content Security Policy allows no inline styles) */
 .u-m0{margin:0!important}.u-p-footer{padding:14px 20px!important}.u-mt-auto{margin-top:auto!important}.u-jc-start{justify-content:flex-start!important}
 .u-jc-end{justify-content:flex-end!important}.u-p-top{padding:14px 20px 0!important}.u-px20{padding:0 20px!important}.u-m-box{margin:0 20px 16px!important}
 .u-w-voll{width:100%!important}.u-flex1{flex:1!important}.u-ml-auto{margin-left:auto!important}.u-w80{width:80px!important}.u-w100{width:100px!important}.u-w110{width:110px!important}
@@ -1234,7 +1234,7 @@ display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:star
 .u-flex{display:flex!important}.u-gap10{gap:10px!important}.u-column{flex-direction:column!important}.u-gap7{gap:7px!important}.u-flex-none{flex:none!important}
 .u-rounded4{border-radius:4px!important}.u-rounded8{border-radius:8px!important}.u-rounded11{border-radius:11px!important}.u-rounded50{border-radius:50%!important}
 
-/* Hinweis auf neue Versionen: Band oben im Dashboard (nur Admin) und Leiste unter Verbindung */
+/* Notice about new versions: band at the top of the dashboard (admin only) and drawer under Connection */
 .updband{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px;padding:10px 14px;border-radius:12px;
   background:rgba(var(--a),.07);border:1px solid rgba(var(--a),.22);color:var(--text)}
 .updband>svg{color:var(--mint);flex:none}.updband b{font-weight:600}.updband .muted{margin-right:auto}
@@ -1253,5 +1253,5 @@ display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:star
 .upd-code{display:flex;gap:8px;align-items:flex-start}
 .upd-code pre{flex:1;min-width:0;margin:0;padding:10px 12px;background:var(--inset);border:1px solid var(--line);border-radius:8px;
   font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:12.5px;line-height:1.6;white-space:pre-wrap;color:var(--text)}
-/* Zwei Spalten gleich hoch: die letzte Karte jeder Spalte wächst mit (z. B. Verbindung) */
+/* Two columns of the same height: the last card of each column grows along (e.g. Connection) */
 .stack.fill>section{display:flex;flex-direction:column}.stack.fill>section:last-of-type{flex:1}

@@ -1,8 +1,8 @@
 """
-Bausteine als HTML-Helfer: Reihen (Text links, Bedienung rechts), Felder unter ihrer Beschriftung, Schalter, Stepper,
-Dropdown, Chips und die Seitenleiste rechts. Aussehen in statisch/stil.css, Verhalten in statisch/skript.js.
-Regeln: Schalter, Stepper und Dropdowns stehen rechts neben dem Text, Textfelder unter ihrer Beschriftung.
-Seitenleiste = Bestehendes bearbeiten, Dialog in der Mitte = Anlegen oder Bestätigen mit 1 bis 3 Feldern.
+Building blocks as HTML helpers: entries (text left, control right), fields below their label, switches, steppers,
+dropdowns, chips and the side drawer on the right. Look in static/style.css, behavior in static/script.js. Rules:
+switches, steppers and dropdowns sit right of the text, text fields below their label. Side drawer = edit something
+existing, dialog in the middle = create or confirm with 1 to 3 fields.
 """
 
 import urllib.parse
@@ -12,13 +12,13 @@ from ..i18n import tr
 
 
 def entry(title, note="", ctrl=""):
-    """Text links, Bedienung rechts. Passt die Bedienung nicht daneben, rutscht sie darunter."""
+    """Text left, control right. If the control does not fit next to it, it moves below."""
     small = f"<small>{note}</small>" if note else ""
     return f"<div class=entry><div class=txt><b>{title}</b>{small}</div><div class=ctrl>{ctrl}</div></div>"
 
 
 def nested(title, note, content):
-    """Beschriftung oben, darunter in voller Breite (Textfelder, Chips, Listen)."""
+    """Label on top, below it in full width (text fields, chips, lists)."""
     small = f"<small>{note}</small>" if note else ""
     return f"<div class='entry more'><div class=txt><b>{title}</b>{small}</div><div class=nested>{content}</div></div>"
 
@@ -30,7 +30,7 @@ def toggle_switch(name, on, label, value=""):
 
 
 def stepper(name, value, label, blank="0"):
-    """Kleine Zahl mit − und +. leer: was ein leeres Feld bedeutet (Platzhalter)."""
+    """Small number with − and +. blank: what an empty field means (placeholder)."""
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     return (f"<span class=stepper><button type=button data-step=-1 aria-label='{tr('Less')}'>−</button>"
@@ -39,14 +39,14 @@ def stepper(name, value, label, blank="0"):
 
 
 def dd(name, options, current, label, css_class=""):
-    """Dropdown (das Skript baut den eigenen Knopf). optionen: [(Wert, Text)]."""
+    """Dropdown (the script builds its own button). options: [(value, text)]."""
     parts = "".join(f"<option value='{e(w)}'{' selected' if str(w) == str(current) else ''}>{e(t)}</option>"
                     for w, t in options)
     return f"<select class='dd {css_class}' name={name} aria-label='{e(label)}'>{parts}</select>"
 
 
 def chips(name, options, chosen):
-    """Mehrfachwahl als Chips (Kästchen bleibt fürs Formular). optionen: [(Wert, Text)]."""
+    """Multiple choice as chips (the checkbox stays for the form). options: [(value, text)]."""
     chosen = {str(g).strip().lower() for g in chosen or []}
     return "<div class=lchips>" + "".join(
         f"<label class=lchip><input type=checkbox name={name} value='{e(w)}'"
@@ -54,12 +54,12 @@ def chips(name, options, chosen):
 
 
 def open_param(path):
-    """Welche Seitenleiste offen sein soll (?open=…), für den Aufruf ohne Skript."""
+    """Which side drawer should be open (?open=…), for calls without script."""
     return (urllib.parse.parse_qs(urllib.parse.urlsplit(path).query).get("open") or [""])[0]
 
 
 def drawer_link(path, target, text, css_class="btn"):
-    """Link, der die Seitenleiste ziel öffnet. Ohne Skript lädt er die Seite mit offener Leiste."""
+    """Link that opens the side drawer target. Without script it loads the page with the drawer open."""
     separator = "&" if "?" in path else "?"
     return f"<a class='{css_class}' href='{e(path)}{separator}open={e(target)}' data-drawer='{e(target)}'>{text}</a>"
 
@@ -67,8 +67,8 @@ def drawer_link(path, target, text, css_class="btn"):
 def tray(sid, ic, title, content, opened=False, action="/settings", fields=None, button=None, footer=None,
               flat=True, close_link=""):
     """
-    Seitenleiste rechts. Mit aktion steht der Inhalt in einem Formular, Speichern schickt es ab.
-    fuss: eigene Knöpfe statt Abbrechen und Speichern. zu_link: wohin Schließen ohne Skript führt.
+    Side drawer on the right. With action the content is in a form, Save submits it. footer: own buttons instead of
+    Cancel and Save. to_link: where Close leads without script.
     """
     close_text = tr("Close")
     closing = (f"<a class='ibtn without' href='{e(close_link)}' data-drawer-close aria-label='{close_text}'>{li('x')}</a>" if close_link else
@@ -85,7 +85,7 @@ def tray(sid, ic, title, content, opened=False, action="/settings", fields=None,
 
 
 def page_tabs(path, active, items):
-    """Reiter oben unter dem Titel, jeder mit eigener Adresse (?view=…), ohne Sprungmarke. liste: [(Wert, Text)]."""
+    """Tabs at the top below the title, each with its own address (?view=…), without anchor. items: [(value, text)]."""
     if not items:
         return ""
     left = "".join(f"<a href='{path}{'?view=' + w if w else ''}'{' aria-current=page' if w == active else ''}>{e(t)}</a>"

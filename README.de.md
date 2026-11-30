@@ -64,8 +64,13 @@ eine, steht im Dashboard und in der Konsole, wie es für deine Installation geht
 - **Python:** `git pull`, dann neu starten
 
 Vor dem ersten Start einer neuen Version kopiert der Bot `manage.json` und `data.json` in den Ordner
-`sicherungen` (die 5 neuesten bleiben). Einstellungen, Konten, Online-Zeiten und Ränge sind nie im Repo, ein Update
+`backups` (die 5 neuesten bleiben). Einstellungen, Konten, Online-Zeiten und Ränge sind nie im Repo, ein Update
 fasst sie nicht an.
+
+Version 1.0.1 nutzt englische Namen in `manage.json` und `data.json` und für die Dateien im Datenordner. Beim
+ersten Start stellt der Bot ältere deutsche Namen selbst um (nach der Sicherung), Online-Zeiten, Ränge und Konten
+bleiben. Pterodactyl-Eggs, die vor 1.0.1 importiert wurden, kopieren einen Ordner, den es nicht mehr gibt: das Egg
+aus `install/pterodactyl` neu importieren.
 
 ## Deine Daten
 

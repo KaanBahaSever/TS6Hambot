@@ -1,7 +1,7 @@
 """
-Verwaltung → Sicherheit, Konten, Verbindung und Mein Konto im Aufbau des Klickdummys v7:
-Karten zeigen den Stand, Bearbeiten öffnet die Seitenleiste, Anlegen und Bestätigen ein Dialog in der Mitte.
-Gespeichert wird über die bisherigen Wege (/settings, /accounts, /game-servers, /account, /color).
+Admin → Security, Accounts, Connection and My account in the layout of click dummy v7: cards show the state, Edit opens
+the side drawer, Create and Confirm a dialog in the middle. Saved via the existing routes (/settings, /accounts,
+/game-servers, /account, /color).
 """
 
 import time
@@ -18,7 +18,7 @@ from ..i18n import tr
 
 
 def dialog(did, title, text, content, button, action, fields, red=False, instant=False):
-    """Dialog in der Mitte zum Anlegen oder Bestätigen. sofort: geht beim Laden der Seite auf."""
+    """Dialog in the middle for creating or confirming. instant: opens when the page loads."""
     return (f"<dialog class=confirm id={did} aria-labelledby={did}-t{' data-instant' if instant else ''}>"
             f"<form method=post action='{action}'>{hidden(**fields)}<div class=b-content><h2 id={did}-t>{title}</h2>"
             f"{f'<p>{text}</p>' if text else ''}{content}</div><div class=b-footer><button type=button class='btn quiet' "
@@ -27,15 +27,15 @@ def dialog(did, title, text, content, button, action, fields, red=False, instant
 
 
 def menu(name, records):
-    """⋮ mit Einträgen (fertiges HTML: Knöpfe, Links oder kleine Formulare)."""
+    """⋮ with entries (finished HTML: buttons, links or small forms)."""
     return (f"<details class='k-menu menu'><summary class='ibtn without' aria-label='{tr('More about {name}', name=e(name))}'>{li('dots')}</summary>"
             f"<div class=k-pop>{''.join(records)}</div></details>")
 
 
 class AdminPages:
-    """Teil der Klasse Webseite (web/server.py). Steht vor den älteren Klassen und ersetzt deren Seiten."""
+    """Part of the Website class (web/server.py). Comes before the older classes and replaces their pages."""
 
-    # --- Sicherheit: die Falle als Karte, Einstellen in der Seitenleiste ---
+    # --- Security: the trap as a card, configure in the side drawer ---
 
     def security_page(self, d):
         bot = self.bot
@@ -79,7 +79,7 @@ class AdminPages:
                     message=k.get("message") or "", before=self.bot.bait_before() or "", **({"active": "on"} if active else {}))
 
     def bait_form(self):
-        """Die Karte der Falle: Schalter, Stand, zuletzt erwischt. Einstellen öffnet die Seitenleiste."""
+        """The card of the trap: switch, state, last caught. Configure opens the side drawer."""
         bot = self.bot
         k = bot.s["security"]["bait"]
         job = bot.bait_job
@@ -133,7 +133,7 @@ class AdminPages:
             fields["active"] = "on"
         return tray("sl-trap", li("target"), tr("Trap"), content, opened, fields=fields, close_link="/security")
 
-    # --- Konten: Karten, „+ Konto“ als Dialog, Bearbeiten in der Seitenleiste ---
+    # --- Accounts: cards, “+ Account” as a dialog, edit in the side drawer ---
 
     def accounts_page(self, session):
         is_open = open_param(self.path)
@@ -196,7 +196,7 @@ class AdminPages:
         return tray(sid, avatar(name), name, content, opened, action="/accounts", fields={"name": name}, footer=footer,
                          close_link="/accounts")
 
-    # --- Verbindung: TS-Server als Karte (Ändern in der Seitenleiste), Name des Bots, Panels ---
+    # --- Connection: TS server as a card (change in the side drawer), name of the bot, panels ---
 
     def connection_page(self, d):
         s, v = self.bot.s, self.bot.connection
@@ -233,7 +233,7 @@ class AdminPages:
                 f"<div class='stack fill'>{self.bot_name_card()}{self.panels_card()}</div></div>"
                 f"{self.ts_drawer(is_open == 'sl-ts')}{''.join(self.panel_drawers(is_open))}{self.update_drawer(is_open == 'sl-update')}")
 
-    # --- Version und Hinweis auf neue Versionen (hambot/update.py) ---
+    # --- Version and notice about new versions (hambot/update.py) ---
 
     def version_card(self):
         u = self.bot.s["update"]
@@ -297,7 +297,7 @@ class AdminPages:
                          close_link="/connection")
 
     def update_band(self):
-        """Oben im Dashboard, nur für den Admin: Eine neue Version ist da (bis „Später“ für genau diese Version)."""
+        """At the top of the dashboard, admin only: a new version is out (until “Later” for exactly this version)."""
         u = self.bot.s["update"]
         new = update.STATE["new"]
         if not self.is_admin() or not u.get("check", True) or not new or u.get("later") == new:
@@ -408,7 +408,7 @@ class AdminPages:
                                      fields={"op": "change_panel", "id": p["id"]}, close_link="/connection"))
         return drawers
 
-    # --- Mein Konto ---
+    # --- My account ---
 
     def account_page(self):
         k = self.account
@@ -441,7 +441,7 @@ class AdminPages:
         return f"<div class=same2>{who}{pw}</div>{self.color_form()}{self.ts_dialoge()}"
 
     def language_rows(self):
-        """Mein Konto: eigene Sprache, für den Admin dazu die Sprache des Bots (Konsole, TeamSpeak, Anmeldeseite)."""
+        """My account: own language, for the admin also the bot's language (console, TeamSpeak, sign-in page)."""
         names = i18n.languages()
         bot = self.bot.s.get("language") or i18n.DEFAULT
 
@@ -471,20 +471,20 @@ class AdminPages:
                      f"<button type=button class=btn data-dialog=dg-ts>{tr('Link')}</button>")
 
     def ts_link_open(self):
-        """Der Code zum Verknüpfen, der gerade in dieser Sitzung wartet (oder None)."""
+        """The linking code waiting in this session right now (or None)."""
         from .accounts import SESSIONS
         token, _ = self.session()
         link = (SESSIONS.get(token) or {}).get("ts_link") if token else None
         return link if link and link["until"] > time.time() else None
 
     def ts_dialoge(self):
-        """Schritt 1: sich unter den Leuten online wählen. Schritt 2 (nach dem Schicken): Code eingeben."""
+        """Step 1: pick yourself among the people online. Step 2 (after sending): enter the code."""
         if self.account.get("ts_uid"):
             return ""
         link = self.ts_link_open()
         dialoge = ""
         if link:
-            # Gleich nach dem Schicken geht der Dialog von selbst auf, danach über „Code eingeben“.
+            # Right after sending the dialog opens by itself, later via “Enter code”.
             first = not link.get("shown")
             link["shown"] = True
             dialoge = dialog("dg-ts2", tr("Enter code"), tr("We sent “{name}” a message in TeamSpeak.", name=e(link["name"])),

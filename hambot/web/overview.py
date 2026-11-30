@@ -1,4 +1,4 @@
-"""Übersicht, Statistik und Aktivität."""
+"""Overview, statistics and activity."""
 
 import collections
 import time
@@ -9,21 +9,21 @@ from .layout import avatar, CHANNEL_ICONS, e, icon, icon_for, tile, li, MONTHS, 
 from ..i18n import mark, tr, tr_bot
 
 
-def beginnt(text, word):
-    """Ob ein Ereignis mit diesem Wort anfängt, auf Deutsch oder in der Sprache des Bots (so stehen sie im Log)."""
+def starts_with(text, word):
+    """Whether an event starts with this word, in English or in the bot's language (that is how they are in the log)."""
     return text.startswith(word) or text.startswith(tr_bot(word))
 
 
 def ends(text, sentence):
-    """Wie beginnt, für Sätze wie „{name} ist gekommen.“: verglichen wird das Ende nach dem letzten Platzhalter."""
+    """Like starts, for sentences such as “{name} has arrived.”: compares the end after the last placeholder."""
     return any(text.endswith(s.rsplit("}", 1)[-1]) for s in {sentence, tr_bot(sentence)})
 
 
 def event_kind(text):
-    """Grobe Art eines Ereignisses für den Filter unter Aktivität."""
-    if beginnt(text, mark("Website")):
+    """Rough kind of an event for the filter under Activity."""
+    if starts_with(text, mark("Website")):
         return "web"
-    if beginnt(text, "AFK"):
+    if starts_with(text, "AFK"):
         return "afk"
     if ends(text, mark("{name} joined.")) or ends(text, mark("{name} left.")):
         return "crowd"
@@ -31,7 +31,7 @@ def event_kind(text):
 
 
 class OverviewPages:
-    """Übersicht, Statistik und Aktivität. Teil der Klasse Webseite (web/server.py)."""
+    """Overview, statistics and activity. Part of the Website class (web/server.py)."""
 
     def overview(self, d):
         peak = self.peak()
@@ -82,8 +82,8 @@ class OverviewPages:
         else:
             afk_sub = tr("only when away or sound off")
         online = f"{len(humans)}<small> / {tr('{n} slots', n=slots)}</small>" if slots else str(len(humans))
-        # Die Leiste zeigt nur, wie voll der Server ist. Der Höchststand steht als Text darunter, ein Schild auf der
-        # Leiste würde ihren gefüllten Teil verdecken.
+        # The bar only shows how full the server is. The peak is the text below, a label on the bar would cover its
+        # filled part.
         drawer = dots_drawer(share)
         nested = tr("without bots · peak {peak}", peak=peak[1]) if peak else tr("People on the server, without bots")
         return "<div class='kpis u-n5'>" + "".join([
@@ -96,7 +96,7 @@ class OverviewPages:
         ]) + "</div>"
 
     def who_is_here(self, d):
-        """Nur die Channels, in denen gerade jemand ist, mit Pfad und Namen."""
+        """Only the channels where someone is right now, with path and name."""
         music_name = str(self.bot.s["music_bot"].get("name") or "").lower()
         paths = self.paths(d["channels"])
         crowd = collections.defaultdict(list)
@@ -124,8 +124,8 @@ class OverviewPages:
 
     def history_chart(self, large=False):
         """
-        Schraffierte Balken: wie viele höchstens in jeder Stunde von heute online waren. Die laufende Stunde leuchtet in
-        der Akzentfarbe, Stunden, die noch kommen, sind nur gestrichelt.
+        Hatched bars: how many were online at most in each hour of today. The current hour glows in the accent color,
+        hours still to come are only dashed.
         """
         now = time.localtime()
         hours = [None] * 24
@@ -136,7 +136,7 @@ class OverviewPages:
         if not any(n is not None for n in hours):
             return f"<div class='{css_class}'><div class=empty-chart>{tr('No data yet. The bot counts from now on.')}</div></div>"
         top = max(4, max(n or 0 for n in hours))
-        top += top % 2   # gerade Zahl, damit die Mitte eine ganze Zahl ist
+        top += top % 2   # even number, so the middle is a whole number
         bar = []
         for h, n in enumerate(hours):
             if h > now.tm_hour or n is None:
@@ -180,14 +180,14 @@ class OverviewPages:
     def event_list(self, count=None, kind=""):
         def ic_for(text):
             for key, ic in (("AFK", "afk"), ("Musikbot", "music_bot"), ("Webseite", "admin"), (mark("Welcome message"), "overview")):
-                if beginnt(text, key):
+                if starts_with(text, key):
                     return ic
             if ends(text, mark("{name} joined.")):
                 return "accounts"
             if ends(text, mark("{name} left.")):
                 return "account"
             return "game_servers"
-        # Links nur die Uhrzeit, das Datum steht im Tooltip.
+        # Only the time on the left, the date is in the tooltip.
         records = "".join(f"<li class=ev><time title='{e(t)}'>{e(t.split()[-1])}</time>{icon(ic_for(m))}<p>{e(m)}</p></li>"
                             for t, m in [x for x in EVENTS if not kind or event_kind(x[1]) == kind][:count])
         if not records:
@@ -230,8 +230,8 @@ class OverviewPages:
         return hud + chart + self.leaderboard(online, hours) + who
 
     def leaderboard(self, online, hours):
-        """Die Ränge als Leiter und wer insgesamt am längsten online war."""
-        def time_text(sec):  # ab 100 Stunden ohne Minuten, die spielen dann keine Rolle mehr
+        """The ranks as a ladder and who was online the longest overall."""
+        def time_text(sec):  # from 100 hours on without minutes, they don't matter then
             return f"{int(sec // 3600)} h" if sec >= 100 * 3600 else hours(sec)
 
         bot = self.bot
@@ -264,7 +264,7 @@ class OverviewPages:
                 proceed = (f"{self.bar(share)}<small class=muted>"
                           f"{tr('{time} more until {rank}', time=time_text(until - sec), rank=e(levels[level + 1].get('name', '')))}</small>")
             dot = f"<span class='dot good' title='{tr('online right now')}'></span>" if k in online else ""
-            # Nur der Admin: Online-Zeit dieser Person auf null (z. B. nach dem Testen)
+            # Admin only: online time of this person to zero (e.g. after testing)
             null = (f"<td class=end><details class='k-menu menu'><summary class='ibtn without' aria-label='"
                     f"{tr('More about {name}', name=e(p.get('name', '')))}'>{li('dots')}</summary><div class=k-pop><form method=post action=/settings "
                     f"data-question='{tr('Set the online time of {name} to zero? The rank is lost too.', name=e(p.get('name', '')))}'>"

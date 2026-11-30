@@ -1,19 +1,19 @@
-"""Rechte der Servergruppen und Channels: Schalter, Stufen und Leitern (Power gegen benötigte Power)."""
+"""Permissions of server groups and channels: switches, levels and ladders (power against needed power)."""
 
 from .i18n import mark
 
 
-# Gruppen mit diesem Schutz (i_group_needed_member_add_power/remove_power) kann niemand von Hand vergeben, auch kein
-# Server Admin (75). Das macht nur der Bot, dessen Web Query volle Power hat, und die Webseite über ihn.
+# Groups with this protection (i_group_needed_member_add_power/remove_power) can't be assigned by hand by anyone, not
+# even a Server Admin (75). Only the bot does that, whose Web Query has full power, and the website through it.
 PROTECTION_ONLY_BOT = 100
-# So viel „Rauswerf-Power“ bekommt der Besitzer eines eigenen Raums. Wer mehr braucht, um rausgeworfen zu werden
-# (i_client_needed_kick_from_channel_power, bei Admins normalerweise 50 oder mehr), bleibt drin.
+# This much “kick power” the owner of an own room gets. Whoever needs more to be kicked
+# (i_client_needed_kick_from_channel_power, usually 50 or more for admins) stays inside.
 ROOM_KICK_POWER = 25
-ROOM_AREA = "Eigene Räume"        # Name des Bereichs, falls die Räume einen eigenen bekommen
-OWNER_GROUP = "Raum-Besitzer"    # Channelgruppe für den Besitzer eines eigenen Raums
+ROOM_AREA = "Eigene Räume"        # name of the area, in case the rooms get their own
+OWNER_GROUP = "Raum-Besitzer"    # channel group for the owner of an own room
 
-# Was der Besitzer in seinem Raum darf (Häkchen unter Bot → Funktionen → Eigene Räume) und welche TS-Rechte dazugehören.
-# Gleiche Rechte in zwei Einträgen haben denselben Wert.
+# What the owner may do in their room (ticks under Bot → Features → Own rooms) and which TS permissions belong to it.
+# Same permissions in two entries have the same value.
 OWNER_PERMISSIONS = [
     ("rename", mark("Rename the room, change topic and description"),
      {"b_channel_modify_name": 1, "b_channel_modify_topic": 1, "b_channel_modify_description": 1, "i_channel_modify_power": 25}),
@@ -22,10 +22,10 @@ OWNER_PERMISSIONS = [
     ("kick", mark("Kick people from the room (not admins)"), {"i_client_kick_from_channel_power": ROOM_KICK_POWER}),
 ]
 
-# Rechte wie bei Discord (Seite Gruppen). Schalter: Schlüssel, Text, Bereich und die TS-Rechte, die beim Einschalten
-# gesetzt werden. Ob ein Schalter an ist, entscheidet sein erstes Recht (mindestens dieser Wert). Ausschalten nimmt
-# seine Rechte wieder heraus, außer ein anderer eingeschalteter Schalter braucht sie auch. Steht beim Wert WIE_GUEST
-# dabei, setzt Ausschalten den Wert von Guest, denn ohne das Recht ginge gar nichts mehr (z. B. niemanden sehen).
+# Permissions like on Discord (Groups page). Switches: key, text, area and the TS permissions set when turning on.
+# Whether a switch is on is decided by its first permission (at least this value). Turning off removes its permissions
+# again, unless another switch that is on needs them too. If the value has LIKE_GUEST with it, turning off sets the
+# value of Guest, because without the permission nothing would work anymore (e.g. seeing nobody).
 LIKE_GUEST = "wie Guest"
 SERVER_SWITCH = [
     ("poke", mark("Poke others and send private messages"), "crowd",
@@ -49,17 +49,17 @@ SERVER_SWITCH = [
      {"i_channel_subscribe_power": (100, LIKE_GUEST), "i_channel_description_view_power": (100, LIKE_GUEST)}),
     ("everywhere_join", mark("Gets into every channel, even with a password or when it is full"), "channels",
      {"b_channel_join_ignore_password": 1, "b_channel_join_ignore_maxclients": 1, "i_channel_join_power": (75, LIKE_GUEST)}),
-    # Wer wo hochladen darf, steht bei den Channel-Rechten (Seite Channels), siehe CHANNEL_LEITERN.
+# Who may upload where is in the channel permissions (Channels page), see CHANNEL_LADDERS.
 ]
-# Wie viel jemand hochladen darf, pro Servergruppe in MB. Leer heißt unbegrenzt (-1).
+# How much someone may upload, per server group in MB. Empty means unlimited (-1).
 FILE_LIMITS = [("i_ft_max_file_size_mb", mark("Largest file")), ("i_ft_quota_mb_upload_per_client", mark("Total upload"))]
-# Channelgruppen bekommen dieselben Schalter wie der Raum-Besitzer. Rauswerfen steht bei den Häkchen darunter.
+# Channel groups get the same switches as the room owner. Kicking is in the ticks below.
 CHANNEL_TEXTS = {"rename": mark("Rename the channel, change topic and description")}
 CHANNEL_SWITCH = [(k, CHANNEL_TEXTS.get(k, text), "channel", permissions) for k, text, permissions in OWNER_PERMISSIONS
                     if k != "kick"]
-# Wer wen verschieben, rauswerfen oder bannen darf: Bei jeder Gruppe sind die Gruppen angekreuzt, die sie trifft.
-# TeamSpeak kennt dafür nur Zahlen (A trifft B, wenn A-Power >= benötigte Power von B), die rechnet der Bot aus.
-# Schlüssel, Text, Verb für Meldungen, Power, benötigte Power, Rechte, die dazugehören, solange die Gruppe jemanden trifft.
+# Who may move, kick or ban whom: at every group the groups it hits are ticked. TeamSpeak only knows numbers for that (A
+# hits B if A's power >= needed power of B), the bot computes them. Key, text, verb for messages, power, needed power,
+# permissions that belong to it as long as the group hits someone.
 TARGET_PERMISSIONS = [
     ("move", mark("Move people"), mark("move"), "i_client_move_power", "i_client_needed_move_power", {}),
     ("kick_channel", mark("Kick from the channel"), mark("kick from the channel"), "i_client_kick_from_channel_power",
@@ -71,16 +71,16 @@ TARGET_PERMISSIONS = [
 ]
 ASSIGN_PERMISSIONS = ("i_group_needed_member_add_power", "i_group_needed_member_remove_power")
 
-# Channel-Rechte (Seite Channels): Wer in welchen Channel darf und wo hochgeladen werden darf. Auch hier vergleicht
-# TeamSpeak nur Zahlen, Power der Gruppe gegen benötigte Power des Channels. Die Häkchen aller Channels rechnet der Bot
-# wie oben in Stufen um. Schlüssel, Text, Power, benötigte Power, höchste Stufe beim Umrechnen. Beim Reinkommen bleiben
-# die Stufen bis 75, so kommt eine Gruppe mit dem Schalter „Kommt in jeden Channel“ (75) wirklich überall rein.
+# Channel permissions (Channels page): who may enter which channel and where uploading is allowed. Here too TeamSpeak
+# only compares numbers, power of the group against needed power of the channel. The bot converts the ticks of all
+# channels into levels as above. Key, text, power, needed power, highest level when converting. For joining the levels
+# go up to 75, so a group with the switch “Joins every channel” (75) really gets in everywhere.
 CHANNEL_LADDERS = [
     ("join", mark("Who may join"), "i_channel_join_power", "i_channel_needed_join_power", 75),
     ("upload", mark("Who may upload"), "i_ft_file_upload_power", "i_ft_needed_file_upload_power", 100),
 ]
-# Vorlagen zum Ausfüllen der Häkchen eines Channels: "alle", "ohne_gast" (alle außer Guest und den Rängen) oder "keine"
-# (nur wer immer darf). stumm: niemand darf reden.
+# Templates for filling in the ticks of a channel: "everyone", "without_guest" (everyone except Guest and the ranks) or
+# "none" (only who always may). silent: nobody may talk.
 CHANNEL_TEMPLATES = [
     (mark("Public"), {"join": "everyone", "upload": "none"}),
     (mark("No guests"), {"join": "without_guest", "upload": "none"}),
@@ -88,13 +88,14 @@ CHANNEL_TEMPLATES = [
     ("Upload-Channel", {"join": "everyone", "upload": "everyone"}),
     ("AFK", {"join": "everyone", "upload": "none", "silent": True}),
 ]
-# Gruppen mit so viel Power dürfen immer, ihre Häkchen sind fest (Admins). Ein Channel, der so viel braucht, ist nur für sie.
+# Groups with this much power always may, their ticks are fixed (admins). A channel that needs this much is only for
+# them.
 ALWAYS = 100
-# Benötigte Sprech-Power in Channels, in denen niemand reden soll (z. B. AFK).
+# Needed talk power in channels where nobody should talk (e.g. AFK).
 MUTED = 100
-# Spacer (Trennlinien im Channel-Baum), Vorlage „Gesperrt“: Für fast alles braucht man dort mehr Power, als jede Gruppe
-# hat, auch Admins (100). Wer nicht rein darf, kann auch niemanden hineinschieben. Umbenennen und verschieben dürfen
-# Gruppen mit dem Schalter „Fremde Channels bearbeiten“ (75) weiter, also die Admins. Recht, was es sperrt, Wert.
+# Spacers (dividers in the channel tree), template “Locked”: for almost everything there you need more power than any
+# group has, admins too (100). Whoever may not enter can't move anyone in either. Groups with the switch “Edit other
+# channels” (75), i.e. the admins, may still rename and move. Permission, what it locks, value.
 SPACER_LOCK = 1000
 SPACER_PERMISSIONS = [
     ("i_channel_needed_join_power", mark("join and drag people in"), SPACER_LOCK),
@@ -106,15 +107,15 @@ SPACER_PERMISSIONS = [
 
 
 def is_separator(name):
-    """Gruppen ohne Buchstaben und Ziffern im Namen (z. B. „━━━━━“) trennen im TS-Programm nur die Gruppenliste."""
+    """Groups without letters and digits in the name (e.g. “━━━━━”) only separate the group list in the TS program."""
     return not any(z.isalnum() for z in str(name))
 
 
 def guest_missing(guest, group):
     """
-    Die Rechte, die Guest hat und eine andere Gruppe nicht. Ohne die Rechte, die zur Gruppe selbst gehören (Icon,
-    Sortierung, wer sie vergeben darf) und ohne die, die die Seite aus den Häkchen „wen verschieben, rauswerfen,
-    bannen“ ausrechnet. Die übernimmt „Fehlende Guest-Rechte übernehmen“ nicht.
+    The permissions Guest has and another group doesn't. Without the permissions that belong to the group itself (icon,
+    sorting, who may assign it) and without those the page computes from the ticks “whom to move, kick, ban”. “Take over
+    missing Guest permissions” does not take those over.
     """
     own = {"i_icon_id", "b_group_is_permanent"} | {p for _, _, _, power, needed, _ in TARGET_PERMISSIONS for p in (power, needed)}
     return sorted(p for p, w in guest["permissions"].items() if p not in group["permissions"] and p not in own
@@ -122,7 +123,7 @@ def guest_missing(guest, group):
 
 
 def permission_value(group, perm):
-    """Wert eines Rechts einer ausgelesenen Gruppe als Zahl. 0, wenn die Gruppe es nicht setzt oder verneint."""
+    """Value of a permission of a read group as a number. 0 if the group does not set it or negates it."""
     p = group["permissions"].get(perm)
     if not p or p.get("permnegated") == "1":
         return 0
@@ -133,26 +134,28 @@ def permission_value(group, perm):
 
 
 def on_value(value):
-    """Der Wert eines Schalter-Rechts beim Einschalten (bei (Wert, WIE_GUEST) der erste Teil)."""
+    """The value of a switch permission when turning on (with (value, LIKE_GUEST) the first part)."""
     return value[0] if isinstance(value, tuple) else value
 
 
 def switch_on(group, permissions):
-    """Ein Schalter gilt als an, wenn die Gruppe sein erstes Recht mindestens mit seinem Wert hat."""
+    """A switch counts as on if the group has its first permission with at least its value."""
     perm, value = next(iter(permissions.items()))
     return permission_value(group, perm) >= on_value(value)
 
 
 class Unsuitable(Exception):
-    """Die Häkchen lassen sich nicht in TeamSpeak-Zahlen umrechnen. args: (Gruppe a, Gruppe b, Ziel nur bei a, Ziel nur bei b)."""
+    """
+    The ticks can't be converted into TeamSpeak numbers. args: (group a, group b, target only at a, target only at b).
+    """
 
 
 def compute_levels(targets, person, at_most=100):
     """
-    Rechnet aus, wer wen treffen darf (wer: Gruppe -> Menge der Ziel-Gruppen), in TeamSpeak-Zahlen um.
-    TeamSpeak vergleicht nur Power mit benötigter Power, deshalb müssen die Mengen ineinander passen: Wer mehr Gruppen
-    trifft, trifft auch alle, die ein anderer trifft. Gibt (Power je Gruppe, benötigte Power je Ziel) zurück.
-    Ziele, die niemand trifft, bekommen die höchste Stufe (höchstens 100, das schafft die Web Query des Bots noch).
+    Converts who may hit whom (who: group -> set of target groups) into TeamSpeak numbers. TeamSpeak only compares power
+    with needed power, so the sets have to nest: whoever hits more groups also hits all that another one hits. Returns
+    (power per group, needed power per target). Targets nobody hits get the highest level (at most 100, the bot's Web
+    Query still manages that).
     """
     amounts = sorted({frozenset(m) for m in person.values() if m}, key=len)
     for a, b in zip(amounts, amounts[1:]):
@@ -167,9 +170,9 @@ def compute_levels(targets, person, at_most=100):
 
 def compute_ladder(person, targets, power_is, needed_is, at_most):
     """
-    Wie stufen_rechnen, für die Channel-Rechte: wer = Gruppe -> Menge der Channels, in die sie darf. Hier reicht
-    Power >= benötigte Power (auch 0 >= 0), ein Channel, in den alle dürfen, braucht also gar nichts. Vorhandene Zahlen
-    bleiben, wo sie schon passen, damit möglichst wenig geändert wird. Gibt (Power je Gruppe, benötigte Power je Channel).
+    Like compute_levels, for the channel permissions: who = group -> set of channels it may enter. Here power >= needed
+    power is enough (also 0 >= 0), so a channel everyone may enter needs nothing at all. Existing numbers stay where
+    they already fit, so as little as possible changes. Returns (power per group, needed power per channel).
     """
     may = {z: {g for g, m in person.items() if z in m} for z in targets}
 
@@ -182,8 +185,8 @@ def compute_ladder(person, targets, power_is, needed_is, at_most):
     for z in targets:
         if may[z] == set(person):
             new_n[z] = 0
-    # Alte Zahlen zurücknehmen, wo sie zu den neuen passen: einmal erst bei den Gruppen, einmal erst bei den Channels.
-    # Dazu, wenn es geht, nur die Gruppen ändern oder nur die Channels. Davon das, was am wenigsten ändert.
+    # Take back old numbers where they fit the new ones: once first at the groups, once first at the channels. Plus, if
+    # possible, change only the groups or only the channels. Of those, whatever changes the least.
     solutions = []
     power = {}
     for g, m in person.items():
@@ -223,17 +226,17 @@ def compute_ladder(person, targets, power_is, needed_is, at_most):
 
 
 # ---------------------------------------------------------------------------------------------
-# Rangfolge: Die Servergruppen stehen in Stufen (oben stark, unten Guest). Daraus rechnet der Bot alle Zahlen: Reinkommen
-# und Hochladen gelten für eine Stufe und alles darüber, Verschieben, Werfen und Bannen nur für tiefere Stufen.
-# Gruppen, die überall hindürfen (Reinkommen ab 75), stehen fest oben und bleiben, wie sie sind.
+# Ranking: the server groups are in levels (strong on top, Guest at the bottom). From that the bot computes all numbers:
+# joining and uploading apply to a level and everything above, moving, kicking and banning only to lower levels. Groups
+# that may go everywhere (joining from 75) sit fixed on top and stay as they are.
 # ---------------------------------------------------------------------------------------------
 
-TOP_FIXED = 75          # ab dieser Reinkommen-Power steht eine Gruppe fest ganz oben (Admins, „Kommt in jeden Channel“)
-LEVELS_MAX = 70  # höchster Wert, den eine Stufe bekommt; darüber liegen nur die festen Gruppen
+TOP_FIXED = 75          # from this join power on a group sits fixed at the very top (admins, “Joins every channel”)
+LEVELS_MAX = 70  # highest value a level gets; only the fixed groups are above it
 
 
 def levels_values(count):
-    """Werte der Stufen von oben nach unten, die unterste bekommt 0. Höchstens STUFEN_HOECHSTENS, immer verschieden."""
+    """Values of the levels from top to bottom, the lowest gets 0. At most LEVELS_MAX, always different."""
     if count <= 1:
         return [0] * count
     step = max(1, min(10, LEVELS_MAX // (count - 1)))
@@ -242,11 +245,11 @@ def levels_values(count):
 
 def compute_ranking(levels, groups, channels, fixed, room=None):
     """
-    stufen: Liste von Listen mit Gruppen-Schlüsseln, oben zuerst (ohne die festen Gruppen). gruppen: Schlüssel -> Gruppe
-    (ausgelesen, mit "rechte"), auch Channelgruppen. kanaele: ausgelesene Channels. fest: Schlüssel der festen Gruppen.
-    Gibt {Schlüssel: {Recht: Wert oder None}} zurück. Was ein Channel oder eine Gruppe bisher erlaubte bzw. traf,
-    bleibt so nah wie möglich: Ein Channel gilt ab der untersten Stufe, die bisher hinein durfte (wer jetzt darüber steht,
-    darf mit). Eine Gruppe trifft ab der obersten Stufe unter ihr, die sie bisher treffen konnte.
+    levels: list of lists with group keys, top first (without the fixed groups). groups: key -> group (read, with
+    "permissions"), channel groups too. channels: read channels. fixed: keys of the fixed groups. Returns {key:
+    {permission: value or None}}. What a channel or group allowed or hit so far stays as close as possible: a channel
+    applies from the lowest level that could enter so far (whoever is above it now may come along). A group hits from
+    the highest level below it that it could hit so far.
     """
     values = levels_values(len(levels))
     level_from = {k: i for i, st in enumerate(levels) for k in st}
@@ -258,7 +261,7 @@ def compute_ranking(levels, groups, channels, fixed, room=None):
     def value(g, perm):
         return permission_value(g, perm)
 
-    # Reinkommen und Hochladen
+    # joining and uploading
     for _, _, power, needed, _ in CHANNEL_LADDERS:
         for k, i in level_from.items():
             to_set(k, power, values[i])
@@ -270,16 +273,16 @@ def compute_ranking(levels, groups, channels, fixed, room=None):
             if may:
                 to_set(channel["key"], needed, values[max(may)])
             else:
-                # Bisher nur die festen Gruppen: bleibt so, aber sicher über allen Stufen
+                # So far only the fixed groups: stays like that, but surely above all levels
                 to_set(channel["key"], needed, max(value(channel, needed), (values[0] if values else 0) + 1))
 
-    # Verschieben, Rauswerfen, Bannen
+    # moving, kicking, banning
     for _, _, _, power, needed, _ in TARGET_PERMISSIONS:
         for k, i in level_from.items():
             to_set(k, needed, values[i])
         for k in fixed:
             if value(groups[k], needed) < TOP_FIXED:
-                to_set(k, needed, TOP_FIXED)   # feste Gruppen trifft keine Stufe
+                to_set(k, needed, TOP_FIXED)   # no level hits fixed groups
         for k, g in groups.items():
             if k in fixed or g.get("protected"):
                 continue
@@ -291,8 +294,8 @@ def compute_ranking(levels, groups, channels, fixed, room=None):
             if g["kind"] == "Channel" and not p:
                 continue
             to_set(k, power, max(values[min(traf)], 1) if traf else 0)
-    # Der Besitzer eines eigenen Raums (Channelgruppe) wirft alle, die selbst niemanden aus Channels werfen dürfen:
-    # die unteren Stufen, in denen keine Gruppe Rauswerf-Power hat.
+    # The owner of an own room (channel group) kicks everyone who may not kick anyone out of channels themselves: the
+    # lower levels in which no group has kick power.
     if room and room in groups:
         power = "i_client_kick_from_channel_power"
         def kick(k):
@@ -308,9 +311,9 @@ def compute_ranking(levels, groups, channels, fixed, room=None):
 
 def check_ranking(levels, wanted, groups, channels, fixed):
     """
-    Prüft ein Ergebnis von rangfolge_rechnen und gibt eine Liste von Fehlern zurück (leer = alles gut):
-    Werte fallen von oben nach unten, keine Stufe trifft die eigene oder eine höhere oder eine feste Gruppe, und jeder
-    Channel lässt genau eine Stufe und alles darüber hinein.
+    Checks a result of compute_ranking and returns a list of errors (empty = all fine): values fall from top to bottom,
+    no level hits its own or a higher or a fixed group, and every channel lets in exactly one level and everything
+    above.
     """
     error = []
 
@@ -324,14 +327,14 @@ def check_ranking(levels, wanted, groups, channels, fixed):
         for channel in channels:
             join = sorted(level_from[k] for k in level_from if w(k, power) >= w(channel["key"], needed))
             if join and set(join) != set(range(max(join) + 1)):
-                error.append(f"{channel['name']}: keine Leiter bei {power}")
+                error.append(f"{channel['name']}: no ladder at {power}")
     for _, _, _, power, needed, _ in TARGET_PERMISSIONS:
         for k, i in level_from.items():
             p = w(k, power)
             for z, j in level_from.items():
                 if p > 0 and p >= w(z, needed) and j <= i:
-                    error.append(f"{groups[k]['name']} trifft {groups[z]['name']} ({power}), steht aber nicht darunter")
+                    error.append(f"{groups[k]['name']} hits {groups[z]['name']} ({power}) but is not below it")
             for z in fixed:
                 if p > 0 and p >= w(z, needed):
-                    error.append(f"{groups[k]['name']} trifft die feste Gruppe {groups[z]['name']} ({power})")
+                    error.append(f"{groups[k]['name']} hits the fixed group {groups[z]['name']} ({power})")
     return error

@@ -1,9 +1,9 @@
 """
-Einrichtung in 5 Schritten (Klickdummy, abgenommen): Willkommen (Sprache, Passwort), TS-Server vorbereiten (wo läuft
-er, Zertifikat), Verbinden (Adresse, Port, API-Key, Fingerabdruck bestätigen), Funktionen, Fertig.
+Setup in 5 steps (click dummy, approved): welcome (language, password), prepare the TS server (where does it run,
+certificate), connect (address, port, API key, confirm fingerprint), features, done.
 
-Der Stand steht in manage.json unter „einrichtung“: "start" (neu installiert), "verbinden", "funktionen", "fertig",
-leer = eingerichtet. Alte Installationen ohne den Eintrag sehen die Einrichtung nur, wenn Adresse oder API-Key fehlen.
+The state is in manage.json under “setup”: "start" (freshly installed), "connect", "features", "done", empty = set up.
+Old installations without the entry only see the setup when address or API key are missing.
 """
 
 import os
@@ -36,10 +36,10 @@ def cert_folder():
 
 
 class SetupPages:
-    """Teil der Klasse Webseite (web/server.py)."""
+    """Part of the Website class (web/server.py)."""
 
     def setup_step(self):
-        """Welcher Schritt gerade dran ist, oder None (eingerichtet)."""
+        """Which step is due now, or None (set up)."""
         s = self.bot.s
         snapshot = str(s.get("setup") or "")
         missing = not str(s.get("api_key") or "").strip() or not str(s.get("ts_address") or "").strip()
@@ -56,7 +56,7 @@ class SetupPages:
             place = "docker" if os.environ.get("HAMBOT_DOCKER") else "same"
         return place
 
-    # --- Seite ---
+    # --- Page ---
 
     def setup_page(self, step, notice, session):
         items = "".join(f"<li class='{'on' if i == step else 'done' if i < step else ''}'"
@@ -270,10 +270,10 @@ class SetupPages:
                 f"<button class='btn primary'>{tr('Go to dashboard')}{li('right')}</button></form>")
         return tr("Done, the bot is running"), tr("Everything important is set up. Here is what you can do next."), content, footer
 
-    # --- Formulare ---
+    # --- Forms ---
 
     def change_setup(self, form, raw, data):
-        """POST /einrichtung. Gibt die Meldung zurück, danach geht es zurück auf /."""
+        """POST /setup. Returns the message, then it goes back to /."""
         s = self.bot.s
         step = self.setup_step()
         if step is None:
@@ -336,7 +336,7 @@ class SetupPages:
                                   "(step 2)?",
                                   target=f"{ip}:{port}")
                     return tr("Port {port} does not answer. Is the TS server running and the Web Query on (step 2)?", port=port)
-                # Der Key bleibt nur im Speicher dieser Sitzung, bis der Fingerabdruck bestätigt ist.
+                # The key stays only in the memory of this session until the fingerprint is confirmed.
                 data["setup_fp"] = {"address": address, "port": port, "key": key, "fp": fp, "until": time.time() + 600}
                 return ""
             if op == "fp_no":
@@ -349,7 +349,7 @@ class SetupPages:
                     return tr("That took too long. Please check again.")
                 raw_ts = {"part": ["ts_server"], "address": [is_open["address"]], "port": [is_open["port"]], "kind": ["https"],
                           "fingerprint": [fingerprint_normal(is_open["fp"])], "api_key": [is_open["key"]]}
-                self.setup_free = True   # in der Einrichtung fragt die Seite nicht nochmal nach dem Passwort
+                self.setup_free = True   # during setup the page does not ask for the password again
                 try:
                     text = self.store_settings(raw_ts)
                 finally:

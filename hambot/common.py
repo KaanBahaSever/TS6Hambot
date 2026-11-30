@@ -1,4 +1,4 @@
-"""Einstellungen (manage.json), gespeicherte Daten (data.json), Zeiten und die Konsolen-Ausgabe."""
+"""Settings (manage.json), stored data (data.json), times and the console output."""
 
 import collections
 import copy
@@ -15,41 +15,41 @@ from .migrate import DATA_USER_KEYED, migrate
 
 VERSION = "1.0.1 (Beta)"
 
-# Frühere deutsche Namen der Umgebungsvariablen gelten weiter.
+# Earlier German names of the environment variables still work.
 for _old, _new in (("HAMBOT_DATEN", "HAMBOT_DATA"), ("HAMBOT_TS_ADRESSE", "HAMBOT_TS_ADDRESS"),
                    ("HAMBOT_TS_ZERTIFIKAT", "HAMBOT_TS_CERT"), ("HAMBOT_ADRESSE", "HAMBOT_ADDRESS")):
     if os.environ.get(_old) and not os.environ.get(_new):
         os.environ[_new] = os.environ[_old]
 
-# Der Ordner mit start.py. Einstellungen, Daten und Zertifikate liegen im Datenordner: normalerweise derselbe, in Docker
-# ein eigener Ordner (HAMBOT_DATA), damit beim Aktualisieren des Bots nichts verloren geht.
+# The folder with start.py. Settings, data and certificates are in the data folder: usually the same one, in Docker an
+# own folder (HAMBOT_DATA), so nothing gets lost when updating the bot.
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_FOLDER = os.path.abspath(os.environ.get("HAMBOT_DATA") or BASE)
 SETTINGS_FILE = os.path.join(DATA_FOLDER, "manage.json")
 DATA_FILE = os.path.join(DATA_FOLDER, "data.json")
 
-CYCLE_SECONDS = 5         # so oft macht der Bot seine ganze Runde (AFK, Ränge, Statistik, ...)
-SHORT_SECONDS = 1          # so oft schaut er nach, ob jemand im Knopf-Channel oder einem Steuer-Channel ist
-STATUS_SECONDS = 60       # so oft werden die Spieleserver abgefragt
-WAIT_STATUS_SECONDS = 15  # ... und so oft, solange jemand auf einen Start wartet
-SEARCH_SECONDS = 600      # frühestens nach so langer Zeit einen Spieleserver erneut im internen Netz suchen
-GROUPS_SECONDS = 300     # so oft wird die Liste der Servergruppen neu geholt
-WAIT_WITHOUT_SERVER = 60    # Pause, wenn der TS-Server nicht erreichbar ist
-SAVE_SECONDS = 60    # so oft werden die Online-Zeiten in data.json gesichert
+CYCLE_SECONDS = 5         # this often the bot does its whole cycle (AFK, ranks, statistics, ...)
+SHORT_SECONDS = 1          # this often it checks whether someone is in the button channel or a control channel
+STATUS_SECONDS = 60       # this often the game servers are queried
+WAIT_STATUS_SECONDS = 15  # ... and this often while someone waits for a start
+SEARCH_SECONDS = 600      # search a game server in the internal network again at the earliest after this long
+GROUPS_SECONDS = 300     # this often the list of server groups is fetched again
+WAIT_WITHOUT_SERVER = 60    # pause when the TS server can't be reached
+SAVE_SECONDS = 60    # this often the online times are saved to data.json
 
 
-# Ein frischer Start ist leer: keine Adressen, Namen oder Channels von irgendeinem Server, und alles, was erst
-# eingerichtet werden muss, ist aus. Eingestellt wird im Dashboard unter Bot und Verwaltung.
+# A fresh start is empty: no addresses, names or channels of any server, and everything that has to be set up first is
+# off. Settings are made in the dashboard under Bot and Admin.
 DEFAULT_SETTINGS = {
     "_hint": "Guide: README.md. Minutes set to 0 = this rule is off.",
     "ts_address": "",
     "webquery_port": 10080,
-    "webquery_https": True,          # Web Query verschlüsselt; der TS-Server braucht dafür "webquery_https": true
-    "webquery_fingerprint": "",    # SHA-256 des Zertifikats der Web Query, steht in der Konsole des TS-Servers
+    "webquery_https": True,          # Web Query encrypted; the TS server needs "webquery_https": true for that
+    "webquery_fingerprint": "",    # SHA-256 of the Web Query certificate, shown in the console of the TS server
     "api_key": "",
     "server_id": 1,
     "bot_group": "Bot",
-    "bot_name": "",           # Anzeigename der Web Query im Chat statt „serveradmin“, leer = so lassen
+    "bot_name": "",           # display name of the Web Query in the chat instead of “serveradmin”, empty = leave as is
     "timezone": "Europe/Berlin",
     "afk": {
         "active": False,
@@ -77,19 +77,19 @@ DEFAULT_SETTINGS = {
         "active": False,
         "text": mark("Hi {name}, welcome to our TeamSpeak! 👋"),
     },
-    # Panels, über die der Bot Spieleserver startet und stoppt: Kinetic und eigene mit Pterodactyl oder Pelican
-    # (dieselbe Schnittstelle). Je {"id", "name", "api_url", "api_key"}. Der Schlüssel fängt mit ptlc_ an.
+    # Panels the bot starts and stops game servers through: Kinetic and own ones with Pterodactyl or Pelican (same
+    # interface). Each {"id", "name", "api_url", "api_key"}. The key starts with ptlc_.
     "panels": [],
-    # Je Spieleserver: name, spiel (steam, minecraft, anderes), adresse (IP:Query-Port), steuerung (panel, skript,
-    # status), bei panel: panel (ID aus panels) und panel_server_id, bei skript: skript_url und skript_key.
-    # start_alle: jeder darf per TeamSpeak starten, sonst nur erlaubte_gruppen (leer = niemand).
+    # Per game server: name, game (steam, minecraft, other), address (IP:query port), control (panel, script, status),
+    # with panel: panel (ID from panels) and panel_server_id, with script: script_url and script_key. start_all: anyone
+    # may start via TeamSpeak, otherwise only allowed_groups (empty = nobody).
     "game_servers": [],
     "ranks": {
         "active": False,
         "afk_counts": False,
         "announce": True,
         "text": mark("🎉 {name} is now {rank}! Already {hours} hours on our TeamSpeak."),
-        # sgid trägt der Bot ein, sobald er die Gruppe im TeamSpeak angelegt hat.
+        # the bot enters sgid as soon as it has created the group in TeamSpeak.
         "levels": [{"name": name, "hours": hours} for name, hours in (
             (mark("Newcomer"), 5), (mark("Regular"), 20), ("Veteran", 50), ("Elite", 100), (mark("Master"), 250),
             (mark("Grandmaster"), 500), (mark("Legend"), 1000), (mark("Myth"), 2500), (mark("Eternal"), 5000))],
@@ -101,68 +101,68 @@ DEFAULT_SETTINGS = {
         "name": mark("{name}'s room"),
         "empty_minutes": 5,
         "allowed_groups": [],
-        # Name einer Rang-Stufe: Wer sie (oder eine höhere) hat, darf sich auch ohne angehakte Gruppe einen Raum machen.
+        # Name of a rank level: whoever has it (or a higher one) may make a room even without a ticked group.
         "min_rank": "",
         "owner_may": ["rename", "password", "kick"],
     },
-    # Was der Bot neuen Channels (auch eigenen Räumen) einmal einstellt: "alle" oder "admins" (nur wer immer darf).
+    # What the bot sets once for new channels (own rooms too): "everyone" or "admins" (only who always may).
     "new_channels": {
         "active": False,
         "join": "everyone",
         "upload": "admins",
     },
-    # Twitch-Live-Meldungen. Client-ID und Secret kommen von https://dev.twitch.tv/console (Anwendung anlegen, beide Werte hier eintragen).
+    # Twitch live announcements. Client ID and secret come from https://dev.twitch.tv/console (create an application,
+    # enter both values here).
     "twitch": {
         "active": False,
         "client_id": "",
         "client_secret": "",
         "streamer": [],
-        # "channel": in den Chat von "channel", "meiste": wo die meisten Leute sind. Server-Chat gibt es nicht mehr:
-        # Den zeigt der TeamSpeak-6-Client nicht an.
+        # "channel": into the chat of "channel", "most": where most people are. There is no server chat anymore: the
+        # TeamSpeak 6 client does not show it.
         "target": "channel",
         "channel": "",
-        "most_without_afk": True,   # bei "meiste": den AFK-Channel nicht mitzählen
-        "most_exemptions": [],    # bei "meiste": diese Channels auch nicht
-        "fallback": "channel",       # bei "meiste", wenn niemand da ist: "channel" (wenn eingetragen) oder "nichts"
-        "name": "",            # eigener Absendername nur für Twitch-Meldungen, leer = bot_name
+        "most_without_afk": True,   # with "most": don't count the AFK channel
+        "most_exemptions": [],    # with "most": these channels neither
+        "fallback": "channel",       # with "most", when nobody is there: "channel" (if entered) or "nothing"
+        "name": "",            # own sender name only for Twitch announcements, empty = bot_name
         "interval": 90,
         "text": mark("🔴 {name} is live on Twitch now: {title} ({game}) – {link}"),
     },
-    # Hinweis auf neue Versionen (hambot/update.py): einmal am Tag bei GitHub nachsehen. spaeter: diese Version nicht
-    # mehr oben im Dashboard zeigen (der Admin hat „Später“ gedrückt), bei der nächsten kommt der Hinweis wieder.
+    # Notice about new versions (hambot/update.py): check GitHub once a day. later: don't show this version at the top
+    # of the dashboard anymore (the admin pressed “Later”), with the next one the notice comes back.
     "update": {
         "check": True,
         "later": "",
     },
     "security": {
-        # Servergruppen (IDs), die im TS-Programm niemand vergeben kann, nur das Admin-Konto auf der Webseite
-        # (Gruppen → Wer darf diese Gruppe vergeben → „Nur über diese Webseite“). Der Bot hält die Liste beim
-        # Rechte-Laden aktuell.
+        # Server groups (IDs) that nobody can assign in the TS program, only the admin account on the website (Groups →
+        # Who may assign this group → “Only via this website”). The bot keeps the list current when loading permissions.
         "only_website": [],
-        # „Passwort vergessen“ darf einen Code per TS-Nachricht an die verknüpfte Identität schicken.
+        # “Forgot password” may send a code via TS message to the linked identity.
         "ts_reset": True,
-        # Die Falle: Gruppe ohne Rechte, die jeder vergeben kann. Wer sie vergibt, fliegt, wer sie bekommt, verliert
-        # sie nur wieder (koeder.py).
+        # The trap: group without permissions that anyone can assign. Whoever assigns it gets kicked, whoever receives
+        # it only loses it again (trap.py).
         "bait": {
             "active": False,
             "name": "Admin",
-            "reason": mark("Handing out admin? Nice try 😄"),   # Kick-Grund für den Vergeber (höchstens 40 Zeichen)
-            "message": mark("Someone tried to make you admin 😄"),  # privat an den, der sie bekam; leer = keine
+            "reason": mark("Handing out admin? Nice try 😄"),   # kick reason for the assigner (at most 40 characters)
+            "message": mark("Someone tried to make you admin 😄"),  # private to whoever received it; empty = none
             "sgid": 0,
         },
     },
     "website": {
         "active": True,
         "https": True,
-        "port": 8443,        # HAMBOT_PORT oder SERVER_PORT (Pterodactyl) gehen vor
-        "address": "",       # Domain des Dashboards, z. B. bot.example.org (nur für die Anzeige in der Konsole)
+        "port": 8443,        # HAMBOT_PORT or SERVER_PORT (Pterodactyl) come first
+        "address": "",       # domain of the dashboard, e.g. bot.example.org (only for the display in the console)
         "admin_name": "admin",
         "password": "",
         "accounts": [],
     },
 }
 
-# Die letzten Aktionen des Bots und wer kam und ging, für die Webseite.
+# The bot's last actions and who came and went, for the website.
 EVENTS = collections.deque(maxlen=200)
 
 
@@ -171,7 +171,7 @@ def log(msg):
 
 
 def console(text=""):
-    """Zeilen ohne Uhrzeit, für den Block beim Start."""
+    """Lines without time, for the block at the start."""
     print(text, flush=True)
 
 
@@ -182,12 +182,12 @@ def event(msg, console=True):
 
 
 # ---------------------------------------------------------------------------------------------
-# Einstellungen
+# Settings
 # ---------------------------------------------------------------------------------------------
 
 def merge(defaults, values):
-    """Ergänzt fehlende Einträge (auch in Unterabschnitten) aus den Standardwerten."""
-    # Kopien, sonst teilen sich Einstellungen und Standardwerte dieselben Listen (z. B. die Rang-Stufen)
+    """Adds missing entries (also in subsections) from the defaults."""
+    # copies, otherwise settings and defaults share the same lists (e.g. the rank levels)
     result = {key: merge(value, {}) if isinstance(value, dict) else copy.deepcopy(value) for key, value in defaults.items()}
     for key, value in values.items():
         if isinstance(value, dict) and isinstance(defaults.get(key), dict):
@@ -198,10 +198,10 @@ def merge(defaults, values):
 
 
 def only_for_me(path, mode="w"):
-    """Öffnet eine Datei zum Schreiben, die nur der eigene Benutzer lesen darf (0600): API-Keys, Konten, Zeiten."""
+    """Opens a file for writing that only the own user may read (0600): API keys, accounts, times."""
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
-        os.chmod(path, 0o600)   # auch bei einer schon vorhandenen Datei
+        os.chmod(path, 0o600)   # also for an existing file
     except OSError:
         pass
     return os.fdopen(fd, mode) if "b" in mode else os.fdopen(fd, mode, encoding="utf-8")
@@ -218,9 +218,9 @@ BACKUPS_MAX = 5
 
 def backup_on_new_version(values):
     """
-    Läuft zum ersten Mal eine andere Version als beim letzten Start, legt der Bot vorher eine Kopie von manage.json
-    und data.json (Online-Zeiten, Ränge) in den Ordner backups. Die 5 neuesten bleiben. So lässt sich nach einem
-    Update alles zurückholen, falls etwas nicht passt. Die Kopien sind nur für den eigenen Benutzer lesbar.
+    When a different version runs than at the last start, the bot first puts a copy of manage.json and data.json (online
+    times, ranks) into the folder backups. The 5 newest stay. That way everything can be brought back after an update if
+    something doesn't fit. The copies are readable only by the own user.
     """
     previous = str(values.get("last_version") or values.get("version_zuletzt") or "")
     if previous == VERSION or not os.path.exists(SETTINGS_FILE):
@@ -243,14 +243,14 @@ def backup_on_new_version(values):
         log(tr_bot("Backup before the update failed: {error}", error=err))
 
 
-# Frühere deutsche Dateinamen im Datenordner -> neue Namen (beim Start einmal umbenannt)
+# earlier German file names in the data folder -> new names (renamed once at start)
 OLD_NAMES = [("daten.json", "data.json"), ("daten.json.kaputt", "data.json.broken"), ("einmal_code.json", "one_time_code.json"),
               ("webseite_zertifikat.pem", "web_cert.pem"), ("webseite_schluessel.pem", "web_key.pem"),
               ("sicherungen", "backups"), ("ts-zertifikat", "ts-cert")]
 
 
 def migrate_old_names():
-    """Benennt Dateien mit früheren deutschen Namen um, solange es die neuen noch nicht gibt. Inhalt bleibt gleich."""
+    """Renames files with earlier German names, as long as the new ones don't exist yet. The content stays the same."""
     for old, new in OLD_NAMES:
         a, n = os.path.join(DATA_FOLDER, old), os.path.join(DATA_FOLDER, new)
         if os.path.exists(a) and not os.path.exists(n):
@@ -275,15 +275,15 @@ def load_settings():
     settings = merge(DEFAULT_SETTINGS, values)
     settings["last_version"] = VERSION
     if values and (values.get("last_version") != VERSION or migrated):
-        save_settings(settings)   # sonst sichert der Bot bei jedem Start erneut
-    # Für die erste Anmeldung gibt es einen Einmal-Code in der Konsole (starten.py), kein Passwort in manage.json.
-    # Ein altes Start-Passwort aus früheren Versionen gilt weiter, bis sich jemand damit anmeldet.
+        save_settings(settings)   # otherwise the bot backs up again at every start
+    # For the first sign-in there is a one-time code in the console (startup.py), no password in manage.json. An old
+    # start password from earlier versions still works until someone signs in with it.
     new = not os.path.exists(SETTINGS_FILE)
     if new:
         os.makedirs(DATA_FOLDER, exist_ok=True)
         save_settings(settings)
-    # Sprache des Bots (Konsole, TeamSpeak, Anmeldeseite). Alte Installationen (schon mit Konto) bleiben auf Deutsch,
-    # neue starten auf Englisch.
+    # Language of the bot (console, TeamSpeak, sign-in page). Old installations (already with an account) stay in
+    # German, new ones start in English.
     if not i18n.is_valid(settings.get("language") or ""):
         settings["language"] = "de" if settings["website"].get("accounts") else i18n.DEFAULT
     i18n.set_global(settings["language"])
@@ -292,15 +292,15 @@ def load_settings():
         save_settings(settings)
     migrate_twitch(settings)
     migrate_games(settings)
-    # Die Ränge zählen von unten nach oben, das Icon richtet sich nach der Position.
+    # The ranks count from bottom to top, the icon follows the position.
     settings["ranks"]["levels"].sort(key=lambda st: minutes(st.get("hours")))
     return settings
 
 
 def translate_default_texts(settings, code):
     """
-    Setzt die mitgelieferten Texte (AFK-Nachricht, Begrüßung, Ränge, Räume, Twitch) in die Sprache code, solange sie
-    noch unverändert sind. Für eine neue Installation und für die Wahl der Sprache in der Einrichtung.
+    Sets the shipped texts (AFK message, welcome, ranks, rooms, Twitch, trap) to the language code, as long as they are
+    still unchanged. For a new installation and for choosing the language in the setup.
     """
     def swap(part, key, default):
         now = str(part.get(key) or "")
@@ -317,7 +317,7 @@ def translate_default_texts(settings, code):
     bait = settings["security"]["bait"]
     swap(bait, "reason", d["security"]["bait"]["reason"])
     swap(bait, "message", d["security"]["bait"]["message"])
-    # Rangnamen nur, solange es die Gruppen im TeamSpeak noch nicht gibt
+    # rank names only as long as the groups don't exist in TeamSpeak yet
     levels = settings["ranks"].get("levels") or []
     if not any(st.get("sgid") for st in levels):
         for st, std in zip(levels, d["ranks"]["levels"]):
@@ -326,8 +326,8 @@ def translate_default_texts(settings, code):
 
 def migrate_twitch(settings):
     """
-    Ältere Einstellungen mit Server-Chat (ziel bzw. ersatz "server") auf Channels umstellen: Den Server-Chat zeigt der
-    TeamSpeak-6-Client nicht an. Mit festem Channel bleibt es bei dem, sonst „meiste Leute“.
+    Migrate older settings with server chat (target or fallback "server") to channels: the TeamSpeak 6 client does not
+    show the server chat. With a fixed channel it stays that one, otherwise “most people”.
     """
     t = settings["twitch"]
     changed = False
@@ -347,9 +347,9 @@ def migrate_twitch(settings):
 
 def migrate_games(settings):
     """
-    Ältere Einstellungen umstellen: Der eine Kinetic-Zugang ("kinetic") wird das Panel "kinetic", Spieleserver mit
-    kinetic_server_id werden über dieses Panel gesteuert, die ohne zeigen nur den Status. Früher hieß „keine Gruppe
-    angehakt“, dass jeder starten darf. Das steht jetzt ausdrücklich in start_alle, damit niemand ausgesperrt wird.
+    Migrate older settings: the single Kinetic access ("kinetic") becomes the panel "kinetic", game servers with
+    kinetic_server_id are controlled via this panel, those without only show the status. Earlier “no group ticked” meant
+    anyone may start. That is now stated explicitly in start_all, so nobody gets locked out.
     """
     changed = False
     k = settings.pop("kinetic", None)
@@ -377,7 +377,7 @@ def migrate_games(settings):
 
 
 def load_data():
-    """Was sich der Bot über Neustarts hinweg merkt: Online-Zeit pro Person und die offenen eigenen Räume."""
+    """What the bot remembers across restarts: online time per person and the open own rooms."""
     data = {}
     try:
         with open(DATA_FILE, encoding="utf-8") as f:
@@ -391,22 +391,22 @@ def load_data():
             os.replace(DATA_FILE, DATA_FILE + ".broken")
         except OSError:
             pass
-    # data.json from before 1.0.1 has German names ("zeiten", "sekunden" …): rename them before anything else,
-    # otherwise the online times would look empty
+    # data.json from before 1.0.1 has German names ("zeiten", "sekunden" …): rename them before anything else, otherwise
+    # the online times would look empty
     migrated = migrate(data, DATA_USER_KEYED)
     if migrated:
         save_data(data)
         log(tr_bot("data.json: switched {n} old names to the new English ones, online times kept.", n=migrated))
     data.setdefault("since", time.time())
-    data.setdefault("times", {})   # cldbid -> {"name", "sekunden", "zuletzt", "rang"}
-    data.setdefault("rooms", {})   # Channel-ID -> {"besitzer" (cldbid), "name", "titel", "seit"}
-    data.setdefault("twitch", {})   # Twitch-Login -> {"gemeldet" (Stream-ID), "offline_seit", "name", "titel", ...}
+    data.setdefault("times", {})   # cldbid -> {"name", "seconds", "last_seen", "rank"}
+    data.setdefault("rooms", {})   # channel ID -> {"owner" (cldbid), "name", "title", "since"}
+    data.setdefault("twitch", {})   # Twitch login -> {"reported" (stream ID), "offline_since", "name", "title", ...}
     return data
 
 
 def save_data(data):
-    # Erst in eine neue Datei, dann umbenennen: Bricht der Bot mittendrin ab, bleibt die alte heil.
-    new = DATA_FILE + ".neu"
+    # First into a new file, then rename: if the bot stops halfway, the old one stays intact.
+    new = DATA_FILE + ".new"
     with only_for_me(new) as f:
         json.dump(data, f, ensure_ascii=False)
     os.replace(new, DATA_FILE)
@@ -414,13 +414,13 @@ def save_data(data):
 
 def set_timezone(name):
     """
-    Kinetic-Container laufen in UTC. Damit die Uhrzeiten im Log und der Tageswechsel der Statistik stimmen,
-    setzt der Bot die Zeitzone selbst (geht nur unter Linux, unter Windows bleibt es bei der Zeit des PCs).
+    Kinetic containers run in UTC. So that times in the log and the day change of the statistics are right, the bot sets
+    the time zone itself (only works on Linux, on Windows the PC's time stays).
     """
     name = str(name or "").strip()
     if not name or not hasattr(time, "tzset"):
         return
-    # Fehlen im Container die Zeitzonen-Dateien, geht die Regel für Deutschland (mit Sommerzeit) auch direkt.
+    # If the container lacks the time zone files, the rule for Germany (with daylight saving time) also works directly.
     if name == "Europe/Berlin" and not os.path.exists("/usr/share/zoneinfo/Europe/Berlin"):
         name = "CET-1CEST,M3.5.0,M10.5.0/3"
     os.environ["TZ"] = name

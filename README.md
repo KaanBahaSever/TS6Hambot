@@ -65,8 +65,13 @@ you see a notice in the dashboard and the console with the steps for your instal
 - **Python:** `git pull`, then start again
 
 Before the first start of a new version the bot copies `manage.json` and `data.json` into the folder
-`sicherungen` (the 5 newest are kept). Settings, accounts, online times and ranks are never part of the repository,
+`backups` (the 5 newest are kept). Settings, accounts, online times and ranks are never part of the repository,
 so an update does not touch them.
+
+Version 1.0.1 uses English names in `manage.json` and `data.json` and for the files in the data folder. When it
+starts the first time, the bot switches older German names over by itself (after the backup), online times, ranks
+and accounts stay. Pterodactyl eggs imported before 1.0.1 copy a folder that no longer exists: import the egg from
+`install/pterodactyl` again.
 
 ## Your data
 

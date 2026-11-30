@@ -1,1 +1,1 @@
-"""Das Dashboard des Bots (Webseite mit Passwort)."""
+"""The bot's dashboard (website with password)."""

@@ -1,4 +1,4 @@
-"""Seite Gruppen: Mitglieder und Rechte der Servergruppen."""
+"""Groups page: members and permissions of the server groups."""
 
 import collections
 import json
@@ -25,7 +25,7 @@ from ..i18n import tr, tr_bot
 ONLINE_TEXT = "<span class='dot good'></span>online"
 
 class GroupsPages:
-    """Seite Gruppen: Mitglieder und Rechte der Servergruppen. Teil der Klasse Webseite (web/server.py)."""
+    """Groups page: members and permissions of the server groups. Part of the Website class (web/server.py)."""
 
     def groups_page(self, d):
         if not d:
@@ -50,15 +50,15 @@ class GroupsPages:
             sgid = g["sgid"]
             items = [m for m in d["members"].get(sgid, []) if m.get("cldbid")]
             if is_separator(g.get("name", "")) and not items:
-                continue  # Trenner aus dem TS-Programm, z. B. „━━━━━“
+                continue  # separators from the TS program, e.g. “━━━━━”
             locked = self.group_locked(sgid)
-            # Ränge und Köder vergibt nur der Bot, geschützte Gruppen nur das Admin-Konto
+            # only the bot assigns ranks and bait, protected groups only the admin account
             manage = may and not locked
             def take(m):
                 return (f"<form method=post action=/action>{hidden(op='take_group', sgid=sgid, cldbid=m['cldbid'], name=m.get('client_nickname', ''))}"
                         f"<button class=x title='{tr('Remove from the group')}' aria-label='{tr('Remove {name} from the group', name=e(m.get('client_nickname', '')))}'>"
                         f"{li('x')}</button></form>" if manage else "")
-            # Höchstens 5 Leute auf der Karte, sonst 4 und „+ N“. Alle stehen in der Seitenleiste, mit Suche.
+            # At most 5 people on the card, otherwise 4 and “+ N”. Everyone is in the side panel, with search.
             sid = f"sl-g{sgid}"
             show = items if len(items) <= 5 else items[:4]
             chips = "".join(f"<span class=chip>{e(m.get('client_nickname') or m.get('cldbid'))}{take(m)}</span>" for m in show)
@@ -96,7 +96,7 @@ class GroupsPages:
             else:
                 action = ""
             if self.is_admin() and sgid not in ranks:
-                action += (f"<a class=ibtn href='/groups?more={sgid}#mehr' title='{tr('Group settings')}' "
+                action += (f"<a class=ibtn href='/groups?more={sgid}#more' title='{tr('Group settings')}' "
                            f"aria-label='{tr('Settings of “{name}”', name=e(g.get('name', '')))}'>{li('dots')}</a>")
             if bait:
                 content = f"<p class=blank>{tr('Nobody has it. Whoever assigns it in the TS program gets kicked from the server.')}</p>"
@@ -126,10 +126,10 @@ class GroupsPages:
             panel = self.more_panel(d, more)
         return f"{legend}<div class=groups data-flip>{''.join(normal)}</div>{rank_part}{permissions}{panel}{''.join(drawers)}"
 
-    # --- „⋮“: Einstellungen einer einzelnen Gruppe (nur Admin) ---
+    # --- “⋮”: settings of a single group (admin only) ---
 
     def more_panel(self, d, sgid):
-        """Seitenpanel zum ⋮ einer Gruppe: Icon ändern oder entfernen, Sprung zu ihren Rechten."""
+        """Side panel for the ⋮ of a group: change or remove the icon, jump to its permissions."""
         g = next((g for g in d["groups"] if g["sgid"] == sgid), None)
         if g is None or not self.is_admin() or sgid in self.rank_icons():
             return ""
@@ -179,7 +179,7 @@ class GroupsPages:
                 f"<div class='panel-list more-list'>{icon_part}{permissions_part}</div></aside>")
 
     def set_group_icon(self, sgid, files):
-        """Icon für genau eine Servergruppe (⋮ → Icon). Nur für den Admin, Ränge ausgenommen."""
+        """Icon for exactly one server group (⋮ → Icon). Admin only, ranks excepted."""
         bot = self.bot
         if sgid not in bot.groups or sgid in self.rank_icons():
             return tr("I don't know this group.")
@@ -222,7 +222,7 @@ class GroupsPages:
         return tr("Icon of “{sgid}” removed.", sgid=bot.groups.get(sgid, sgid))
 
     def remember_icon(self, sgid, value):
-        """Gleich richtig anzeigen, nicht erst, wenn der Bot die Gruppen das nächste Mal holt."""
+        """Show correctly right away, not only when the bot fetches the groups next time."""
         for x in (self.bot.groups_state or {}).get("items") or []:
             if x.get("sgid") == sgid:
                 x["iconid"] = value
@@ -234,13 +234,13 @@ class GroupsPages:
                 else:
                     x["permissions"]["i_icon_id"] = {"permsid": "i_icon_id", "permvalue": value}
 
-    # --- „+“: jemandem eine Gruppe geben, auch offline ---
+    # --- “+”: give someone a group, offline too ---
 
     def known_current(self):
         """
-        Alle, die schon einmal auf dem Server waren (clientdblist). Der Bot holt die Liste nur, wenn jemand das „+“
-        öffnet und sie älter als 10 Minuten ist, im Hintergrund und mit Pausen gegen den Flood-Schutz.
-        Gibt die Liste zurück oder None, solange sie noch geladen wird.
+        Everyone who was ever on the server (clientdblist). The bot only fetches the list when someone opens the “+” and
+        it is older than 10 minutes, in the background and with pauses against the flood protection. Returns the list or
+        None while it is still loading.
         """
         bot = self.bot
         snapshot = bot.known
@@ -263,7 +263,7 @@ class GroupsPages:
                     part = patient(q, "clientdblist", {"start": start, "duration": 200})
                 except QueryError as err:
                     if getattr(err, "code", None) == 1281 or "empty" in str(err).lower():
-                        break   # keine weiteren Einträge
+                        break   # no more entries
                     raise
                 items += part
                 if len(part) < 200:
@@ -280,7 +280,7 @@ class GroupsPages:
             bot.known_job = False
 
     def plus_panel(self, d, sgid):
-        """Das Seitenpanel zum „+“ einer Gruppe: alle bekannten Leute, Online oben, dann zuletzt Verbundene."""
+        """The side panel for the “+” of a group: all known people, online on top, then the most recently connected."""
         g = next((g for g in d["groups"] if g["sgid"] == sgid), None)
         if g is None or not self.may("manage") or self.group_locked(sgid):
             return ""
@@ -292,7 +292,7 @@ class GroupsPages:
         paths = {c["cid"]: c.get("channel_name", "") for c in d["channels"]}
         online = {}
         for c in d["clients"]:
-            if c.get("client_database_id"):   # auch Bots, z. B. der Musikbot
+            if c.get("client_database_id"):   # bots too, e.g. the music bot
                 online[str(c["client_database_id"])] = paths.get(c["cid"], "")
         items = self.known_current()
         snapshot = self.bot.known or {}
@@ -301,11 +301,11 @@ class GroupsPages:
                                                                  "server. This takes a few seconds."), lines=6, seconds=2)
         else:
             crowd = {p["cldbid"]: p for p in items}
-            # Falls clientdblist nicht alles liefert: wen der Bot von den Online-Zeiten kennt, kommt dazu.
+            # In case clientdblist does not deliver everything: whoever the bot knows from the online times is added.
             for k, p in (self.bot.data.get("times") or {}).items():
                 if str(k) not in crowd and p.get("name"):
                     crowd[str(k)] = {"cldbid": str(k), "name": p["name"], "last_seen": int(p.get("last_seen") or 0)}
-            for c in d["clients"]:   # wer gerade da ist, aber (noch) nicht in der Liste steht
+            for c in d["clients"]:   # whoever is here right now but not (yet) in the list
                 k = str(c.get("client_database_id") or "")
                 if k and k not in crowd:
                     crowd[k] = {"cldbid": k, "name": c.get("client_nickname", ""), "last_seen": int(time.time())}
@@ -360,7 +360,7 @@ class GroupsPages:
 
     @staticmethod
     def when(moment):
-        """„heute 14:02“, „gestern 21:47“, sonst das Datum."""
+        """“today 14:02”, “yesterday 21:47”, otherwise the date."""
         if not moment:
             return tr("unknown")
         tag = time.localtime(moment)
@@ -372,12 +372,12 @@ class GroupsPages:
             return tr("yesterday {time}", time=time_of_day(moment))
         return time.strftime(tr("%Y-%m-%d"), tag)
 
-    # --- Rechte wie bei Discord ---
+    # --- Permissions like on Discord ---
 
     def read_permissions(self, slow=False):
         """
-        Liest die Rechte aller Server- und Channelgruppen aus. Nur auf Knopfdruck, weil das viele Befehle
-        hintereinander sind (Flood-Schutz). langsam: eine Sekunde Pause vor jedem Befehl (siehe geduldig). Ändert nichts.
+        Reads the permissions of all server and channel groups. Only on button press, because these are many commands in
+        a row (flood protection). slow: a one-second pause before every command (see patient). Changes nothing.
         """
         q = self.bot.q
         if q is None:
@@ -390,7 +390,7 @@ class GroupsPages:
             info = (cmd("serverinfo") or [{}])[0]
             kinds = (("Server", "servergrouplist", "servergrouppermlist", "sgid", "virtualserver_default_server_group"),
                      ("Channel", "channelgrouplist", "channelgrouppermlist", "cgid", "virtualserver_default_channel_group"))
-            # Erst beide Listen, dann weiß die Seite, wie viele es sind („3 von 18“). 0 sind Vorlagen, 2 Query-Gruppen.
+            # First both lists, then the page knows how many there are (“3 of 18”). 0 are templates, 2 query groups.
             all_groups = [(kind, permissions_cmd, keyname, default, g) for kind, list_cmd, permissions_cmd, keyname, default
                             in kinds for g in cmd(list_cmd) if g.get("type") == "1"]
             for i, (kind, permissions_cmd, keyname, default, g) in enumerate(all_groups):
@@ -399,9 +399,9 @@ class GroupsPages:
                     self.bot.read_job["snapshot"] = tr_bot("Group “{name}”, {n} of {max}", name=g.get("name", ""), n=i + 1,
                                                         max=len(all_groups))
                 items = cmd(permissions_cmd, {keyname: gid}, flags=("-permsid",))
-                # Rang-Gruppen und Raum-Besitzer verwaltet der Bot selbst, die sind hier nicht änderbar.
-                # Trenner (Name ohne Buchstaben und Ziffern) sind keine echten Gruppen, die bleiben auch so.
-                # Raum-Besitzer auch am Namen erkennen, falls die Räume noch nie gespeichert wurden.
+                # The bot manages rank groups and room owner itself, they can't be changed here. Separators (name
+                # without letters and digits) are not real groups, they stay as they are too. Recognize room owner by
+                # name as well, in case the rooms were never saved.
                 room = gid == owner or not owner and g.get("name", "") == OWNER_GROUP
                 protected = ("rank" if kind == "Server" and gid in ranks else
                               "bait" if kind == "Server" and gid == self.bot.bait_sgid() else
@@ -415,11 +415,11 @@ class GroupsPages:
             return tr("Could not read the permissions: {error}", error=err)
         except (OSError, ValueError) as err:
             return tr("TS server not reachable: {error}", error=err)
-        # Die Channelgruppe, die der Ersteller eines Channels bekommt („Channel Admin“), vergeben nur Admins.
+        # Only admins assign the channel group a channel's creator gets (“Channel Admin”).
         admin = str(info.get("virtualserver_default_channel_admin_group") or "")
         for g in groups:
             g["channel_admin"] = g["kind"] == "Channel" and (g["id"] == admin or not admin and g["name"].lower() == "channel admin")
-        # Welche Gruppen nur über die Webseite vergeben werden (benötigte Power 100), auch wenn das schon vorher so war.
+        # Which groups are assigned only via the website (needed power 100), even if it was like that before.
         security = self.bot.s["security"]
         only = sorted(g["id"] for g in groups if g["kind"] == "Server" and not g["protected"]
                      and permission_value(g, ASSIGN_PERMISSIONS[0]) >= PROTECTION_ONLY_BOT)
@@ -428,15 +428,15 @@ class GroupsPages:
             try:
                 save_settings(self.bot.s)
             except OSError:
-                pass   # gilt trotzdem bis zum Neustart, beim nächsten Laden wieder
+                pass   # still applies until the restart, again at the next load
         self.bot.permissions = {"time": time.time(), "groups": groups}
         self.bot.permissions_error = None
         return tr("Loaded permissions of {count} groups.", count=len(groups))
 
     def read_groups_permissions(self):
         """
-        Startet das Lesen der Gruppenrechte im Hintergrund, eine Abfrage pro Sekunde und mit neuem Versuch, wenn der
-        TS-Server zu viele Anfragen meldet (Flood-Schutz). Wie auf der Seite Channels. Ändert nichts.
+        Starts reading the group permissions in the background, one query per second and with a retry when the TS server
+        reports too many requests (flood protection). Like on the Channels page. Changes nothing.
         """
         if self.bot.q is None:
             return tr("Not connected to the TS server.")
@@ -449,7 +449,7 @@ class GroupsPages:
                    "half a minute, the page reloads by itself."))
 
     def fetch_groups_permissions(self):
-        """Liest im Hintergrund (siehe gruppen_rechte_lesen). Das Ergebnis steht danach auch unter Aktivität."""
+        """Reads in the background (see read_groups_permissions). The result is under Activity afterwards as well."""
         previous = self.bot.permissions
         try:
             text = self.read_permissions(slow=True)
@@ -459,33 +459,33 @@ class GroupsPages:
         event(text)
 
     def permissions_parts(self):
-        """(alle Gruppen nach Schlüssel, änderbare Servergruppen, Guest, Admin-Power) aus den geladenen Rechten."""
+        """(all groups by key, changeable server groups, Guest, admin power) from the loaded permissions."""
         groups = self.bot.permissions["groups"]
-        # Am stärksten geschützte Gruppen (Admins) zuerst, so stehen sie auch bei den Häkchen vorne.
+        # The most protected groups (admins) first, so they are also first at the ticks.
         server = sorted((g for g in groups if g["kind"] == "Server" and not g["protected"]),
                         key=lambda g: -sum(permission_value(g, needed) for _, _, _, _, needed, _ in TARGET_PERMISSIONS))
         guest = next((g for g in server if g["default"]), None)
-        # „Admin“ ist, wer die meiste Gruppen-Vergabe-Power hat (Server Admin: 75). 100 hat nur die Web Query des Bots.
+        # “Admin” is whoever has the most group assign power (Server Admin: 75). Only the bot's Web Query has 100.
         admin = max((w for w in (permission_value(g, "i_group_member_add_power") for g in server) if w < PROTECTION_ONLY_BOT), default=75)
         return {g["key"]: g for g in groups}, server, guest, admin
 
     @staticmethod
     def affects(group, power, needed, targets):
-        """Die Ziel-Gruppen, die eine Gruppe gerade treffen kann (ihre Power reicht für deren benötigte Power)."""
+        """The target groups a group can hit right now (its power is enough for their needed power)."""
         p = permission_value(group, power)
         return {z["key"] for z in targets if p > 0 and p >= permission_value(z, needed)}
 
     def who_affects(self, power, needed, server):
         """
-        (Gruppe, Menge der Ziele) für alle Gruppen, die gerade jemanden verschieben, rauswerfen oder bannen können:
-        Servergruppen und Channelgruppen mit dieser Power, ohne die Ränge. Stärkste zuerst.
+        (group, set of targets) for all groups that can move, kick or ban someone right now: server groups and channel
+        groups with this power, without the ranks. Strongest first.
         """
         items = [(g, self.affects(g, power, needed, server)) for g in self.bot.permissions["groups"]
                  if g["protected"] != "rank" and (g["kind"] == "Server" and not g["protected"] or permission_value(g, power))]
         return sorted(items, key=lambda x: -permission_value(x[0], power))
 
     def who_may_whom(self, server):
-        """Übersicht über alle Gruppen: wer wen verschieben, rauswerfen und bannen darf."""
+        """Overview of all groups: who may move, kick and ban whom."""
         tables = []
         for _, text, _, power, needed, _ in TARGET_PERMISSIONS:
             lines = "".join(
@@ -501,23 +501,23 @@ class GroupsPages:
                 f"{''.join(tables)}</details>")
 
     def assign_options(self, server):
-        """Auswahl „wer darf diese Gruppe vergeben“: je Stufe der Gruppen-Vergabe-Power, wer sie hat."""
+        """Choice “who may assign this group”: per level of the group assign power, who has it."""
         levels = sorted({w for w in (permission_value(g, "i_group_member_add_power") for g in server) if 0 < w < PROTECTION_ONLY_BOT})
         return [(w, ", ".join(g["name"] for g in server if permission_value(g, "i_group_member_add_power") >= w)) for w in levels]
 
     def permissions_plan(self, group, raw):
         """
-        Rechnet aus den Schaltern und Häkchen einer Gruppe aus, welche TS-Rechte sich ändern müssen. Das betrifft auch
-        andere Gruppen: Verschieben, Rauswerfen und Bannen hängen an Zahlen, die über alle Gruppen zusammenpassen
-        müssen, und die Ränge bekommen immer dieselben Werte wie Guest. Gibt (Liste von (Gruppe, Recht, Wert oder
-        None), Rauswerf-Power des Raum-Besitzers oder None) zurück. Passen die Häkchen nicht, kommt ValueError.
+        Works out from the switches and ticks of a group which TS permissions have to change. This affects other groups
+        too: move, kick and ban depend on numbers that have to fit across all groups, and the ranks always get the same
+        values as Guest. Returns (list of (group, permission, value or None), kick power of the room owner or None). If
+        the ticks don't fit, ValueError.
         """
         all_items, server, guest, admin = self.permissions_parts()
         groups = self.bot.permissions["groups"]
-        wanted = collections.defaultdict(dict)   # Gruppen-Schlüssel -> {Recht: Wert oder None}
+        wanted = collections.defaultdict(dict)   # group key -> {permission: value or None}
         is_server = group["kind"] == "Server"
 
-        # Die Schalter der Gruppe. Nur die, die umgelegt wurden, damit unveränderte so bleiben, wie sie sind.
+        # The switches of the group. Only those that were flipped, so unchanged ones stay as they are.
         toggle_switch = SERVER_SWITCH if is_server else CHANNEL_SWITCH
         on = set(raw.get("toggle_switch", []))
         for key, _, _, permissions in toggle_switch:
@@ -530,24 +530,24 @@ class GroupsPages:
                     continue
                 elif isinstance(value, tuple) and guest and group is not guest:
                     wanted[group["key"]][perm] = permission_value(guest, perm) or None
-                elif isinstance(value, tuple):  # bei Guest selbst: so wie ein frischer TS-Server (75)
+                elif isinstance(value, tuple):  # for Guest itself: like a fresh TS server (75)
                     wanted[group["key"]][perm] = 75
                 else:
                     wanted[group["key"]][perm] = None
 
-        # Wer die Gruppe vergeben darf. „Channel Admin“ immer nur Admins.
+        # Who may assign the group. “Channel Admin” always admins only.
         value = (raw.get("assign") or [""])[0]
         previous = (raw.get("assign_previous") or [""])[0]
         if value.isdigit() and value != previous and not group.get("channel_admin"):
             for perm in ASSIGN_PERMISSIONS:
                 wanted[group["key"]][perm] = min(int(value), PROTECTION_ONLY_BOT)
-            # „Nur über diese Webseite“: Dann darf auch niemand im TS-Programm die Rechte der Gruppe ändern, sonst
-            # könnte ein Admin den Schutz dort einfach wieder ausschalten. Zurück: so viel wie die Admins haben.
+            # “Only via this website”: then nobody may change the group's permissions in the TS program either,
+            # otherwise an admin could simply turn off the protection there. Back: as much as the admins have.
             if int(value) >= PROTECTION_ONLY_BOT:
                 wanted[group["key"]]["i_group_needed_modify_power"] = PROTECTION_ONLY_BOT
             elif previous.isdigit() and int(previous) >= PROTECTION_ONLY_BOT:
                 wanted[group["key"]]["i_group_needed_modify_power"] = admin
-        # Wie viel hochladen (nur Servergruppen). Nur geänderte Felder, leer heißt unbegrenzt.
+        # How much may be uploaded (server groups only). Only changed fields, empty means unlimited.
         for perm, _ in FILE_LIMITS if is_server else []:
             new = (raw.get("limit_" + perm) or [""])[0].strip()
             if new != (raw.get("limit_" + perm + "_previous") or [""])[0] and (new.isdigit() or not new):
@@ -558,7 +558,7 @@ class GroupsPages:
                     if permission_value(g, perm) < admin:
                         wanted[g["key"]][perm] = admin
 
-        # Verschieben, Rauswerfen, Bannen: aus den Häkchen aller Gruppen neue Zahlen rechnen
+        # move, kick, ban: compute new numbers from the ticks of all groups
         targets = [z["key"] for z in server]
         room_power = None
         rm = self.bot.s["rooms"]
@@ -569,7 +569,7 @@ class GroupsPages:
                    if not g["protected"] and (g["kind"] == "Server" or permission_value(g, power) or g is group and edited)}
             if edited:
                 who[group["key"]] = {x for w in raw.get("target_" + key, []) for x in w.split()} & set(targets)
-            # Der Raum-Besitzer darf alle aus seinem Raum werfen, die selbst niemanden aus Channels werfen dürfen.
+            # The room owner may kick everyone out of their room who may not kick anyone out of channels themselves.
             rule = {z for z in targets if not who.get(z)} if key == "kick_channel" and room else None
             try:
                 try:
@@ -577,7 +577,7 @@ class GroupsPages:
                 except Unsuitable:
                     if not rule:
                         raise
-                    # Passt nicht zu den anderen: dann nur die, die er sicher treffen darf.
+                    # doesn't fit the others: then only those they may surely hit
                     levels, need = compute_levels(targets, who)
                     levels[room["key"]] = max((n for n in [0] + list(need.values())
                                                if all(z in rule for z, m in need.items() if m <= n)), default=0)
@@ -596,7 +596,7 @@ class GroupsPages:
             if rule is not None:
                 room_power = levels[room["key"]]
 
-        # Die Ränge sind Kopien von Guest und müssen es bleiben, sonst verliert ein Gast beim ersten Rang Rechte.
+        # The ranks are copies of Guest and have to stay that, otherwise a guest loses permissions at the first rank.
         if guest:
             for r in (g for g in groups if g["protected"] == "rank"):
                 for _, _, _, power, needed, _ in TARGET_PERMISSIONS:
@@ -619,7 +619,7 @@ class GroupsPages:
         return changes, room_power
 
     def change_groups(self, raw):
-        """Formulare der Seite Gruppen. Nur für den Admin. Gibt (Meldung, Adresse für danach) zurück."""
+        """Forms of the Groups page. Admin only. Returns (message, address for afterwards)."""
         def field(name, length=200):
             return (raw.get(name) or [""])[0].strip()[:length]
 
@@ -631,15 +631,15 @@ class GroupsPages:
             return self.change_groups_wizard(raw), "/groups?view=permissions"
         if op == "icon_gone":
             sgid = field("sgid", 10)
-            return self.remove_icon(sgid), f"/groups?more={sgid}#mehr" if sgid.isdigit() else "/groups"
+            return self.remove_icon(sgid), f"/groups?more={sgid}#more" if sgid.isdigit() else "/groups"
         if self.bot.q is None:
             return tr("Not connected to the TS server."), back
         if not self.bot.permissions:
             return tr("Please load the permissions first."), back
         if self.bot.read_job:
             return tr("The bot is still reading the permissions. Please wait until it is done."), back
-        # Speichern geht auch, während der Bot noch überträgt (er arbeitet der Reihe nach). Kopieren und Co. nicht,
-        # sonst bekäme eine Kopie nur einen Teil der Änderungen.
+        # Saving also works while the bot is still transferring (it works in order). Copying and the like don't,
+        # otherwise a copy would only get part of the changes.
         if op == "ranking":
             return self.save_ranking(raw), "/groups?view=hierarchy"
         if self.bot.permissions_job and op not in ("save", "guest_permissions"):
@@ -669,7 +669,7 @@ class GroupsPages:
                 if room_power is not None:
                     self.bot.s["rooms"]["kick_power"] = room_power
                     save_settings(self.bot.s)
-                # Beim Wechsel auf eine andere Gruppe speichert die Seite selbst und geht danach dorthin.
+                # When switching to another group the page saves by itself and goes there afterwards.
                 proceed = field("proceed", 20)
                 if proceed in all_items:
                     back = f"/groups?view=permissions&g={proceed}"
@@ -704,7 +704,7 @@ class GroupsPages:
                 if not new:
                     self.bot.permissions = None
                     return text + tr(" Please reload the permissions."), "/groups?view=permissions"
-                # Die Kopie hat genau die Rechte des Originals, deshalb muss nichts neu gelesen werden.
+                # The copy has exactly the permissions of the original, so nothing has to be read again.
                 copy = dict(group, id=new, key=group["key"][0] + new, name=name, default=False, channel_admin=False,
                              permissions={p: dict(w) for p, w in group["permissions"].items()})
                 self.bot.permissions["groups"].append(copy)
@@ -737,7 +737,9 @@ class GroupsPages:
         return ts_icon(g.get("iconid")) or icon_for(g["name"], GROUPS_ICONS, "guest")
 
     def transfer_band(self):
-        """Hinweis auf den Seiten Gruppen und Channels, solange der Bot Rechte überträgt oder wenn etwas nicht ankam."""
+        """
+        Notice on the Groups and Channels pages while the bot transfers permissions or when something did not arrive.
+        """
         job = self.bot.permissions_job
         if job:
             return loading_card(tr("Transferring permissions of “{title}”", title=e(job['title'])),
@@ -750,7 +752,7 @@ class GroupsPages:
         return ""
 
     def permissions_page(self):
-        """Rechte wie bei Discord: links alle Gruppen, rechts die Schalter der gewählten Gruppe."""
+        """Permissions like on Discord: all groups on the left, the switches of the chosen group on the right."""
         snapshot = self.bot.permissions
         read = self.bot.read_job
         load = "" if read else (
@@ -817,8 +819,8 @@ class GroupsPages:
 
     def role(self, g, everyone, server, guest, admin):
         """
-        Eine Gruppe im Aufbau der Channel-Rechte: Satz in Klartext, Schnellwahl, Reihen (Leute, Channels, Dateien,
-        Vergeben). Gespeichert wird über die Speichern-Leiste (was=speichern, wie bisher).
+        A group in the layout of the channel permissions: plain-text sentence, quick pick, entries (people, channels,
+        files, assigning). Saved via the save bar (op=save, as before).
         """
         is_server = g["kind"] == "Server"
         members = len([m for m in ((self.bot.groups_state or {}).get("members") or {}).get(g["id"], [])
@@ -868,7 +870,7 @@ class GroupsPages:
             return entry(e(text), "", f"<label class=toggle_switch><input type=checkbox name=toggle_switch value={key}"
                                       f"{' checked' if on else ''} aria-label='{e(text)}'><span class=track></span></label>")
 
-        # Verschieben, Rauswerfen, Bannen: Chips nach der Stufe der Ziele (benötigte Power), wer darunter steht, ist mit drin
+        # move, kick, ban: chips by the level of the targets (needed power), whoever is below is included
         crowd, able = [], []
         for key, text, verb, power, needed, _ in TARGET_PERMISSIONS:
             if not is_server and key != "kick_channel":
@@ -930,7 +932,7 @@ class GroupsPages:
         and_text = lambda n: (", ".join(n[:-1]) + " " + tr("and") + " " + n[-1]) if len(n) > 1 else (n[0] if n else "")
         sentence = f"<b>{e(g['name'])}</b>"
         sentence += tr(" is on level {level} of {count}. ", level=level + 1, count=len(levels)) if level is not None else ". "
-        # Gleiche Ziele zusammenfassen: „Darf A und B verschieben und aus dem Channel werfen.“ statt zwei Sätzen.
+        # Combine same targets: “May move A and B and kick them from the channel.” instead of two sentences.
         same = {}
         for verb, n in able:
             same.setdefault(tuple(n), []).append(verb)
@@ -956,15 +958,15 @@ class GroupsPages:
         return (f"<form method=post action=/groups class='panel flat groups-form' data-draft>"
                 f"{hidden(op='save', g=g['key'])}{top}<div class=entries>{''.join(parts)}</div></form>{outside}")
 
-    # --- Rangfolge: Stufen der Servergruppen, daraus rechnet der Bot alle Zahlen (rechte.rangfolge_rechnen) ---
+    # --- Ranking: levels of the server groups, the bot computes all numbers from them (permissions.compute_ranking) ---
 
     def ranking_parts(self):
-        """(feste Gruppen oben, Stufen darunter als Listen von Gruppen) aus den geladenen Rechten."""
+        """(fixed groups on top, levels below as lists of groups) from the loaded permissions."""
         _, server, guest, _ = self.permissions_parts()
         fixed = [g for g in server if permission_value(g, "i_channel_join_power") >= TOP_FIXED and g is not guest]
         rest = [g for g in server if g not in fixed]
         levels = self.levels_from(rest, "i_channel_join_power")
-        # Guest steht immer ganz unten, auch wenn die Zahlen gerade etwas anderes sagen
+        # Guest is always at the very bottom, even if the numbers say something else right now
         if guest is not None:
             levels = [st for st in ([g for g in st if g is not guest] for st in levels) if st]
             if levels and permission_value(levels[-1][0], "i_channel_join_power") == permission_value(guest, "i_channel_join_power"):
@@ -1019,7 +1021,7 @@ class GroupsPages:
                 f"<div class=column>{right}</div></div>")
 
     def save_ranking(self, raw):
-        """Neue Rangfolge: prüfen, alle Zahlen rechnen (rechte.rangfolge_rechnen) und im Hintergrund übertragen."""
+        """New ranking: check, compute all numbers (permissions.compute_ranking) and transfer in the background."""
         if not self.bot.channel_permissions:
             return tr("Please load the channel permissions first.")
         all_items, server, guest, _ = self.permissions_parts()
@@ -1041,7 +1043,7 @@ class GroupsPages:
         if error:
             log(tr_bot("Hierarchy not saved: {error}", error="; ".join(error[:5])))
             return tr("Not saved: the calculation doesn't add up (details in the console). Please report this.")
-        # Die Ränge sind Kopien von Guest und bekommen dieselben Werte
+        # The ranks are copies of Guest and get the same values
         if guest is not None:
             for r in (g for g in self.bot.permissions["groups"] if g["protected"] == "rank"):
                 wanted[r["key"]] = dict(wanted.get(guest["key"], {}))

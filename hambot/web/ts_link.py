@@ -1,13 +1,13 @@
 """
-Konto mit der TeamSpeak-Identität verknüpfen und „Passwort vergessen“ per TS-Nachricht.
+Link an account with the TeamSpeak identity and “Forgot password” via TS message.
 
-Verknüpft wird über die eindeutige ID der TS-Identität (client_unique_identifier), nie über den Nicknamen: den kann
-jeder ändern. Wer verknüpft, wählt sich unter den Leuten online, bekommt dort einen Code und tippt ihn auf der Seite
-ein. Damit ist bewiesen, dass ihm die Identität gehört.
+Linking uses the unique ID of the TS identity (client_unique_identifier), never the nickname: anyone can change that.
+Whoever links picks themselves among the people online, gets a code there and types it in on the page. That proves the
+identity belongs to them.
 
-„Passwort vergessen“ schickt einen Einmal-Code (wie reset-password in der Konsole, 15 Minuten, einmal) nur an diese ID
-und nur, wenn der Admin es unter Sicherheit erlaubt. Die Seite antwortet immer gleich und gleich schnell, so verrät
-sie nicht, welche Konten es gibt oder welche verknüpft sind.
+“Forgot password” sends a one-time code (like reset-password in the console, 15 minutes, once) only to this ID and only
+if the admin allows it under Security. The page always answers the same way and equally fast, so it does not reveal
+which accounts exist or which are linked.
 """
 
 import hashlib
@@ -22,10 +22,10 @@ from .layout import e
 from .accounts import generate_one_time_code, LOCK
 from ..i18n import tr, tr_bot
 
-CODE_MINUTES = 10          # Code zum Verknüpfen
+CODE_MINUTES = 10          # code for linking
 CODE_ATTEMPTS = 5
-SEND_MAX = 3    # Codes pro 15 Minuten, je Sitzung beim Verknüpfen und je Adresse/Konto beim Vergessen
-FORGOT = {}             # Adresse oder "konto:name" -> [Zeitpunkte]
+SEND_MAX = 3    # codes per 15 minutes, per session when linking and per address/account when forgotten
+FORGOT = {}             # address or "konto:name" -> [points in time]
 
 
 def _hash(code):
@@ -33,17 +33,17 @@ def _hash(code):
 
 
 class TsLink:
-    """Teil der Klasse Webseite (web/server.py)."""
+    """Part of the Website class (web/server.py)."""
 
     def ts_people_online(self):
-        """[(clid, Nickname, Channel)] der Menschen auf dem Server, für die Auswahl „Das bin ich“."""
+        """[(clid, nickname, channel)] of the humans on the server, for the choice “That's me”."""
         snapshot = self.bot.snapshot or {}
         names = {c["cid"]: c.get("channel_name", "") for c in snapshot.get("channels") or []}
         return sorted(((c["clid"], c.get("client_nickname", ""), names.get(c["cid"], ""))
                        for c in snapshot.get("clients") or [] if self.bot.is_human(c)), key=lambda x: x[1].lower())
 
     def ts_account(self, form, data):
-        """Mein Konto: Code schicken, Code prüfen, Verknüpfung trennen. daten ist die Sitzung."""
+        """My account: send code, check code, unlink. data is the session."""
         op = form.get("op")
         k = self.account
         if op == "ts_unlink":
@@ -97,10 +97,10 @@ class TsLink:
             return ""
         return tr("Unknown action.")
 
-    # --- Passwort vergessen (ohne Anmeldung) ---
+    # --- Forgot password (without signing in) ---
 
     def forgot(self, form):
-        """Code per TS-Nachricht anfordern. Antwortet immer gleich, die eigentliche Arbeit läuft im Hintergrund."""
+        """Request a code via TS message. Always answers the same way, the actual work runs in the background."""
         name = str(form.get("name", "")).strip()[:32]
         ip = self.visitors_ip()
         now = time.time()
@@ -129,7 +129,7 @@ class TsLink:
         try:
             clids = [str(x.get("clid")) for x in q.cmd("clientgetids", {"cluid": uid}) or [] if x.get("clid")]
         except (QueryError, OSError, ValueError):
-            clids = []   # nicht online
+            clids = []   # not online
         if not clids:
             return
         code = generate_one_time_code(account["name"], "forgot", 15)
@@ -145,7 +145,7 @@ class TsLink:
 
 
 def ts_line(account):
-    """Kurzer Text, ob ein Konto verknüpft ist (für Karten)."""
+    """Short text whether an account is linked (for cards)."""
     return " · " + tr("linked with TS") if account.get("ts_uid") else ""
 
 

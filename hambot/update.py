@@ -1,9 +1,9 @@
 """
-Hinweis auf neue Versionen. Der Bot fragt einmal am Tag bei GitHub nach dem neuesten Release (nur lesen, ohne
-Anmeldung). Gibt es eine neuere Version, steht das in der Konsole und für den Admin oben im Dashboard. Aktualisieren
-macht der Betreiber selbst (Docker, Pterodactyl, Python): Der Bot lädt nie selbst Code herunter und führt ihn aus.
+Notice about new versions. Once a day the bot asks GitHub for the latest release (read only, without signing in). If
+there is a newer version, the console says so and the admin sees it at the top of the dashboard. Updating is done by the
+operator (Docker, Pterodactyl, Python): the bot never downloads and runs code by itself.
 
-Ausschalten: Dashboard → Verwaltung → Verbindung → „Nach neuen Versionen sehen“ (manage.json: update → pruefen).
+Turn off: dashboard → Admin → Connection → “Check for new versions” (manage.json: update → check).
 """
 
 import json
@@ -17,16 +17,16 @@ import urllib.request
 from .common import log, VERSION
 from .i18n import tr_bot
 
-# Das öffentliche Repo („Besitzer/Name“). Leer: Der Bot sieht nicht nach.
+# The public repo (“owner/name”). Empty: the bot does not check.
 REPO = "NennMichSchinken/TS6Hambot"
-GAP = 24 * 3600        # einmal am Tag
-FIRST_GLANCE = 60          # eine Minute nach dem Start
+GAP = 24 * 3600        # once a day
+FIRST_GLANCE = 60          # one minute after the start
 STATE = {"time": 0, "new": "", "url": "", "dots": [], "error": ""}
 _reported = set()
 
 
 def version_numbers(text):
-    """„v1.4.0“ oder „1.0.0 (Beta)“ -> (1, 4, 0). Ohne Zahlen: ()."""
+    """“v1.4.0” or “1.0.0 (Beta)” -> (1, 4, 0). Without numbers: ()."""
     m = re.search(r"(\d+(?:\.\d+)*)", str(text or ""))
     return tuple(int(x) for x in m.group(1).split(".")) if m else ()
 
@@ -38,7 +38,7 @@ def is_new(new, old=VERSION):
 
 
 def installed_with():
-    """docker, egg oder python. Der Bot erkennt das an den Umgebungsvariablen von Docker und Pterodactyl."""
+    """docker, egg or python. The bot tells by the environment variables of Docker and Pterodactyl."""
     if os.environ.get("HAMBOT_DOCKER"):
         return "docker"
     if os.environ.get("HAMBOT_EGG") or os.environ.get("P_SERVER_UUID"):
@@ -47,7 +47,7 @@ def installed_with():
 
 
 def dots_off(text, at_most=4):
-    """Die ersten Aufzählungspunkte aus den Release-Notizen, ohne Markdown, je höchstens 140 Zeichen."""
+    """The first bullet points from the release notes, without Markdown, at most 140 characters each."""
     dots = []
     for line in str(text or "").splitlines():
         m = re.match(r"\s*[-*•]\s+(.+)", line)
@@ -61,7 +61,7 @@ def dots_off(text, at_most=4):
 
 
 def look_up(repo=None):
-    """Fragt GitHub nach dem neuesten Release und füllt STAND. Gibt STAND zurück."""
+    """Asks GitHub for the latest release and fills SNAPSHOT. Returns SNAPSHOT."""
     repo = repo if repo is not None else REPO
     if not re.fullmatch(r"[\w.-]{1,39}/[\w.-]{1,100}", repo or ""):
         return STATE
@@ -71,7 +71,7 @@ def look_up(repo=None):
         with urllib.request.urlopen(send_request, timeout=10) as answer:
             data = json.loads(answer.read(200000).decode("utf-8", "replace"))
     except urllib.error.HTTPError as err:
-        if err.code == 404:   # Repo ohne veröffentlichte Version: nichts Neues, kein Fehler
+        if err.code == 404:   # repo without a published version: nothing new, no error
             STATE.update(time=time.time(), new="", url="", dots=[], error="")
         else:
             STATE.update(time=time.time(), error=f"HTTP {err.code}")
@@ -93,7 +93,7 @@ def look_up(repo=None):
 
 
 def loop(settings):
-    """Läuft im Hintergrund: kurz nach dem Start, dann einmal am Tag. Ist die Prüfung aus, wartet sie nur."""
+    """Runs in the background: shortly after the start, then once a day. If the check is off, it only waits."""
     time.sleep(FIRST_GLANCE)
     while True:
         if settings.get("update", {}).get("check", True) and REPO:

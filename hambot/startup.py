@@ -1,8 +1,8 @@
 """
-Startet den Bot und die Webseite (wird von start.py aufgerufen) und kennt ein paar Befehle für die Konsole:
-reset-password (Einmal-Code, wenn jemand sein Passwort vergessen hat) und ts-cert (Zertifikat für die Web Query
-des TS-Servers). Beide gehen als Startbefehl (python start.py reset-password admin) und, während der Bot läuft, als
-Eingabe in seiner Konsole (Panel) oder mit docker compose exec.
+Starts the bot and the website (called from start.py) and knows a few console commands: reset-password (one-time code
+when someone forgot their password) and ts-cert (certificate for the Web Query of the TS server). Both work as a start
+command (python start.py reset-password admin) and, while the bot runs, as input in its console (panel) or with docker
+compose exec.
 """
 
 import os
@@ -15,30 +15,30 @@ from .common import DATA_FOLDER, VERSION, console, load_settings, log, set_timez
 from .query import fingerprint_normal, own_ip
 from .certificate import fingerprint_from_file, write, generate_cert
 from . import update
-from .i18n import tr_bot
+from .i18n import mark, tr_bot
 
 DASH = "─" * 66
 FIRST_START_MINUTES = 24 * 60
 RESET_MINUTES = 15
-HELP = """Befehle:
-  python start.py                          Bot starten
-  python start.py reset-password [Name]    Einmal-Code, um ein Passwort neu zu setzen (ohne Name: admin)
-  python start.py ts-cert [Ordner]   Zertifikat für die Web Query des TS-Servers erzeugen
-Läuft der Bot schon, gehen reset-password und ts-cert auch als Eingabe in seiner Konsole."""
+HELP = mark("""Commands:
+  python start.py                          start the bot
+  python start.py reset-password [name]    one-time code to set a new password (without name: admin)
+  python start.py ts-cert [folder]         create a certificate for the Web Query of the TS server
+While the bot is running, reset-password and ts-cert also work as input in its console.""")
 
 
 def short(fingerprint):
-    """Erste und letzte zwei Paare, zum schnellen Vergleichen: „5E:0B:…:C4:71“."""
+    """First and last two pairs, for quick comparing: “5E:0B:…:C4:71”."""
     parts = str(fingerprint or "").split(":")
     return f"{':'.join(parts[:2])}:…:{':'.join(parts[-2:])}" if len(parts) > 4 else str(fingerprint or "")
 
 
 # ---------------------------------------------------------------------------------------------
-# Befehle
+# Commands
 # ---------------------------------------------------------------------------------------------
 
 def reset_password(name=""):
-    """Schreibt einen Einmal-Code für das Konto in one_time_code.json (nur als Hash) und zeigt ihn an."""
+    """Writes a one-time code for the account into one_time_code.json (hash only) and shows it."""
     from .web.accounts import generate_one_time_code
     settings = load_settings()
     w = settings["website"]
@@ -66,9 +66,9 @@ def reset_password(name=""):
 
 def ts_cert(folder="", new=False):
     """
-    Zertifikat und Schlüssel für die Web Query des TS-Servers (https). Der Bot legt beide in einen Ordner, von dort
-    bekommt sie der TS-Server: in Docker über einen geteilten Ordner, im Panel per Dateimanager, sonst per Pfad.
-    Vorhandene Dateien bleiben, außer mit neu=True (sonst müsste man den Fingerabdruck neu bestätigen).
+    Certificate and key for the Web Query of the TS server (https). The bot puts both into a folder, from there the TS
+    server gets them: in Docker via a shared folder, in the panel via the file manager, otherwise via path. Existing
+    files stay, except with new=True (otherwise the fingerprint would have to be confirmed again).
     """
     folder = os.path.abspath(folder or os.path.join(DATA_FOLDER, "ts-cert"))
     cert, keyname = os.path.join(folder, "query.pem"), os.path.join(folder, "query-key.pem")
@@ -77,42 +77,42 @@ def ts_cert(folder="", new=False):
         text_cert, text_key, _ = generate_cert(name=tr_bot("TeamSpeak Web Query"))
         write(keyname, text_key, secret=True)
         write(cert, text_cert)
-        # Der TS-Server läuft in Docker unter einem anderen Benutzer und muss den Schlüssel lesen können. Den Ordner
-        # sehen nur Bot und TS-Server (docker-compose.yml), deshalb dort lesbar, sonst bleibt es bei nur für mich.
+        # In Docker the TS server runs as another user and must be able to read the key. Only bot and TS server see the
+        # folder (docker-compose.yml), so readable there, otherwise it stays readable only for me.
         if os.environ.get("HAMBOT_DOCKER"):
             os.chmod(keyname, 0o644)
         console(tr_bot("Certificate for the TS server's Web Query created."))
     else:
         console(tr_bot("The certificate for the Web Query already exists (create a new one: ts-cert --new)."))
-    # Docker: Der Bot hat im internen Netz eine feste Adresse (docker-compose.yml). Die kommt auf die Allowlist des
-    # TS-Servers, damit er ihn nicht für Spam hält. 127.0.0.1 und ::1 stehen dort normalerweise schon.
+    # Docker: the bot has a fixed address in the internal network (docker-compose.yml). It goes onto the allowlist of
+    # the TS server, so the server does not take it for spam. 127.0.0.1 and ::1 are usually already there.
     allowed = str(os.environ.get("HAMBOT_ALLOWLIST") or "").split()
     items = os.path.join(folder, "query_ip_allowlist.txt")
     if allowed and not os.path.exists(items):
         write(items, "".join(f"{ip}\n" for ip in ["127.0.0.1", "::1"] + allowed))
         console(f"  Allowlist:    {items} ({', '.join(allowed)})")
-    console(f"  Zertifikat:   {cert}")
+    console("  " + tr_bot("Certificate:  {path}", path=cert))
     console(tr_bot("  Key:          {key}", key=keyname))
-    console(f"  Fingerabdruck (SHA-256): {fingerprint_from_file(cert)}")
+    console("  " + tr_bot("Fingerprint (SHA-256): {fp}", fp=fingerprint_from_file(cert)))
     console(tr_bot("  Add to the TS server (start command or environment):"))
     console(f"    --query-https-enable --query-https-certificate {cert} --query-https-private-key {keyname}")
-    console("    oder TSSERVER_QUERY_HTTPS_ENABLED=1, TSSERVER_QUERY_HTTPS_CERT und TSSERVER_QUERY_HTTPS_PRIVATE_KEY")
+    console("    " + tr_bot("or TSSERVER_QUERY_HTTPS_ENABLED=1, TSSERVER_QUERY_HTTPS_CERT and TSSERVER_QUERY_HTTPS_PRIVATE_KEY"))
     return 0
 
 
 def command(arguments):
-    """Führt einen Befehl aus (aus der Kommandozeile oder der Konsole). None, wenn es keiner ist."""
+    """Runs a command (from the command line or the console). None if it isn't one."""
     if not arguments:
         return None
     op, rest = arguments[0].lower(), arguments[1:]
     if op in ("reset-password", "password-reset"):
         return reset_password(rest[0] if rest else "")
-    if was in ("ts-cert", "ts-certificate", "ts-zertifikat"):
+    if op in ("ts-cert", "ts-certificate", "ts-zertifikat"):
         new = "--neu" in rest or "--new" in rest
         folder = next((r for r in rest if not r.startswith("--")), "")
         return ts_cert(folder, new)
-    if op in ("note", "help", "-h", "--help"):
-        console(HELP)
+    if op in ("help", "hilfe", "-h", "--help"):
+        console(tr_bot(HELP))
         return 0
     console(tr_bot("Unknown command “{what}”.", what=op))
     console(HELP)
@@ -120,7 +120,7 @@ def command(arguments):
 
 
 def read_console():
-    """Eingaben in der Konsole, während der Bot läuft (Pterodactyl schickt sie über stdin)."""
+    """Input in the console while the bot runs (Pterodactyl sends it via stdin)."""
     try:
         for line in sys.stdin:
             parts = line.split()
@@ -135,7 +135,7 @@ def read_console():
 # ---------------------------------------------------------------------------------------------
 
 def dashboard_address(settings, web):
-    """Wo das Dashboard erreichbar ist: eingetragene Domain, sonst die Adresse dieses Servers mit Port."""
+    """Where the dashboard can be reached: the entered domain, otherwise the address of this server with port."""
     domain = str(settings["website"].get("address") or os.environ.get("HAMBOT_ADDRESS") or "").strip().rstrip("/")
     if domain:
         return domain if domain.startswith("https://") else "https://" + domain
@@ -143,15 +143,15 @@ def dashboard_address(settings, web):
     port = web["port"] if web else web_port(settings)
     ip = os.environ.get("SERVER_IP") or ""
     if not ip or ip == "0.0.0.0":
-        # In Docker kennt der Bot nur seine Adresse im internen Netz, nicht die des Servers.
+        # In Docker the bot only knows its address in the internal network, not that of the server.
         ip = "IP-deines-Servers" if os.path.exists("/.dockerenv") or os.environ.get("HAMBOT_DOCKER") else own_ip()
     return f"https://{ip or 'IP-deines-Servers'}:{port}"
 
 
 def apply_environment(settings):
     """
-    Docker: Adresse, Port und API-Key des TS-Servers können aus der Umgebung kommen (docker-compose.yml). Den
-    Fingerabdruck liest der Bot dann direkt aus dem geteilten Zertifikat, so muss niemand etwas abtippen.
+    Docker: address, port and API key of the TS server can come from the environment (docker-compose.yml). The bot then
+    reads the fingerprint directly from the shared certificate, so nobody has to type anything.
     """
     changed = False
     for environment, keyname, kind in (("HAMBOT_TS_ADDRESS", "ts_address", str), ("HAMBOT_TS_PORT", "webquery_port", int),
@@ -182,11 +182,11 @@ def apply_environment(settings):
 
 
 def start_block(settings, web, code):
-    """Das Wichtigste auf einen Blick, oben in der Konsole."""
+    """The most important things at a glance, at the top of the console."""
     w = settings["website"]
     address = dashboard_address(settings, web)
     console()
-    console(f"TS6Hambot {VERSION}   Python {platform.python_version()} · Daten: {DATA_FOLDER}")
+    console(f"TS6Hambot {VERSION}   Python {platform.python_version()} · " + tr_bot("Data: {folder}", folder=DATA_FOLDER))
     console(DASH)
     if web and web["error"]:
         console(tr_bot("  Problem: The website does not start. {error}", error=web['error']))
@@ -198,31 +198,32 @@ def start_block(settings, web, code):
         if web and web["fingerprint"]:
             console(tr_bot("     Fingerprint to compare:  {fingerprint}", fingerprint=short(web['fingerprint'])))
         console()
-        console(f"  2. Anmelden             Name {w.get('admin_name') or 'admin'}   Einmal-Code {code}")
+        console("  " + tr_bot("2. Sign in                Name {name}   One-time code {code}", name=w.get('admin_name') or 'admin',
+                              code=code))
         console(tr_bot("     The code is valid for 24 hours and only once. After that you set a password."))
         console()
         console(tr_bot("  3. The setup in the browser guides you through the rest."))
     else:
         console(f"  Dashboard     {address}")
         if web and web["fingerprint"]:
-            console(f"  Fingerabdruck {web['fingerprint']}")
+            console("  " + tr_bot("Fingerprint   {fp}", fp=web['fingerprint']))
         if str(settings.get("ts_address") or "").strip():
             console(f"  TS-Server     {settings['ts_address']}:{settings.get('webquery_port')} "
-                    f"({'verschlüsselt' if settings.get('webquery_https') is not False else 'unverschlüsselt'})")
+                    + (tr_bot("(encrypted)") if settings.get('webquery_https') is not False else tr_bot("(unencrypted)")))
         else:
             console(tr_bot("  TS server     not set up yet, sign in to the dashboard"))
         on = [t for k, t in (("afk", "AFK-Mover"), ("welcome", tr_bot("Welcome message")), ("ranks", tr_bot("Ranks")),
                              ("rooms", tr_bot("Own rooms")), ("twitch", "Twitch")) if settings[k].get("active")]
-        console(f"  Funktionen    {', '.join(on) if on else 'noch keine an'}")
+        console("  " + tr_bot("Features      {list}", list=', '.join(on) if on else tr_bot("none on yet")))
         accounts = w.get("accounts") or []
         admins = sum(1 for k in accounts if k.get("admin"))
-        console(f"  Konten        {admins} Admin{'s' if admins != 1 else ''}, {len(accounts) - admins} weitere")
+        console("  " + tr_bot("Accounts      {admins} admin(s), {others} more", admins=admins, others=len(accounts) - admins))
         console(tr_bot("  Forgot your password? In this console: reset-password admin"))
     console(DASH)
 
 
 def main():
-    # Namen mit Emojis sollen die Konsole nicht zum Absturz bringen.
+    # Names with emojis must not crash the console.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     result = command(sys.argv[1:])
     if result is not None:
@@ -238,19 +239,19 @@ def main():
     w = settings["website"]
     set_up = str(settings.get("api_key") or "").strip() and str(settings.get("ts_address") or "").strip()
     if not set_up and not w.get("active"):
-        # Ohne Webseite gibt es keine Einrichtung, dann nur von Hand in manage.json.
+        # Without the website there is no setup, then only by hand in manage.json.
         log(tr_bot("manage.json still lacks ts_address and api_key for the TS server's Web Query. Add them or turn "
                    "on the website (website → active), then the setup in the browser guides you."))
         sys.exit(1)
 
-    # Stopp aus dem Panel oder von Docker (SIGTERM) sauber beenden.
+    # Shut down cleanly on stop from the panel or from Docker (SIGTERM).
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     bot = Bot(settings)
     web, code = None, ""
     if w.get("active"):
         web = start_website(bot, settings)
         if not any(k.get("admin") for k in w.get("accounts") or []):
-            # Bei jedem Start ohne Admin ein neuer Code, der alte gilt dann nicht mehr.
+            # A new code at every start without admin, the old one is no longer valid then.
             code = generate_one_time_code(w.get("admin_name") or "admin", "first_start", FIRST_START_MINUTES)
     start_block(settings, web, code)
     threading.Thread(target=read_console, daemon=True).start()
@@ -259,17 +260,17 @@ def main():
             tr_bot("Website is running without https, only on this computer: http://127.0.0.1:{port}", port=web['port']))
     if not set_up:
         log(tr_bot("Waiting for the setup in the browser …"))
-    # Das allgemeine Python-Egg von Pterodactyl zeigt den Server erst als „Running“, wenn dieser Text erscheint.
-    # Unser eigenes Egg (HAMBOT_EGG) wartet auf „Bot läuft“.
+    # Pterodactyl's generic Python egg only shows the server as “Running” when this text appears. Our own egg
+    # (HAMBOT_EGG) waits for “Bot läuft”.
     if os.environ.get("P_SERVER_UUID") and not os.environ.get("HAMBOT_EGG"):
-        log("Bot läuft. (Hinweis fürs Python-Egg: change this text 1)")   # fester Text, das Egg wartet darauf
+        log("Bot läuft. (Hinweis fürs Python-Egg: change this text 1)")   # fixed text, the egg waits for it
     else:
-        log("Bot läuft.")   # fester Text, das Egg wartet darauf
-    update.start(settings)   # einmal am Tag nach neuen Versionen sehen (nur ein Hinweis, lädt nichts)
+        log("Bot läuft.")   # fixed text, the egg waits for it
+    update.start(settings)   # check for new versions once a day (only a notice, downloads nothing)
     try:
         bot.run()
     except KeyboardInterrupt:
         pass
     finally:
-        bot.backup_data()  # Online-Zeiten seit dem letzten Sichern nicht verlieren
+        bot.backup_data()  # don't lose online times since the last save
     log(tr_bot("Bot stopped."))

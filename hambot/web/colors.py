@@ -1,4 +1,4 @@
-"""Farbe der Webseite: jedes Konto wählt seine eigene, der Admin legt fest, was ohne eigene Wahl gilt."""
+"""Color of the website: every account picks its own, the admin sets what applies without an own choice."""
 
 from ..common import log, save_settings
 from ..icons import ICONS
@@ -7,16 +7,16 @@ from .accounts import LOCK
 from ..i18n import mark, tr, tr_bot
 
 
-# Name -> (Anzeige, Hauptfarbe, Logo oben, Logo unten). Die übrigen Töne jeder Farbe stehen in stil.css unter
-# :root.f-<name>. Rot und Gelb fehlen absichtlich: Die Seite zeigt Fehler rot und Warnungen gelb.
+# Name -> (label, main color, logo top, logo bottom). The other shades of each color are in style.css under
+# :root.f-<name>. Red and yellow are missing on purpose: the page shows errors in red and warnings in yellow.
 COLORS = {"mint": ("Mint", "#6ff0c3", "#6fe0d0", "#1f8f9a"), "pink": (mark("Pink"), "#ff8fcf", "#ffa3d6", "#c8467f"),
           "purple": (mark("Purple"), "#b58cff", "#c9a8ff", "#6e45c8"), "blue": (mark("Blue"), "#6fb6ff", "#8fc4ff", "#2f6fd0"),
           "orange": ("Orange", "#ffaa5c", "#ffc27f", "#d0702f"), "green": (mark("Green"), "#8fe36f", "#a8ef8f", "#3f9a2f")}
 DEFAULT = "mint"
-# Punkt in der Farbwahl (statt style="--color:…", das die Content-Security-Policy nicht erlaubt)
+# Dot in the color picker (instead of style="--color:…", which the Content Security Policy does not allow)
 COLOR_CSS = "".join(f".fp-{name}{{--color:{hex_}!important}}" for name, (_, hex_, _, _) in COLORS.items())
 
-# Das eingebaute Logo in jeder Farbe (/icon/logo_rosa.svg usw.)
+# The built-in logo in every color (/icon/logo_pink.svg etc.)
 for _name, (_, _, _top, _bottom) in COLORS.items():
     SVG_ICONS[f"logo_{_name}"] = _svg(_top, _bottom, LOGO_SYMBOL)
 
@@ -26,18 +26,18 @@ def color_valid(name):
 
 
 def logo(color):
-    """Ein eigenes logo.png in hambot/icons hat Vorrang, sonst das eingebaute Logo in der Farbe der Seite."""
+    """An own logo.png in hambot/icons wins, otherwise the built-in logo in the page color."""
     return "logo" if "logo" in ICONS else f"logo_{color_valid(color) or DEFAULT}"
 
 
 class ColorPages:
-    """Teil von Webseite: Farbwahl unter „Mein Konto“."""
+    """Part of Website: color picker under “My account”."""
 
     def default_color(self):
         return color_valid(self.bot.s["website"].get("color")) or DEFAULT
 
     def color(self):
-        """Die Farbe für diese Anfrage: die eigene des Kontos, sonst der Standard (auch auf der Anmeldeseite)."""
+        """The color for this request: the account's own, otherwise the default (also on the sign-in page)."""
         own = color_valid((self.account or {}).get("color"))
         return own or self.default_color()
 
@@ -52,7 +52,7 @@ class ColorPages:
                            f"{' checked' if name == current else ''}><span class=fp-{color}>{e(text)}</span></label>"
                            for name, text, color in dots)
 
-        # div statt label außen herum: Jede Farbe ist schon ein eigenes label, und labels lassen sich nicht schachteln.
+        # div instead of label around it: every color is already its own label, and labels can't be nested.
         parts = (f"<div class='field broad'><span>{tr('My color')}</span><div class='chips color_picker'>{choice('color', own, True)}</div>"
                  f"<small>{tr('Only for you, on every device you sign in with.')}</small></div>")
         if self.is_admin():

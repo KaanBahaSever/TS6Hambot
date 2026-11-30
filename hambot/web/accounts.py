@@ -1,4 +1,4 @@
-"""Konten der Webseite: Rechte, Passwort-Hashes und Sitzungen."""
+"""Accounts of the website: permissions, password hashes and sessions."""
 
 import base64
 import hashlib
@@ -15,12 +15,12 @@ from ..migrate import migrate
 
 
 SESSION_HOURS = 12
-SESSIONS = {}            # Cookie -> {"bis": Zeitpunkt, "meldung": Text, "name": Konto, "stand": Passwort-Stand}
-FAILED_ATTEMPTS = {}         # IP oder "konto:Name" -> [Zeitpunkte]
+SESSIONS = {}            # cookie -> {"until": point in time, "notice": text, "name": account, "snapshot": password generation}
+FAILED_ATTEMPTS = {}         # IP or "konto:name" -> [points in time]
 LOCK = threading.Lock()
 
 
-# Was Freunde dürfen, pro Konto per Häkchen. Der Admin darf alles, Einstellungen und Konten nur er.
+# What friends may do, per account by tick. The admin may do everything, settings and accounts only they.
 PERMISSIONS = [("games_start", mark("Start and restart game servers")), ("games_stop", mark("Stop game servers")),
           ("music_bot", mark("Bring back the music bot")), ("crowd", mark("Move, poke and message people")),
           ("manage", mark("Change groups and kick people"))]
@@ -29,9 +29,9 @@ ACTION_PERMISSION = {"server_start": "games_start", "server_restart": "games_sta
                 "give_group": "manage", "take_group": "manage",
                 "kick_channel": "manage", "kick_server": "manage"}
 
-# Passwörter stehen nur als Hash in manage.json (PBKDF2, absichtlich langsam gegen Durchprobieren).
+# Passwords are only stored as a hash in manage.json (PBKDF2, slow on purpose against guessing).
 HASH_CYCLES = 300000
-# Für Start-Passwörter: ohne Zeichen, die man leicht verwechselt (0/O, 1/l/I)
+# For start passwords: without characters that are easy to mix up (0/O, 1/l/I)
 PASSWORD_CHARS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 ACCOUNT_NAME = re.compile(r"[A-Za-z0-9ÄÖÜäöüß _.-]{3,32}")
 
@@ -51,18 +51,18 @@ def check_password(password, saved):
         return False
 
 
-# Für unbekannte Namen wird gegen diesen Hash geprüft, damit die Antwort gleich lange dauert und
-# man nicht an der Zeit erkennt, welche Namen es gibt.
+# Unknown names are checked against this hash, so the answer takes the same time and the timing does not reveal which
+# names exist.
 BLIND_HASH = password_hash(secrets.token_urlsafe(16))
 
 
 # ---------------------------------------------------------------------------------------------
-# Einmal-Codes: für die erste Anmeldung (Konsole beim Start) und zum Zurücksetzen eines Passworts
-# (reset-password in der Konsole des Bots). In one_time_code.json steht nur der Hash, nie der Code selbst.
-# Ein Code gilt einmal, bis zu seinem Ablauf und höchstens für CODE_VERSUCHE falsche Eingaben.
+# One-time codes: for the first sign-in (console at start) and for resetting a password (reset-password in the bot's
+# console). one_time_code.json only holds the hash, never the code itself. A code is valid once, until it expires and
+# for at most CODE_ATTEMPTS wrong entries.
 # ---------------------------------------------------------------------------------------------
 
-CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # ohne 0/O und 1/I, gut abzutippen
+CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # without 0/O and 1/I, easy to type
 CODE_ATTEMPTS = 5
 
 
@@ -77,7 +77,7 @@ def _code_hash(code):
 
 
 def generate_one_time_code(name, purpose, minutes, groups=3):
-    """Neuer Code für das Konto name (ersetzt einen alten). Gibt den Code zurück, z. B. „7K4P-M2QX-9TRB“."""
+    """New code for the account name (replaces an old one). Returns the code, e.g. “7K4P-M2QX-9TRB”."""
     from ..common import only_for_me
     code = "-".join("".join(secrets.choice(CODE_CHARS) for _ in range(4)) for _ in range(groups))
     with LOCK, only_for_me(code_file()) as f:
@@ -87,7 +87,7 @@ def generate_one_time_code(name, purpose, minutes, groups=3):
 
 
 def one_time_code_open():
-    """Der gültige Code-Eintrag (ohne den Code) oder None."""
+    """The valid code record (without the code) or None."""
     try:
         with open(code_file(), encoding="utf-8") as f:
             record = json.load(f)
@@ -103,8 +103,8 @@ def one_time_code_open():
 
 def redeem_one_time_code(name, code):
     """
-    True, wenn der Code für dieses Konto stimmt. Dann ist er verbraucht. Ein falscher Code zählt als Fehlversuch,
-    nach CODE_VERSUCHE gilt er nicht mehr. Gibt (ok, eintrag) zurück.
+    True if the code is right for this account. Then it is used up. A wrong code counts as a failed attempt, after
+    CODE_ATTEMPTS it is no longer valid. Returns (ok, record).
     """
     from ..common import only_for_me
     record = one_time_code_open()

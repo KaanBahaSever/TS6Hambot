@@ -1,4 +1,4 @@
-"""Seite Channels: Channel-Baum und Rechte der Channels."""
+"""Channels page: channel tree and channel permissions."""
 
 import collections
 import json
@@ -19,12 +19,12 @@ from ..i18n import mark, tr, tr_bot
 
 
 class ChannelPages:
-    """Seite Channels: Channel-Baum und Rechte der Channels. Teil der Klasse Webseite (web/server.py)."""
+    """Channels page: channel tree and channel permissions. Part of the Website class (web/server.py)."""
 
     def channels_page(self, d):
         if not d:
             return self.not_connected()
-        # Keine Karte „Nachricht an alle“: Sie schrieb in den Server-Chat, und den zeigt der TS6-Client nicht an.
+        # No card “Message to everyone”: it wrote into the server chat, and the TS6 client does not show that.
         view = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("view") or [""])[0]
         if not self.is_admin() or view not in ("permissions", "all"):
             view = ""
@@ -38,7 +38,8 @@ class ChannelPages:
         bot = self.bot
         channels, clients = d["channels"], d["clients"]
         groups_names = d["groups_names"]
-        # Ränge vergibt nur der Bot, deshalb stehen sie nicht zum Geben und Nehmen im Menü. Dazu der Köder und, für Freundes-Konten, die Gruppen, die nur das Admin-Konto vergibt.
+        # Only the bot assigns ranks, so they are not in the menu for giving and taking. Also the bait and, for friend
+        # accounts, the groups only the admin account assigns.
         regular = {g["sgid"] for g in d["groups"] if not self.group_locked(g["sgid"])}
         channel_options = "".join(f"<option value={e(c['cid'])}>{e(c.get('channel_name', ''))}</option>" for c in channels
                                    if not is_spacer(c.get("channel_name", "")))
@@ -73,10 +74,10 @@ class ChannelPages:
                 f"<form method=post action=/action>{hidden(op='take_group', sgid=s, cldbid=cldbid, name=name)}"
                 f"<button class=x title='{tr('Remove from the group')}' aria-label='{tr('Remove from {name}', name=e(groups_names[s]))}'>×</button></form></span>"
                 for s in my if s in regular)
-            # Im Menü steht nur, was das angemeldete Konto darf.
+            # The menu only has what the signed-in account may do.
             parts = []
             if self.may("crowd"):
-                # Bei „Nachricht“ entscheidet der gedrückte Knopf, ob angestupst oder geschrieben wird.
+                # With “Message” the pressed button decides whether to poke or to write.
                 parts.append(f"""<form method=post action=/action>{hidden(op='move', clid=c['clid'], name=name)}<label>{tr('Move to')}</label>
 <div class=row><select name=cid>{channel_options}</select><button class="btn primary">{tr('Move')}</button></div></form>
 <form method=post action=/action>{hidden(clid=c['clid'], name=name)}<label>{tr('Message')}</label>
@@ -122,12 +123,12 @@ class ChannelPages:
         return (f"<div class=ph><h2>Channels</h2><span class=count>{tr('{n} online', n=len(clients))}</span></div>"
                 f"{hint}<div class=tree>{branch('0', 0)}</div>")
 
-    # --- Channel-Rechte: wer in welchen Channel darf und wo hochgeladen werden darf ---
+    # --- Channel permissions: who may enter which channel and where uploading is allowed ---
 
     def read_channel_permissions(self):
         """
-        Startet das Lesen der Rechte aller Gruppen und aller Channels im Hintergrund. Das sind viele Befehle, deshalb
-        einer pro Sekunde (Flood-Schutz), bei 30 Channels also etwa eine Minute. Ändert nichts.
+        Starts reading the permissions of all groups and all channels in the background. These are many commands, so one
+        per second (flood protection), with 30 channels about one minute. Changes nothing.
         """
         if self.bot.q is None:
             return tr("Not connected to the TS server.")
@@ -140,7 +141,7 @@ class ChannelPages:
                    "takes about a minute, the page reloads by itself."))
 
     def fetch_channel_permissions(self):
-        """Liest im Hintergrund (siehe kanal_rechte_lesen). Das Ergebnis steht danach unter Aktivität."""
+        """Reads in the background (see read_channel_permissions). The result is under Activity afterwards."""
         previous = self.bot.channel_permissions
         try:
             text = self.fetch_channel_permissions_without_job()
@@ -152,7 +153,7 @@ class ChannelPages:
     def fetch_channel_permissions_without_job(self):
         previous = self.bot.permissions
         text = self.read_permissions(slow=True)
-        if self.bot.permissions is previous:  # hat nicht geklappt, text sagt warum
+        if self.bot.permissions is previous:  # did not work, text says why
             return text
         q = self.bot.q
         if q is None:
@@ -167,8 +168,8 @@ class ChannelPages:
                     spacer.append({"kind": "Kanal", "id": c["cid"], "key": "s" + c["cid"], "name": c.get("channel_name", ""),
                                    "permissions": {p["permsid"]: p for p in items if p.get("permsid")}})
                     continue
-                # channellist schickt channel_flag_maxclients_unlimited meist nicht mit, dann heißt -1 (oder gar keine
-                # Angabe) unbegrenzt
+                # channellist mostly does not send channel_flag_maxclients_unlimited, then -1 (or no value at all) means
+                # unlimited
                 unlimited = (c.get("channel_flag_maxclients_unlimited") == "1" or c.get("channel_maxclients") in (None, "")
                               or num(c, "channel_maxclients") < 0)
                 channels.append({"kind": "Kanal", "id": c["cid"], "key": "k" + c["cid"], "pid": c.get("pid", "0"),
@@ -185,8 +186,8 @@ class ChannelPages:
 
     def control_hint(self, channel):
         """
-        Bei Start-, Neustart- und Stopp-Channels eines Spieleservers: Wer starten darf, prüft der Bot (Seite
-        Spieleserver), nicht TeamSpeak. Reinklicken muss jeder können, sonst bekommt der Bot es gar nicht mit.
+        For start, restart and stop channels of a game server: who may start is checked by the bot (game servers page),
+        not by TeamSpeak. Everyone must be able to click in, otherwise the bot does not even notice.
         """
         channels = (self.bot.snapshot or {}).get("channels") or []
         for srv in self.bot.s["game_servers"]:
@@ -206,15 +207,14 @@ class ChannelPages:
 
     @staticmethod
     def may_in(g, channel, power, needed):
-        """Ob eine Gruppe in einen Channel darf bzw. dort hochladen: ihre Power reicht für die benötigte des Channels."""
+        """Whether a group may enter a channel or upload there: its power is enough for what the channel needs."""
         return permission_value(g, power) >= permission_value(channel, needed)
 
     def channel_plan(self, channel, raw):
         """
-        Rechnet aus den Häkchen eines Channels aus, welche Rechte sich ändern müssen: beim Channel selbst, aber auch bei
-        den Gruppen und anderen Channels, weil die Stufen über alle Channels zusammenpassen müssen. Die Ränge bekommen
-        immer die Werte von Guest. Gibt eine Liste von (Gruppe oder Channel, Recht, Wert oder None) zurück. Passen die
-        Häkchen nicht, kommt ValueError.
+        Works out from the ticks of a channel which permissions have to change: at the channel itself, but also at the
+        groups and other channels, because the levels have to fit across all channels. The ranks always get the values
+        of Guest. Returns a list of (group or channel, permission, value or None). If the ticks don't fit, ValueError.
         """
         def field(name):
             return (raw.get(name) or [""])[0].strip()
@@ -223,14 +223,14 @@ class ChannelPages:
         ranks = [g for g in self.bot.permissions["groups"] if g["protected"] == "rank"]
         channels = self.bot.channel_permissions["channels"]
         all_items = {x["key"]: x for x in server + ranks + channels}
-        wanted = collections.defaultdict(dict)   # Schlüssel von Gruppe oder Channel -> {Recht: Wert oder None}
+        wanted = collections.defaultdict(dict)   # key of group or channel -> {permission: value or None}
         targets = [k["key"] for k in channels]
         for key, text, power, needed, at_most in CHANNEL_LADDERS:
             chosen = {x for value in raw.get(key, []) for x in value.split()}
             who = {}
             for g in server:
                 who[g["key"]] = {k["key"] for k in channels if k is not channel and self.may_in(g, k, power, needed)}
-                # Admins dürfen immer, und in den Standard-Channel kommt jeder, der auf den Server kommt.
+                # Admins may always, and everyone who joins the server gets into the default channel.
                 if g["key"] in chosen or permission_value(g, power) >= ALWAYS or key == "join" and channel["default"]:
                     who[g["key"]].add(channel["key"])
             try:
@@ -251,13 +251,13 @@ class ChannelPages:
                 for r in ranks:
                     wanted[r["key"]][power] = levels[guest["key"]] or None
 
-        # Alle sehen, wer drin ist. Reden dürfen alle, außer der Channel ist stumm (z. B. AFK).
+        # Everyone sees who is inside. Everyone may talk, unless the channel is muted (e.g. AFK).
         wanted[channel["key"]]["i_channel_needed_subscribe_power"] = None
         silent = ("talk" not in raw) if "talk_field" in raw else ("silent" in raw)
         wanted[channel["key"]]["i_client_needed_talk_power"] = MUTED if silent else None
-        # Sprech-Power am Channel selbst gilt für jeden darin und hebelt die Grenze aus, deshalb immer weg.
+        # Talk power at the channel itself applies to everyone inside and overrides the limit, so always remove it.
         wanted[channel["key"]]["i_client_talk_power"] = None
-        # Passwort und Höchstzahl (der Standard-Channel kann beides nicht haben)
+        # password and maximum (the default channel can have neither)
         if not channel["default"]:
             password = (raw.get("password") or [""])[0][:100]
             if "password_gone" in raw and channel["password"]:
@@ -284,7 +284,7 @@ class ChannelPages:
         return changes
 
     def change_channel(self, raw):
-        """Formulare der Channel-Rechte. Nur für den Admin. Gibt (Meldung, Adresse für danach) zurück."""
+        """Forms of the channel permissions. Admin only. Returns (message, address for afterwards)."""
         op = (raw.get("op") or [""])[0]
         key = (raw.get("k") or [""])[0].strip()[:20]
         back = f"/channels?view=permissions&k={urllib.parse.quote(key)}" if key else "/channels?view=permissions"
@@ -307,7 +307,7 @@ class ChannelPages:
             changes = self.channel_plan(channel, raw)
         except ValueError as err:
             return tr("Not saved: {error}", error=err), back
-        # Beim Wechsel auf einen anderen Channel speichert die Seite selbst und geht danach dorthin.
+        # When switching to another channel the page saves by itself and goes there afterwards.
         proceed = (raw.get("proceed") or [""])[0].strip()[:20]
         if proceed[1:].isdigit() and proceed[0] == "k":
             back = f"/channels?view=permissions&k={proceed}"
@@ -324,17 +324,17 @@ class ChannelPages:
 
     @staticmethod
     def spacer_title(sp):
-        """„[cspacer]Public“ wird zu „Public“, ein Spacer nur aus Strichen bleibt Striche."""
+        """“[cspacer]Public” becomes “Public”, a spacer made only of dashes stays dashes."""
         rest = re.sub(r"^\[[^\]]*spacer[^\]]*\]", "", sp["name"], flags=re.I).strip()
         return rest or tr("Empty spacer /{id}", id=sp['id'])
 
     @staticmethod
     def spacer_open(sp):
-        """Was an einem Spacer noch geht (Texte aus SPACER_RECHTE). Leer heißt: ganz gesperrt."""
+        """What still works at a spacer (texts from SPACER_PERMISSIONS). Empty means: fully locked."""
         return [text for perm, text, value in SPACER_PERMISSIONS if permission_value(sp, perm) < value]
 
     def change_spacer(self, block, key):
-        """Vorlage „Gesperrt“ auf einen Spacer (key) oder alle („alle“) anwenden bzw. wieder herausnehmen."""
+        """Apply the template “Locked” to a spacer (key) or all (“all”), or take it off again."""
         all_items = self.bot.channel_permissions.get("spacer") or []
         targets = all_items if key == "everyone" else [sp for sp in all_items if sp["key"] == key]
         if not targets:
@@ -358,7 +358,7 @@ class ChannelPages:
         return text
 
     def spacer_card(self, spacer):
-        """Übersicht der Spacer mit Vorlage „Gesperrt“: niemand kommt rein, schiebt hinein, bearbeitet oder löscht."""
+        """Overview of the spacers with the template “Locked”: nobody gets in, moves in, edits or deletes."""
         if not spacer:
             return ("<section class=panel id=spacer><div class=ph><h2>Spacer</h2></div><p class='muted u-m0'>"
                     + tr("No spacers found.") + "</p></section>")
@@ -383,14 +383,15 @@ class ChannelPages:
                 f"<div class=wide-scroll><table class='table matrix'><thead><tr><th>Spacer</th><th>{tr('State')}</th><th></th>"
                 f"</tr></thead><tbody>{lines}</tbody></table></div></section>")
 
-    # --- Channel-Rechte: Baum wie im TeamSpeak links, rechts ein Satz in Klartext, Schnellwahl und Reihen ---
+    # --- Channel permissions: tree like in TeamSpeak on the left, on the right a sentence in plain text, quick pick and
+    # entries ---
 
     @staticmethod
     def levels_from(server, power):
         """
-        Die Gruppen als Leiter für ein Recht (Reinkommen oder Hochladen): nach ihrer Power absteigend, gleiche Power
-        heißt gleiche Stufe. Was ein Channel erlaubt, ist immer eine solche Stufe und alles darüber (TeamSpeak vergleicht
-        nur Zahlen). Deshalb lassen die Chips nur so etwas zu, und es kann keinen Widerspruch geben.
+        The groups as a ladder for one permission (join or upload): by their power descending, same power means same
+        level. What a channel allows is always such a level and everything above (TeamSpeak only compares numbers).
+        That's why the chips only allow that, and there can't be a contradiction.
         """
         levels = collections.OrderedDict()
         for g in sorted(server, key=lambda g: -permission_value(g, power)):
@@ -414,14 +415,14 @@ class ChannelPages:
         return f"<div class=lchips data-ladder=up data-field={key}>{''.join(chips)}</div>"
 
     def channel_sentence(self, channel, server):
-        """Was gerade gilt, in einem Satz (das Skript schreibt ihn beim Ändern neu)."""
+        """What applies right now, in one sentence (the script rewrites it on change)."""
         def groups(power, needed):
             n = [g["name"] + (tr(" (with ranks)") if g["default"] else "") for g in server if self.may_in(g, channel, power, needed)]
             return n, len(n) == len(server)
 
         join, all_items = groups("i_channel_join_power", "i_channel_needed_join_power")
         up, up_all = groups("i_ft_file_upload_power", "i_ft_needed_file_upload_power")
-        and_text = lambda n: (", ".join(n[:-1]) + " und " + n[-1]) if len(n) > 1 else (n[0] if n else "nobody")
+        and_text = lambda n: (", ".join(n[:-1]) + tr(" and ") + n[-1]) if len(n) > 1 else (n[0] if n else tr("nobody"))
         parts = [tr("Everyone may join") if all_items or channel["default"] else tr("Only <b>{join}</b> may join", join=e(and_text(join)))]
         extra = [x for x in (tr("with password") if channel["password"] else "",
                              tr("at most {slots} people", slots=channel['places']) if channel["places"] is not None else "") if x]
@@ -432,7 +433,10 @@ class ChannelPages:
         return f"{parts[0]}, {talk}. {up_text}."
 
     def channel_tree(self, channels, channel, d):
-        """Channel-Baum wie im TeamSpeak: Sprechblasen (gelb mit Passwort, rot wenn voll), Leute unter ihrem Channel."""
+        """
+        Channel tree like in TeamSpeak: speech bubbles (yellow with password, red when full), people below their
+        channel.
+        """
         children = collections.defaultdict(list)
         ids = {k["id"] for k in channels}
         for k in channels:
@@ -452,9 +456,9 @@ class ChannelPages:
             for k in children.get(pid, []):
                 silent = permission_value(k, "i_client_needed_talk_power") >= MUTED
                 symbol = ((f"<span title=Standard-Channel>{li('home')}</span>" if k["default"] else "")
-                           + (f"<span title=Passwort>{li('lock')}</span>" if k["password"] else "")
-                           + (f"<span title='Niemand darf reden'>{li('silent')}</span>" if silent else "")
-                           + (f"<span class=number title=Höchstzahl>{len(crowd[k['id']])}/{k['places']}</span>"
+                           + (f"<span title='{tr('Password')}'>{li('lock')}</span>" if k["password"] else "")
+                           + (f"<span title='{tr('Nobody may talk')}'>{li('silent')}</span>" if silent else "")
+                           + (f"<span class=number title='{tr('Max. people')}'>{len(crowd[k['id']])}/{k['places']}</span>"
                               if k["places"] is not None else ""))
                 on = " on" if k is channel else ""
                 parts.append(f"<a class='kz{on} t-{min(depth, 30)}' href='/channels?view=permissions&k={k['key']}' "
@@ -474,7 +478,9 @@ class ChannelPages:
                 f"<div class=tree-list>{branch('0', 0)}</div>{legend}</nav>")
 
     def channel_permissions_page(self, d):
-        """Channel-Rechte: links der Baum wie im TeamSpeak, rechts die Einstellungen des gewählten Channels."""
+        """
+        Channel permissions: the tree like in TeamSpeak on the left, the settings of the chosen channel on the right.
+        """
         snapshot = self.bot.channel_permissions
         read = self.bot.read_job
         if read:
@@ -515,9 +521,9 @@ class ChannelPages:
                 f"{self.spacer_card(snapshot.get('spacer') or [])}")
 
     def channel_skeleton(self):
-        """Platzhalter in der Form der Seite, solange die Rechte geladen werden."""
+        """Placeholder in the shape of the page while the permissions load."""
         def sk(w, h, extra=""):
-            """w: Breite wie „16px“ oder „42%“, h: Höhe in px, extra: weitere Klassen."""
+            """w: width like “16px” or “42%”, h: height in px, extra: more classes."""
             width = f"bw-{w[:-1]}" if w.endswith("%") else f"pw-{w[:-2]}"
             return f"<span class='sk {width} hpx-{h}{' ' + extra if extra else ''}'></span>"
         tree = "".join(
@@ -535,7 +541,7 @@ class ChannelPages:
                 f"{entry(tr('Talk'), sk('38px', 22, 'u-rounded11'))}{entry(tr('Upload files'), chips)}</div></section></div>")
 
     def channel_form(self, channel, server, channels):
-        """Die Einstellungen eines Channels: Satz, Schnellwahl, Reihen. Speichern über die Leiste unten."""
+        """The settings of a channel: sentence, quick pick, entries. Saved via the bar at the bottom."""
         def entry(title, note, ctrl, css_class=""):
             return (f"<div class='entry{css_class}'><div class=txt><b>{title}</b><small>{note}</small></div>"
                     f"<div class=ctrl>{ctrl}</div></div>")
@@ -560,15 +566,15 @@ class ChannelPages:
             places = "" if channel["places"] is None else str(channel["places"])
             lines.append(entry(tr("Password"), pw_help, pw))
             lines.append(entry(tr("Max. people"), tr("This many fit in at the same time. ∞ means no limit."),
-                                f"<span class=stepper><button type=button data-step=-1 aria-label=Weniger>−</button>"
+                                f"<span class=stepper><button type=button data-step=-1 aria-label='{tr('Less')}'>−</button>"
                                 f"<input type=text inputmode=numeric name=places value='{places}' placeholder=∞ "
-                                f"aria-label=Höchstzahl><button type=button data-step=1 aria-label=Mehr>+</button></span>"
+                                f"aria-label='{tr('Max. people')}'><button type=button data-step=1 aria-label='{tr('More')}'>+</button></span>"
                                 + hidden(places_previous=places)))
         talk = permission_value(channel, "i_client_needed_talk_power")
         lines.append(entry(tr("Talk"), tr("Everyone in the channel may talk. Off means: nobody, e.g. in the AFK "
                                             "channel. Everyone can always see who is inside."),
                             f"<label class=toggle_switch><input type=checkbox name=talk{' checked' if talk < MUTED else ''} "
-                            f"aria-label='Alle dürfen reden'><span class=track></span></label>{hidden(talk_field='1')}"))
+                            f"aria-label='{tr('Everyone may talk')}'><span class=track></span></label>{hidden(talk_field='1')}"))
         lines.append(entry(tr("Upload files"), tr("Higher ones may join too. Anyone inside can browse."),
                             up))
         hints = []
@@ -601,7 +607,7 @@ class ChannelPages:
                 f"{hidden(op='save', k=channel['key'])}{head}<div class=entries>{''.join(lines)}{warn}</div></form>")
 
     def channel_overview(self, server, channels):
-        """Alle auf einen Blick: wer darf rein, wer darf hochladen, Reden, Passwort, Höchstzahl. Klick öffnet den Channel."""
+        """All at a glance: who may enter, who may upload, talk, password, maximum. A click opens the channel."""
         def who(channel, power, needed):
             names = [g["name"] for g in server if self.may_in(g, channel, power, needed)]
             return "everyone" if len(names) == len(server) else ", ".join(names) or "nobody"

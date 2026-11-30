@@ -1,12 +1,12 @@
 """
-Eure eigenen Icons (PNG) aus dem Ordner hambot/icons. Sie sind absichtlich nicht im Repo: Jeder legt seine eigenen
-dorthin (welche Namen, steht in hambot/icons/LIESMICH.md). Fehlt ein Bild, zeigt die Webseite an der Stelle keins.
+Your own icons (PNG) from the folder hambot/icons. They are deliberately not in the repo: everyone puts their own there
+(which names, see hambot/icons/README.md). If a picture is missing, the website shows none at that spot.
 """
 
 import os
 
 
-# In Docker im Datenordner, sonst wie bisher in hambot/icons.
+# In Docker in the data folder, otherwise as before in hambot/icons.
 FOLDER = (os.path.join(os.environ["HAMBOT_DATA"], "icons") if os.environ.get("HAMBOT_DATA")
           else os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons"))
 
@@ -31,5 +31,5 @@ def load_icons():
     return icons
 
 
-# Name -> Inhalt der PNG-Datei
+# Name -> content of the PNG file
 ICONS = load_icons()

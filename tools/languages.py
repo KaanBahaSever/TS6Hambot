@@ -1,9 +1,9 @@
 """
-Sammelt alle übersetzbaren Texte aus dem Code (tr("…") in Python, TR("…") in skript.js) und gleicht die Sprachdateien
-in sprachen/ ab: neue Texte kommen leer dazu, nicht mehr benutzte fliegen raus, Übersetzungen bleiben.
+Collects all translatable texts from the code (tr("…") in Python, TR("…") in script.js) and syncs the language files in
+languages/: new texts are added empty, unused ones are removed, translations stay.
 
-    python werkzeuge/sprachen.py          alle Sprachdateien abgleichen, fehlende Übersetzungen zählen
-    python werkzeuge/sprachen.py fr       neue Sprachdatei sprachen/fr.json anlegen (Vorlage zum Übersetzen)
+    python tools/languages.py          sync all language files, count missing translations
+    python tools/languages.py fr       create a new language file languages/fr.json (template to translate)
 """
 
 import ast
@@ -52,7 +52,7 @@ def sync(code):
         f.write("\n")
     lacking = [t for t in text_map if not new[t]]
     gone = [t for t in old if t not in new]
-    print(f"{code}.json: {len(text_map)} Texte, {len(lacking)} ohne Übersetzung, {len(gone)} nicht mehr benutzt (entfernt).")
+    print(f"{code}.json: {len(text_map)} texts, {len(lacking)} without translation, {len(gone)} no longer used (removed).")
     return lacking
 
 

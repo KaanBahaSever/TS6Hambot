@@ -1,6 +1,6 @@
 """
-Bot → Funktionen und Bot → Musikbot (Klickdummy v7): gleich hohe Karten mit Schalter, „Einstellen“ öffnet rechts die
-Seitenleiste mit allen Einstellungen. Gespeichert wird wie bisher über /settings (teil=…).
+Bot → Features and Bot → Music bot (click dummy v7): cards of equal height with a switch, “Configure” opens the side
+drawer on the right with all settings. Saved as before via /settings (part=…).
 """
 
 import collections
@@ -14,10 +14,10 @@ from ..i18n import tr
 
 
 class FeaturesPages:
-    """Teil der Klasse Webseite (web/server.py). Ersetzt die aufklappenden Kacheln."""
+    """Part of the Website class (web/server.py). Replaces the expanding tiles."""
 
     def channel_options(self, channels, current, empty_text=""):
-        """Optionen fürs Dropdown: Pfad als Wert (so speichert der Bot Channels), dazu ein fehlender alter Wert."""
+        """Options for the dropdown: path as value (that is how the bot stores channels), plus a missing old value."""
         paths = self.paths(channels)
         cid = find_channel(channels, current)
         options = [(p, p) for p in paths.values()]
@@ -30,7 +30,7 @@ class FeaturesPages:
         return options, paths.get(cid, current)
 
     def toggle_form(self, part, title, on):
-        """Der Schalter auf der Karte: eigenes kleines Formular, wirkt sofort."""
+        """The switch on the card: its own small form, works right away."""
         word = tr("Turn off {name}", name=title) if on else tr("Turn on {name}", name=title)
         return (f"<form method=post action=/settings class=fast>{hidden(part='toggle', op=part)}"
                 f"<button class='toggle_switch button' name=active value={'0' if on else '1'} aria-pressed={'true' if on else 'false'} "
@@ -83,7 +83,7 @@ class FeaturesPages:
                                       "the details on the right.")
                 + f"</p><div class=fcards data-flip>{''.join(cards)}</div>{drawers}")
 
-    # --- Seitenleisten ---
+    # --- Side drawers ---
 
     def afk_drawer(self, d, opened):
         s = self.bot.s
@@ -190,7 +190,7 @@ class FeaturesPages:
             fields["active"] = "on"
         return tray("sl-new", li("folder"), tr("New channels"), content, opened, fields=fields, close_link="/features")
 
-    # --- Bot → Musikbot ---
+    # --- Bot → Music bot ---
 
     def music_bot_page(self, d):
         bot = self.bot

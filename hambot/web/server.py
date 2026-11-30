@@ -1,4 +1,4 @@
-"""Der Webserver des Dashboards: Anmeldung, Aktionen und das Gerüst der Seiten."""
+"""The dashboard's web server: sign-in, actions and the frame of the pages."""
 
 import hmac
 import ipaddress
@@ -48,9 +48,9 @@ from .. import i18n
 from ..i18n import tr, tr_bot
 from .game_drawer import GamesDrawer
 
-# Netze von Cloudflare (https://www.cloudflare.com/ips/). Läuft die Domain über Cloudflare (orangene Wolke), kommen alle
-# Anfragen von dort, und die echte Adresse des Besuchers steht im Kopf CF-Connecting-IP. Nur von diesen Netzen zählt der
-# Kopf, sonst könnte ihn jeder selbst mitschicken und so die Sperre nach Fehlversuchen umgehen.
+# Networks of Cloudflare (https://www.cloudflare.com/ips/). If the domain runs through Cloudflare (orange cloud), all
+# requests come from there, and the visitor's real address is in the header CF-Connecting-IP. The header only counts
+# from these networks, otherwise anyone could send it along and so get around the lock after failed attempts.
 CLOUDFLARE = [ipaddress.ip_network(n) for n in (
     "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18",
     "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
@@ -58,7 +58,7 @@ CLOUDFLARE = [ipaddress.ip_network(n) for n in (
     "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32")]
 
 
-# Frühere deutsche Adressen der Seiten -> neue (Weiterleitung für alte Lesezeichen)
+# earlier German addresses of the pages -> new ones (redirect for old bookmarks)
 OLD_ADDRESSES = {"/statistik": "/statistics", "/aktivitaet": "/activity", "/gruppen": "/groups", "/spieleserver": "/game-servers",
                  "/funktionen": "/features", "/musikbot": "/music-bot", "/raenge": "/ranks", "/sicherheit": "/security",
                  "/konten": "/accounts", "/verbindung": "/connection", "/konto": "/account", "/bausteine": "/components",
@@ -67,28 +67,28 @@ OLD_ADDRESSES = {"/statistik": "/statistics", "/aktivitaet": "/activity", "/grup
 
 class WebServer(ThreadingHTTPServer):
     daemon_threads = True
-    # Unter Windows ließe SO_REUSEADDR einen zweiten Bot still auf denselben Port, dann antwortet der falsche.
+    # On Windows SO_REUSEADDR would silently let a second bot onto the same port, then the wrong one answers.
     allow_reuse_address = os.name != "nt"
 
     def handle_error(self, request, client_address):
-        pass  # abgebrochene Verbindungen oder http auf dem https-Port nicht in die Konsole schreiben
+        pass  # don't write aborted connections or http on the https port to the console
 
 
 class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesDrawer, OverviewPages, ChannelPages, GamesPages, GroupsPages, GroupsWizard, SettingsPages,
                RanksPages, ColorPages, SecurityPages, ComponentsPages, BaseHTTPRequestHandler):
     bot = None
     https = False
-    timeout = 30    # langsame oder hängende Verbindungen nach 30 Sekunden schließen
-    account = None    # wer gerade angemeldet ist (pro Anfrage)
+    timeout = 30    # close slow or hanging connections after 30 seconds
+    account = None    # who is signed in right now (per request)
 
     def log_message(self, *args):
-        pass  # Zugriffe nicht in die Konsole schreiben
+        pass  # don't write requests to the console
 
     def version_string(self):
-        return "TS-Verwaltung"  # statt „BaseHTTP/0.6 Python/3.x“: keine Versionsnummern für Angreifer
+        return "TS-Verwaltung"  # instead of “BaseHTTP/0.6 Python/3.x”: no version numbers for attackers
 
     def visitors_ip(self):
-        """Adresse des Besuchers. Über Cloudflare die echte, nicht die von Cloudflare (die teilen sich viele)."""
+        """Address of the visitor. Via Cloudflare the real one, not Cloudflare's (many share those)."""
         ip = self.client_address[0]
         real = (self.headers.get("CF-Connecting-IP") or "").strip()
         try:
@@ -98,7 +98,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             pass
         return ip
 
-    # --- Konten und Sitzung ---
+    # --- Accounts and session ---
 
     def accounts(self):
         return self.bot.s["website"].setdefault("accounts", [])
@@ -116,8 +116,8 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
 
     def session(self):
         """
-        Gibt (Token, Sitzungsdaten) zurück und setzt self.konto. Wurde das Konto gelöscht oder sein
-        Passwort geändert, gilt die Sitzung nicht mehr.
+        Returns (token, session data) and sets self.account. If the account was deleted or its password changed, the
+        session is no longer valid.
         """
         cookie = SimpleCookie(self.headers.get("Cookie", ""))
         token = cookie["session"].value if "session" in cookie else ""
@@ -126,15 +126,15 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             account = self.find_account(data["name"]) if data else None
             if data and data["until"] > time.time() and account and account.get("snapshot", 0) == data["snapshot"]:
                 self.account = account
-                i18n.put(account.get("language", ""))   # eigene Sprache des Kontos, sonst die des Bots
+                i18n.put(account.get("language", ""))   # own language of the account, otherwise the bot's
                 return token, data
             SESSIONS.pop(token, None)
         return None, None
 
     def confirm_password(self, password):
         """
-        Das eigene Passwort für heikle Änderungen (Passwort, TS-Server, Panels, Ränge zurücksetzen). Fehlversuche zählen
-        wie bei der Anmeldung pro Konto: Nach 10 in 15 Minuten geht 15 Minuten nichts, auch nicht mit dem richtigen.
+        The own password for sensitive changes (password, TS server, panels, resetting ranks). Failed attempts count per
+        account as with signing in: after 10 within 15 minutes nothing works for 15 minutes, not even the right one.
         """
         from .accounts import check_password
         keyname = "konto:" + str(self.account.get("name", "")).lower()
@@ -160,10 +160,10 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin")
         if self.https:
-            # Der Browser merkt sich ein Jahr lang: diese Seite nur mit https öffnen, nie mehr unverschlüsselt.
+            # For a year the browser remembers: open this page only with https, never unencrypted again.
             self.send_header("Strict-Transport-Security", "max-age=31536000")
-        # Skripte und Styles nur als eigene Dateien (/script.js, /style.css), nichts im HTML selbst: Schmuggelt jemand doch Code in die Seite,
-        # führt der Browser ihn nicht aus.
+        # Scripts and styles only as own files (/script.js, /style.css), nothing in the HTML itself: if someone does
+        # smuggle code into the page, the browser does not run it.
         self.send_header("Content-Security-Policy",
                          "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; "
                          "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
@@ -178,12 +178,12 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         self.answer(303, "", [("Location", target)] + list(headers))
 
     def back(self):
-        """Nach einer Aktion zurück auf die Seite, von der sie kam."""
+        """After an action back to the page it came from."""
         parts = urllib.parse.urlsplit(self.headers.get("Referer", ""))
         if parts.path not in PAGES_PATHS:
             return "/"
-        # Nur wenige, geprüfte Teile der Adresse übernehmen: den offenen Bereich (?teil=…) und auf der Seite Gruppen
-        # die offene Liste zum Hinzufügen (?plus=Gruppe, Suche, Filter), damit man gleich die Nächste aufnehmen kann.
+        # Take over only a few checked parts of the address: the open area (?part=…) and on the Groups page the open
+        # list for adding (?plus=group, search, filter), so the next one can be added right away.
         values = urllib.parse.parse_qs(parts.query)
         part = (values.get("part") or [""])[0]
         keep = {"part": part} if part.replace("_", "").isalpha() else {}
@@ -192,7 +192,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             keep["view"] = view
         more = (values.get("more") or [""])[0]
         if parts.path == "/groups" and more.isdigit():
-            return f"/groups?more={more}#mehr"
+            return f"/groups?more={more}#more"
         plus = (values.get("plus") or [""])[0]
         if parts.path == "/groups" and plus.isdigit():
             keep["plus"] = plus
@@ -206,7 +206,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
 
     @staticmethod
     def failed(text):
-        """Ob eine Rückmeldung nach einem Fehler klingt (dann bleibt die Seitenleiste offen)."""
+        """Whether a reply sounds like an error (then the side drawer stays open)."""
         return i18n.starts_like(text, ("Not ", "Please", "Your password", "The API key", "The port", "The fingerprint",
                                            "The address", "The name", "The key", "The script", "The hours", "The channels",
                                            "Unknown", "This ", "A real", "A game", "A panel", "With “", "Without a", "No ",
@@ -214,24 +214,24 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
 
     def same_origin(self):
         """
-        Formulare dürfen nur von dieser Seite selbst kommen. Schützt davor, dass eine fremde Webseite im
-        Browser eines Angemeldeten heimlich Knöpfe drückt.
+        Forms may only come from this page itself. Protects against a foreign website secretly pressing buttons in the
+        browser of someone signed in.
         """
         origin = self.headers.get("Origin") or self.headers.get("Referer") or ""
         return bool(origin) and urllib.parse.urlsplit(origin).netloc == self.headers.get("Host", "")
 
-    # --- Anfragen ---
+    # --- Requests ---
 
     def handle(self):
-        """Kommt auf dem https-Port eine unverschlüsselte Anfrage, leitet die Seite auf https um."""
+        """If an unencrypted request comes in on the https port, the page redirects to https."""
         if self.https and isinstance(self.request, ssl.SSLSocket):
             try:
-                first = socket.socket.recv(self.request, 1, socket.MSG_PEEK)   # ohne TLS hineinschauen
+                first = socket.socket.recv(self.request, 1, socket.MSG_PEEK)   # peek without TLS
             except OSError:
                 return
             if not first:
                 return
-            if first[0] != 0x16:   # 0x16 = Beginn eines TLS-Handshakes
+            if first[0] != 0x16:   # 0x16 = start of a TLS handshake
                 return self.after_https()
         super().handle()
 
@@ -263,7 +263,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         self.safe(self.request_post)
 
     def safe(self, send_request):
-        """Ein Fehler im Bot zeigt dem Besucher nur eine kurze Meldung, die Einzelheiten stehen in der Konsole."""
+        """An error in the bot shows the visitor only a short message, the details are in the console."""
         self.sent = False
         try:
             send_request()
@@ -279,7 +279,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
     def request_get(self):
         i18n.put("")
         path = self.path.split("?")[0]
-        if path in OLD_ADDRESSES:   # Lesezeichen mit früheren deutschen Adressen
+        if path in OLD_ADDRESSES:   # bookmarks with earlier German addresses
             rest = self.path[len(path):]
             return self.redirect(target=OLD_ADDRESSES[path] + (rest if re.fullmatch(r"\?[\w=&%.-]{0,200}", rest) else ""))
         if path.startswith("/icon/") and path.endswith(".png") and path[6:-4] in ICONS:
@@ -302,7 +302,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         if (path == "/settings" or PAGES[path][2]) and not self.is_admin():
             return self.redirect()
         if path == "/settings":
-            # Alte Adressen (Lesezeichen, Links im Log) auf die neuen Seiten umleiten
+            # Redirect old addresses (bookmarks, links in the log) to the new pages
             part = (urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("part") or [""])[0]
             return self.redirect(target=self.settings_target(part))
         notice, data["notice"] = data.get("notice"), ""
@@ -313,8 +313,8 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         if not self.same_origin():
             return self.answer(403, tr("Not allowed."), typ="text/plain; charset=utf-8")
         if self.path == "/icons":
-            return self.icons_upload()  # Dateien, größer als die anderen Formulare
-        # Nur Zahlen von 0 bis 20000 annehmen: Bei -1 würde read() sonst bis zum Ende der Verbindung lesen.
+            return self.icons_upload()  # files, bigger than the other forms
+        # Only accept numbers from 0 to 20000: with -1 read() would otherwise read until the end of the connection.
         length_val = self.headers.get("Content-Length") or "0"
         length_val = min(int(length_val), 20000) if length_val.isdigit() else 0
         raw = urllib.parse.parse_qs(self.rfile.read(length_val).decode("utf-8", "replace"), keep_blank_values=True)
@@ -332,7 +332,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             safe = "; Secure" if self.https else ""
             return self.redirect([("Set-Cookie", f"session=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/{safe}")])
         if self.account.get("new_password") and self.path not in ("/account", "/setup"):
-            return self.redirect()  # mit dem Start-Passwort geht erst mal nur: eigenes Passwort festlegen
+            return self.redirect()  # with the start password the only thing possible at first: set an own password
         if self.path == "/setup" and self.is_admin():
             data["notice"] = self.change_setup(form, raw, data)
             return self.redirect(target="/")
@@ -340,14 +340,14 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             data["notice"] = self.action(form)
         elif self.path == "/settings" and self.is_admin():
             data["notice"] = self.store_settings(raw)
-            # Auf den Seiten Funktionen bleibt die Kachel offen, die gerade gespeichert wurde.
-            # Der Schalter allein klappt nichts auf, er springt nur zur Kachel.
+            # On the Features pages the tile that was just saved stays open. The switch alone does not expand anything,
+            # it only jumps to the tile.
             part = (raw.get("part") or [""])[0]
             toggle_switch = part == "toggle"
             if toggle_switch:
                 part = (raw.get("op") or [""])[0]
             target = self.back()
-            # Hat es nicht geklappt, geht die Seitenleiste wieder auf, damit man die Eingaben nicht verliert.
+            # If it didn't work, the side drawer opens again so the input is not lost.
             drawer = (raw.get("drawer") or [""])[0]
             if re.fullmatch(r"sl-[a-z]{2,20}", drawer) and self.failed(data["notice"]):
                 target += ("&" if "?" in target else "?") + "open=" + drawer
@@ -367,7 +367,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
                 target = self.back()
                 return self.redirect(target=target + ("&" if "?" in target else "?") + "open=" + drawer)
         elif self.path == "/game-servers/query":
-            # Fragen des Assistenten (Serverliste, Adresse prüfen …): Antwort als JSON statt einer neuen Seite.
+            # Questions of the wizard (server list, check address …): answer as JSON instead of a new page.
             if not self.is_admin():
                 return self.answer(403, json.dumps({"ok": False, "text": tr("Admin only.")}), typ="application/json")
             return self.answer(200, json.dumps(self.games_query(raw), ensure_ascii=False),
@@ -381,7 +381,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
     def login(self, form):
         ip = self.visitors_ip()
         name = form.get("name", "").strip()[:32]
-        # Fehlversuche zählen pro Adresse und pro Kontoname, damit auch verteiltes Raten gebremst wird.
+        # Failed attempts count per address and per account name, so distributed guessing is slowed down too.
         keyname = (ip, "konto:" + name.lower())
         now = time.time()
         with LOCK:
@@ -398,13 +398,13 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
                 for k in keyname:
                     FAILED_ATTEMPTS.setdefault(k, []).append(now)
                 ip_close, account_close = len(FAILED_ATTEMPTS[ip]) == 5, len(FAILED_ATTEMPTS[keyname[1]]) == 10
-            # Fehlversuche in die Konsole, damit man merkt, wenn jemand Passwörter rät. Der Name kommt vom Besucher:
-            # keine Steuerzeichen, sonst könnte er Zeilen in der Konsole vortäuschen. Nach der Sperre kommt nichts
-            # mehr dazu, so bleibt die Konsole auch bei vielen Versuchen lesbar.
+            # Failed attempts go to the console, so you notice when someone guesses passwords. The name comes from the
+            # visitor: no control characters, otherwise they could fake lines in the console. After the lock nothing
+            # more is added, so the console stays readable even with many attempts.
             clean = re.sub(r"[\x00-\x1f\x7f-\x9f]", "", name) or "(leer)"
             log(tr_bot("Website: Sign-in as “{name}” from {ip} failed.", name=clean, ip=ip))
             if ip_close or account_close:
-                # Auch unter Aktivität, die sehen alle Konten. Die Adresse deshalb nur in der Konsole.
+                # Also under Activity, which all accounts see. So the address only in the console.
                 who = f"Adresse {ip}" if ip_close else f"Konto „{clean}“"
                 log(tr_bot("Website: {who} locked for 15 minutes.", who=who))
                 event(tr_bot("Website: Too many wrong passwords when signing in as “{account}”, locked for 15 "
@@ -423,10 +423,10 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
                                     f"Max-Age={SESSION_HOURS * 3600}{safe}")])
 
     def check_login(self, name, password):
-        """Gibt das Konto zurück, wenn Name und Passwort (oder ein Einmal-Code aus der Konsole) stimmen, sonst None."""
+        """Returns the account if name and password (or a one-time code from the console) are right, otherwise None."""
         w = self.bot.s["website"]
-        # Einmal-Code aus der Konsole: erste Anmeldung oder Passwort vergessen. Nur Eingaben, die wie ein Code aussehen,
-        # zählen als Versuch, sonst würde ein vertipptes Passwort den Code aufbrauchen.
+        # One-time code from the console: first sign-in or forgotten password. Only input that looks like a code counts
+        # as an attempt, otherwise a mistyped password would use up the code.
         if looks_like_code(password) and one_time_code_open():
             ok, record = redeem_one_time_code(name, password)
             if ok:
@@ -437,7 +437,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
                         account = {"name": record["name"], "permissions": [], "snapshot": 0, "admin": True}
                         self.accounts().append(account)
                     if account is not None:
-                        # Neuer Stand meldet alle anderen Geräte ab. Ein Zufalls-Hash, bis das eigene Passwort steht.
+                        # A new snapshot signs out all other devices. A random hash until the own password is set.
                         account.update(hash=password_hash(secrets.token_urlsafe(24)), snapshot=account.get("snapshot", 0) + 1,
                                      new_password=True)
                         save_settings(self.bot.s)
@@ -448,15 +448,15 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
                     return account
         admin_name = str(w.get("admin_name") or "admin")
         plain_text = str(w.get("password") or "")
-        # Ein Passwort in manage.json setzt das Passwort des Admins (erste Anmeldung oder Passwort vergessen).
-        # Nach der ersten Anmeldung damit steht es nur noch als Hash drin.
+        # A password in manage.json sets the admin's password (first sign-in or forgotten password). After the first
+        # sign-in with it, it is only stored as a hash.
         if plain_text and name.lower() == admin_name.lower() and hmac.compare_digest(password.encode(), plain_text.encode()):
             with LOCK:
                 account = self.find_account(admin_name)
                 if account is None:
                     account = {"name": admin_name, "permissions": [], "snapshot": 0}
                     self.accounts().append(account)
-                # Das Start-Passwort stand in der Konsole: gleich nach der Anmeldung ein eigenes festlegen (Einrichtung).
+                # The start password was in the console: set an own one right after signing in (setup).
                 account.update(admin=True, hash=password_hash(password), snapshot=account.get("snapshot", 0) + 1,
                              new_password=True)
                 w["password"] = ""
@@ -498,7 +498,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             if op == "move" and ids["clid"].isdigit() and ids["cid"].isdigit():
                 q.cmd("clientmove", {"clid": ids["clid"], "cid": ids["cid"]})
                 text = f"{name} verschoben."
-                # Gleich richtig anzeigen, nicht erst nach der nächsten Runde des Bots.
+                # Show correctly right away, not only after the bot's next cycle.
                 for c in snapshot.get("clients", []):
                     if c["clid"] == ids["clid"]:
                         c["cid"] = ids["cid"]
@@ -514,13 +514,13 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
                 music_bot["cid"] = home
                 text = tr("Music bot brought back to {home_channel}.", home_channel=m.get('home_channel'))
             elif op in ("give_group", "take_group") and self.group_locked(ids["sgid"]):
-                # Auch hier prüfen, nicht nur im Menü: Ein Formular lässt sich von Hand nachbauen.
+                # Check here as well, not only in the menu: a form can be rebuilt by hand.
                 return self.group_locked(ids["sgid"])
             elif op == "give_group" and ids["sgid"].isdigit() and ids["cldbid"].isdigit():
                 q.cmd("servergroupaddclient", {"sgid": ids["sgid"], "cldbid": ids["cldbid"]})
                 text = tr("{name} is now in the group {group}.", name=name, group=group)
                 self.bot.groups_time = 0
-                # Gleich richtig anzeigen (z. B. „schon drin“ in der Liste zum „+“), nicht erst nach der nächsten Runde.
+                # Show correctly right away (e.g. “already in” in the list for the “+”), not only after the next cycle.
                 items = (self.bot.groups_state or {}).get("members", {}).setdefault(ids["sgid"], [])
                 if not any(str(m.get("cldbid")) == ids["cldbid"] for m in items):
                     items.append({"cldbid": ids["cldbid"], "client_nickname": name})
@@ -534,13 +534,13 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             elif op in ("poke", "message") and not message:
                 return tr("Please type a message first.")
             elif op == "poke" and ids["clid"].isdigit():
-                q.cmd("clientpoke", {"clid": ids["clid"], "msg": message[:100]})  # TeamSpeak erlaubt hier nur 100 Zeichen
+                q.cmd("clientpoke", {"clid": ids["clid"], "msg": message[:100]})  # TeamSpeak only allows 100 characters here
                 text = f"{name} angestupst."
             elif op == "message" and ids["clid"].isdigit():
                 q.cmd("sendtextmessage", {"targetmode": 1, "target": ids["clid"], "msg": message[:1000]})
                 text = tr("Message sent to {name}.", name=name)
             elif op in ("kick_channel", "kick_server") and ids["clid"].isdigit():
-                # reasonid 4: aus dem Channel (landet im Standard-Channel), 5: vom Server
+                # reasonid 4: from the channel (lands in the default channel), 5: from the server
                 q.cmd("clientkick", {"clid": ids["clid"], "reasonid": 4 if op == "kick_channel" else 5})
                 text = tr("{name} kicked from the channel.", name=name) if op == "kick_channel" else tr("{name} kicked from the server.", name=name)
             else:
@@ -552,10 +552,10 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         event(tr_bot("Website ({name}): {content}", name=who, content=text))
         return text
 
-    # --- Seiten ---
+    # --- Pages ---
 
     def login_page(self, error="", name="", mode="login"):
-        """Anmelden, „Passwort vergessen“ (Code per TS-Nachricht oder Konsole) und „Code geschickt“."""
+        """Sign in, “Forgot password” (code via TS message or console) and “Code sent”."""
         hint = f"<p class=err>{e(error)}</p>" if error else ""
         head = f"{icon(logo(self.default_color()))}"
         ts_on = self.bot.s["security"].get("ts_reset", True)
@@ -589,7 +589,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
 
     @staticmethod
     def settings_target(part):
-        """Wo ein Bereich der früheren Seite Einstellungen jetzt steht."""
+        """Where an area of the former settings page is now."""
         if part == "music_bot":
             return "/music-bot#f-musikbot"
         if part in ("afk", "welcome", "rooms", "new_channels"):
@@ -598,7 +598,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
                 "bot_name": "/connection"}.get(part, "/features")
 
     def side_drawer(self, path, data):
-        """Links: Logo, der TS-Server, das Menü in Gruppen (aufklappbar), unten Mein Konto und Abmelden."""
+        """Left: logo, the TS server, the menu in groups (collapsible), at the bottom My account and Sign out."""
         admin = self.is_admin()
         groups = []
         for group, ic, admin_only, items in MENU:
@@ -635,8 +635,8 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         if self.is_admin():
             step = self.setup_step()
             if step:
-                return self.setup_page(step, notice, session)   # Einrichtung in 5 Schritten, eigene Seite
-        # Nach einem Einmal-Code (auch bei Freunden) zuerst ein eigenes Passwort festlegen.
+                return self.setup_page(step, notice, session)   # setup in 5 steps, own page
+        # After a one-time code (friends too) set an own password first.
         setup = (1, self.first_password_form()) if self.account.get("new_password") else None
         if setup:
             step, content = setup
@@ -664,7 +664,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
                 f"<div class=title><span class=crumb>{e(group)}</span><h1>{e(title)}</h1></div>"
                 f"<div class=meta><span>{date}</span>{live}</div></header>")
         toast = f"<div class=toast role=status>{e(notice)}</div>" if notice else ""
-        # Das Kästchen „menue“ klappt auf dem Handy die Seitenleiste auf, ganz ohne Skript.
+        # On the phone the checkbox “menu” opens the side panel, without any script.
         return page(f"{title} · {tr('TS Admin')}",
                      f"<input type=checkbox id=menu class=menu-on aria-hidden=true tabindex=-1>"
                      f"<div class=app>{self.side_drawer(path, data)}<label for=menu class=menu-close aria-hidden=true></label>"
@@ -672,7 +672,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
                      color=self.color())
 
     def connection_hint(self):
-        """Nach einer Minute ohne TS-Server ein Band oben: Vielleicht hat sich die interne Adresse geändert."""
+        """After one minute without TS server a band at the top: maybe the internal address changed."""
         v = self.bot.connection
         if v["connected"] or time.time() - v["since"] < 60 or (self.is_admin() and self.setup_step()):
             return ""
@@ -686,15 +686,15 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
 
     def server_data(self):
         """
-        Die Seite fragt den TS-Server nicht selbst, sondern zeigt, was der Bot zuletzt geholt hat (höchstens
-        ein paar Sekunden alt). Sonst würden viele Seitenaufrufe den Flood-Schutz des TS-Servers auslösen.
+        The page does not ask the TS server itself, it shows what the bot fetched last (at most a few seconds old).
+        Otherwise many page views would trigger the TS server's flood protection.
         """
         snapshot, groups = self.bot.snapshot, self.bot.groups_state
         if not snapshot or not groups:
             return None
         items = groups["items"]
         return {"clients": snapshot["clients"], "channels": snapshot["channels"],
-                "groups": [g for g in items if g.get("type") == "1"],  # 0 sind Vorlagen, 2 Query-Gruppen
+                "groups": [g for g in items if g.get("type") == "1"],  # 0 are templates, 2 query groups
                 "members": groups["members"],
                 "groups_names": {g["sgid"]: g.get("name", "") for g in items},
                 "servername": groups["servername"], "slots": groups["slots"]}
@@ -711,12 +711,12 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
 
     @staticmethod
     def bar(share):
-        """Gepunktete Leiste für Anteile (z. B. Weg bis zum nächsten Rang)."""
+        """Dotted bar for shares (e.g. the way to the next rank)."""
         return dots_drawer(share)
 
     @staticmethod
     def paths(channels):
-        """Channel-ID -> Pfad wie „Bots/Musik“, so wie ihn manage.json versteht."""
+        """Channel ID -> path like “Bots/Music”, the way manage.json understands it."""
         after_id = {c["cid"]: c for c in channels}
 
         def path(c, depth=0):
@@ -729,14 +729,14 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         return max(self.bot.history, key=lambda p: p[1], default=None)
 
     def rank_icons(self):
-        """Servergruppen-ID jeder Rang-Gruppe -> ihr Abzeichen."""
+        """server group ID of every rank group -> its badge."""
         return {str(st["sgid"]): self.bot.rank_image(i) for i, st in enumerate(self.bot.s["ranks"].get("levels") or [])
                 if st.get("sgid")}
 
     def groups_icon(self, sgid, name):
         """
-        Ränge haben ihr eigenes Abzeichen. Alle anderen Gruppen ihr Icon aus dem TeamSpeak, wenn der Bot es hat
-        (Bot → Ränge), sonst eins passend zum Namen.
+        Ranks have their own badge. All other groups their icon from TeamSpeak if the bot has it (Bot → Ranks),
+        otherwise one matching the name.
         """
         items = (self.bot.groups_state or {}).get("items") or []
         icon_id = next((g.get("iconid") for g in items if g.get("sgid") == sgid), None)
@@ -745,9 +745,9 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
 
 def https_kontext():
     """
-    Eigenes Zertifikat für https. Beim ersten Start erzeugt der Bot es selbst (hambot/zertifikat.py, ohne openssl)
-    und legt es neben start.py. Es ist selbst ausgestellt: Der Browser warnt beim ersten Besuch einmal, verschlüsselt
-    ist trotzdem. Den Fingerabdruck in der Konsole mit dem im Browser vergleichen, dann ist es sicher das eigene.
+    Own certificate for https. At the first start the bot creates it itself (hambot/certificate.py, without openssl) and
+    puts it in the data folder. It is self-signed: the browser warns once at the first visit, it is encrypted anyway.
+    Compare the fingerprint in the console with the one in the browser, then it is surely your own.
     """
     cert = os.path.join(DATA_FOLDER, "web_cert.pem")
     keyname = os.path.join(DATA_FOLDER, "web_key.pem")
@@ -767,7 +767,9 @@ def https_kontext():
 
 
 def web_port(settings):
-    """Port der Webseite: HAMBOT_PORT, sonst SERVER_PORT (Pterodactyl), sonst webseite → port, sonst 8443."""
+    """
+    Port of the website: HAMBOT_PORT, otherwise SERVER_PORT (Pterodactyl), otherwise website → port, otherwise 8443.
+    """
     for source in (os.environ.get("HAMBOT_PORT"), os.environ.get("SERVER_PORT"), settings["website"].get("port"), 8443):
         if str(source or "").strip().isdigit() and 0 < int(source) < 65536:
             return int(source)
@@ -775,15 +777,13 @@ def web_port(settings):
 
 
 def start_website(bot, settings):
-    """
-    Startet die Webseite. Gibt ein Dict für den Block in der Konsole zurück: port, https, fingerabdruck, fehler.
-    """
+    """Starts the website. Returns a dict for the block in the console: port, https, fingerprint, error."""
     port = web_port(settings)
     Website.bot = bot
     if settings["website"].get("https"):
         kontext, fingerprint = https_kontext()
         if kontext is None:
-            # Ohne https keine Webseite: Passwörter und der API-Key dürfen nie unverschlüsselt durchs Netz.
+            # No website without https: passwords and the API key must never travel unencrypted through the network.
             return {"port": port, "https": True, "fingerprint": "",
                     "error": tr("No certificate for https. Delete web_cert.pem and "
                                  "web_key.pem and restart the bot, then it creates new ones.")}
@@ -793,11 +793,11 @@ def start_website(bot, settings):
             return {"port": port, "https": True, "fingerprint": fingerprint,
                     "error": tr("Port {port} is in use or not allowed ({strerror}). Choose another port with "
                                  "HAMBOT_PORT.", port=port, strerror=err.strerror or err)}
-        # Der Handshake läuft erst im Thread der Anfrage, damit ein langsamer Besucher nicht alle aufhält.
+        # The handshake only runs in the thread of the request, so a slow visitor does not hold up everyone.
         server.socket = kontext.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
         Website.https = True
     else:
-        # "https": false ist nur zum Testen auf dem eigenen Rechner: dann nur von diesem Rechner aus erreichbar.
+        # "https": false is only for testing on the own computer: then reachable only from this computer.
         server = WebServer(("127.0.0.1", port), Website)
         fingerprint = ""
     threading.Thread(target=server.serve_forever, daemon=True).start()

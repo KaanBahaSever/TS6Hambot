@@ -1,132 +1,140 @@
 {
-  "_hinweis": "Anleitung: README.md. Minuten auf 0 = diese Regel ist aus.",
-  "ts_adresse": "",
+  "_hint": "Guide: README.md. Minutes set to 0 = this rule is off.",
+  "ts_address": "",
   "webquery_port": 10080,
   "webquery_https": true,
-  "webquery_fingerabdruck": "",
+  "webquery_fingerprint": "",
   "api_key": "",
   "server_id": 1,
-  "bot_gruppe": "Bot",
+  "bot_group": "Bot",
   "bot_name": "",
-  "zeitzone": "Europe/Berlin",
+  "timezone": "Europe/Berlin",
   "afk": {
-    "aktiv": false,
+    "active": false,
     "channel": "",
-    "minuten": 30,
-    "abwesend_minuten": 5,
-    "zurueckholen": true,
-    "nachricht": "Du warst eine Weile inaktiv und bist jetzt im AFK-Channel. Sobald du wieder sprichst oder schreibst, holt dich der Bot zurück.",
-    "ausnahme_gruppen": [],
-    "ausnahme_channels": [],
-    "musikbot_ausnehmen": true
+    "minutes": 30,
+    "away_minutes": 5,
+    "bring_back": true,
+    "message": "You were idle for a while and are now in the AFK channel. As soon as you talk or write again, the bot brings you back.",
+    "exempt_groups": [],
+    "exempt_channels": [],
+    "music_bot_exempt": true
   },
-  "musikbot": {
-    "aktiv": false,
+  "music_bot": {
+    "active": false,
     "name": "",
-    "heimat_channel": "",
-    "allein_minuten": 2,
+    "home_channel": "",
+    "alone_minutes": 2,
     "song_channel_id": 0,
-    "ohne_musik_minuten": 5,
-    "laeuft_zeichen": "🎵",
-    "oberflaeche": ""
+    "without_music_minutes": 5,
+    "playing_symbol": "🎵",
+    "interface": ""
   },
-  "begruessung": {
-    "aktiv": false,
-    "text": "Hallo {name}, willkommen auf unserem TeamSpeak! 👋"
+  "welcome": {
+    "active": false,
+    "text": "Hi {name}, welcome to our TeamSpeak! 👋"
   },
   "panels": [],
-  "spieleserver": [],
-  "raenge": {
-    "aktiv": false,
-    "afk_zaehlt": false,
-    "ankuendigen": true,
-    "text": "🎉 {name} ist jetzt {rang}! Schon {stunden} Stunden auf unserem TeamSpeak.",
-    "stufen": [
+  "game_servers": [],
+  "ranks": {
+    "active": false,
+    "afk_counts": false,
+    "announce": true,
+    "text": "🎉 {name} is now {rank}! Already {hours} hours on our TeamSpeak.",
+    "levels": [
       {
-        "name": "Neuling",
-        "stunden": 5
+        "name": "Newcomer",
+        "hours": 5
       },
       {
-        "name": "Stammgast",
-        "stunden": 20
+        "name": "Regular",
+        "hours": 20
       },
       {
         "name": "Veteran",
-        "stunden": 50
+        "hours": 50
       },
       {
         "name": "Elite",
-        "stunden": 100
+        "hours": 100
       },
       {
-        "name": "Meister",
-        "stunden": 250
+        "name": "Master",
+        "hours": 250
       },
       {
-        "name": "Großmeister",
-        "stunden": 500
+        "name": "Grandmaster",
+        "hours": 500
       },
       {
-        "name": "Legende",
-        "stunden": 1000
+        "name": "Legend",
+        "hours": 1000
       },
       {
-        "name": "Mythos",
-        "stunden": 2500
+        "name": "Myth",
+        "hours": 2500
       },
       {
-        "name": "Ewig",
-        "stunden": 5000
+        "name": "Eternal",
+        "hours": 5000
       }
     ]
   },
-  "raeume": {
-    "aktiv": false,
-    "eltern": "",
-    "knopf": "➕ Eigener Channel",
-    "name": "{name}s Raum",
-    "leer_minuten": 5,
-    "erlaubte_gruppen": [],
-    "besitzer_darf": [
-      "umbenennen",
-      "passwort",
-      "rauswerfen"
+  "rooms": {
+    "active": false,
+    "parent": "",
+    "button": "➕ Own channel",
+    "name": "{name}'s room",
+    "empty_minutes": 5,
+    "allowed_groups": [],
+    "min_rank": "",
+    "owner_may": [
+      "rename",
+      "password",
+      "kick"
     ]
   },
-  "neue_channels": {
-    "aktiv": false,
-    "rein": "alle",
-    "hochladen": "admins"
+  "new_channels": {
+    "active": false,
+    "join": "everyone",
+    "upload": "admins"
   },
   "twitch": {
-    "aktiv": false,
+    "active": false,
     "client_id": "",
     "client_secret": "",
     "streamer": [],
-    "ziel": "channel",
+    "target": "channel",
     "channel": "",
-    "meiste_ohne_afk": true,
-    "meiste_ausnahmen": [],
-    "ersatz": "channel",
+    "most_without_afk": true,
+    "most_exemptions": [],
+    "fallback": "channel",
     "name": "",
-    "intervall": 90,
-    "text": "🔴 {name} ist jetzt live auf Twitch: {titel} ({spiel}) – {link}"
+    "interval": 90,
+    "text": "🔴 {name} is live on Twitch now: {title} ({game}) – {link}"
   },
-  "sicherheit": {
-    "nur_webseite": [],
-    "koeder": {
-      "aktiv": false,
+  "update": {
+    "check": true,
+    "later": ""
+  },
+  "security": {
+    "only_website": [],
+    "ts_reset": true,
+    "bait": {
+      "active": false,
       "name": "Admin",
-      "grund": "Admin verteilen? Netter Versuch 😄",
-      "nachricht": "Jemand wollte dich zum Admin machen 😄",
+      "reason": "Handing out admin? Nice try 😄",
+      "message": "Someone tried to make you admin 😄",
       "sgid": 0
     }
   },
-  "webseite": {
-    "aktiv": true,
+  "website": {
+    "active": true,
     "https": true,
+    "port": 8443,
+    "address": "",
     "admin_name": "admin",
-    "passwort": "",
-    "konten": []
+    "password": "",
+    "accounts": []
   }
 }

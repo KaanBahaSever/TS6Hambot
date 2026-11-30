@@ -1,4 +1,4 @@
-"""Die Bot-Runde: AFK, Musikbot, Begrüßung, Spieleserver, Ränge, eigene Räume und Rechte setzen."""
+"""The bot cycle: AFK, music bot, welcome, game servers, ranks, own rooms and setting permissions."""
 
 import collections
 import contextlib
@@ -27,72 +27,72 @@ class Bot(Bait):
     def __init__(self, settings):
         self.s = settings
         self.q = None
-        self.groups = {}            # sgid -> Name
+        self.groups = {}            # sgid -> name
         self.groups_time = 0
-        self.groups_fresh = False  # schon einmal geholt, seit der Bot verbunden ist?
-        self.groups_state = None    # Gruppen mit Mitgliedern und Server-Infos, für die Webseite
-        self.snapshot = None            # letzte Liste von Leuten und Channels, für die Webseite
-        self.is_known = None         # clids, die schon begrüßt wurden bzw. schon da waren
-        self.afk_moved = {}     # clid -> (vorheriger Channel, Zeitpunkt)
-        self.away_since = {}      # clid -> Zeitpunkt
+        self.groups_fresh = False  # fetched once already since the bot connected?
+        self.groups_state = None    # groups with members and server info, for the website
+        self.snapshot = None            # last list of people and channels, for the website
+        self.is_known = None         # clids already greeted or already present
+        self.afk_moved = {}     # clid -> (previous channel, point in time)
+        self.away_since = {}      # clid -> point in time
         self.music_alone_since = None
         self.music_still_since = None
-        self.music = None            # was der Musikbot gerade macht, für die Webseite
+        self.music = None            # what the music bot is doing right now, for the website
         self.status_time = 0
-        self.cycle_time = 0          # wann die letzte ganze Runde begann
-        self.commands_running = set()  # Spieleserver, für die gerade ein Befehl ans Kinetic Panel läuft
-        self.games = {}             # Servername -> letzter Stand (zustand, online, max, host, ...)
-        self.last_channel = {}    # clid -> Channel vor dem Steuer-Channel
-        self.lock = {}             # Servername -> Zeitpunkt des letzten Starts
-        self.wait = {}             # Servername -> (clid, Name, Zeitpunkt): wer auf den Start wartet
+        self.cycle_time = 0          # when the last full cycle started
+        self.commands_running = set()  # game servers with a command to the panel running right now
+        self.games = {}             # server name -> last snapshot (condition, online, max, host, ...)
+        self.last_channel = {}    # clid -> channel before the control channel
+        self.lock = {}             # server name -> point in time of the last start
+        self.wait = {}             # server name -> (clid, name, point in time): who is waiting for the start
         self.warnings = set()
         self.tag = time.strftime("%Y-%m-%d")
-        self.history = []            # (Zeitpunkt, Leute online) von heute, ein Wert pro Minute
-        self.today = {}              # cldbid -> {"name", "kam", "zuletzt", "sekunden"}: wer heute da war
-        self.present = None         # clid -> Name, um Kommen und Gehen zu bemerken
-        self.permissions = None           # zuletzt ausgelesene Rechte aller Gruppen, für die Webseite
-        self.permissions_job = None       # {"titel", "offen"}, solange Rechte-Änderungen im Hintergrund laufen
-        self.permissions_queue = collections.deque()  # (Befehle, Titel), die der Bot noch an den TS-Server schickt
+        self.history = []            # (point in time, people online) of today, one value per minute
+        self.today = {}              # cldbid -> {"name", "came", "last_seen", "seconds"}: who was here today
+        self.present = None         # clid -> name, to notice coming and going
+        self.permissions = None           # last read permissions of all groups, for the website
+        self.permissions_job = None       # {"title", "opened"} while permission changes run in the background
+        self.permissions_queue = collections.deque()  # (commands, title) the bot still sends to the TS server
         self.permissions_lock = threading.Lock()
-        self.permissions_error = None    # Text, wenn eine Änderung nicht angekommen ist: Dann stimmt die Anzeige nicht mehr
-        self.channel_permissions = None     # zuletzt ausgelesene Channel-Rechte, für die Webseite (Seite Channels)
-        self.read_job = None         # {"stand"}, solange die Channel-Rechte im Hintergrund gelesen werden
-        self.read_error = None      # warum das letzte Lesen der Channel-Rechte nicht geklappt hat
-        self.channel_ids = None      # bekannte Channels, um neue zu bemerken
-        self.channel_itself = set()  # Channels, die die Webseite angelegt hat (Spieleserver, Knopf): keine Vorlage
-        self.wait_channel = set()  # neue Channels, die in der nächsten Runde die Vorlage bekommen
+        self.permissions_error = None    # text when a change did not arrive: then the display is no longer right
+        self.channel_permissions = None     # last read channel permissions, for the website (Channels page)
+        self.read_job = None         # {"snapshot"} while the channel permissions are read in the background
+        self.read_error = None      # why the last reading of the channel permissions did not work
+        self.channel_ids = None      # known channels, to notice new ones
+        self.channel_itself = set()  # channels the website created (game servers, button): no template
+        self.wait_channel = set()  # new channels that get the template in the next cycle
         self.last_cycle = 0
-        self.data = load_data()   # Online-Zeiten und eigene Räume, über Neustarts hinweg (data.json)
+        self.data = load_data()   # online times and own rooms, across restarts (data.json)
         self.data_time = time.time()
-        self.rank_error = {}        # cldbid -> Zeitpunkt, als Rang geben nicht ging (nicht alle 5 Sekunden neu versuchen)
-        self.empty_since = {}          # Channel-ID eines eigenen Raums -> seit wann er leer ist
-        self.room_previous = {}        # clid -> Channel vor dem Knopf-Channel
-        self.chat_lock = threading.Lock()  # für channel_nachricht
-        # Verbindung zum TS-Server, für die Webseite: verbunden oder nicht, seit wann, warum nicht, mit welcher Adresse
+        self.rank_error = {}        # cldbid -> point in time when giving the rank failed (don't retry every 5 seconds)
+        self.empty_since = {}          # channel ID of an own room -> since when it is empty
+        self.room_previous = {}        # clid -> channel before the button channel
+        self.chat_lock = threading.Lock()  # for channel_message
+        # connection to the TS server, for the website: connected or not, since when, why not, with which address
         self.connection = {"connected": False, "since": time.time(), "reason": tr_bot("Not connected yet."), "address": ""}
-        self.alarm = threading.Event()  # weckt die Hauptschleife früher, z. B. nach einer neuen Adresse
-        self.wechsel = False             # neue Adresse eingetragen: Verbindung neu aufbauen
-        self.ts_icon_ids = None          # IDs der eigenen Icons im TeamSpeak, sobald der Assistent der Ränge sie las
-        self.ts_icons_all = False       # ob das alle sind (Dateiliste) oder nur die benutzten (TS6 Web Query)
-        self.rank_job = None             # {"stand"}, solange der Bot die Rang-Gruppen einrichtet
-        self.groups_wizard = None    # {"liste", "i", "ergebnis"}, solange der Gruppen-Assistent offen ist
+        self.alarm = threading.Event()  # wakes the main loop earlier, e.g. after a new address
+        self.wechsel = False             # new address entered: reconnect
+        self.ts_icon_ids = None          # IDs of the own icons in TeamSpeak, as soon as the rank wizard read them
+        self.ts_icons_all = False       # whether these are all (file list) or only the used ones (TS6 Web Query)
+        self.rank_job = None             # {"snapshot"} while the bot sets up the rank groups
+        self.groups_wizard = None    # {"items", "i", "result"} while the group wizard is open
         self.twitch_api = twitch.Twitch()
-        self.twitch_time = 0             # wann Twitch zuletzt gefragt wurde
-        self.twitch_now = threading.Event()  # von der Webseite: gleich nachsehen, nicht erst nach dem Intervall
-        self.twitch_last = {}          # Login -> Stream-ID aus der letzten Abfrage seit dem Start (nur im Speicher)
-        self.twitch_state = {"time": 0, "error": ""}  # für die Webseite
-        self.name_time = 0               # wann der Name der Web Query (bot_name) zuletzt geprüft wurde
-        self.name_state = None           # {"ok", "name", "grund"}: ob der Name gilt, für die Webseite
-        self.known = None             # {"zeit", "liste", "fehler"}: alle, die schon einmal da waren (Gruppen → „+“)
-        self.known_job = False        # ob die Webseite die Liste gerade holt
-        self.own_ip = None            # mit welcher Adresse der Bot beim TS-Server ankommt (Verwaltung → Verbindung)
+        self.twitch_time = 0             # when Twitch was asked last
+        self.twitch_now = threading.Event()  # from the website: check right away, not only after the interval
+        self.twitch_last = {}          # login -> stream ID from the last query since the start (memory only)
+        self.twitch_state = {"time": 0, "error": ""}  # for the website
+        self.name_time = 0               # when the name of the Web Query (bot_name) was checked last
+        self.name_state = None           # {"ok", "name", "reason"}: whether the name applies, for the website
+        self.known = None             # {"time", "items", "error"}: everyone who was ever here (Groups → “+”)
+        self.known_job = False        # whether the website is fetching the list right now
+        self.own_ip = None            # with which address the bot arrives at the TS server (Admin → Connection)
 
     def warn_once(self, key, msg):
         if key not in self.warnings:
             self.warnings.add(key)
             log(msg)
 
-    # --- Hilfen ---
+    # --- Helpers ---
 
     def groups_ids(self, names):
         wanted = {str(n).strip().lower() for n in names if str(n).strip()}
@@ -105,7 +105,7 @@ class Bot(Bait):
         return bool(self.client_groups(client) & self.groups_ids([self.s["bot_group"]]))
 
     def is_music_bot(self, client):
-        # Über den Namen, denn der Musikbot ist nicht unbedingt in der Bot-Gruppe.
+        # By name, because the music bot is not necessarily in the bot group.
         name = str(self.s["music_bot"].get("name") or "").strip().lower()
         return bool(name) and name in client.get("client_nickname", "").lower()
 
@@ -114,8 +114,8 @@ class Bot(Bait):
 
     def ranks_permanent(self, items):
         """
-        Rang-Gruppen sind Kopien von Guest und erben, dass der TS-Server ihre Mitglieder nicht speichert (savedb=0).
-        Dann ist der Rang nach dem Verlassen weg und der Bot gibt ihn bei jedem Betreten neu. Hier einmal umstellen.
+        Rank groups are copies of Guest and inherit that the TS server does not store their members (savedb=0). Then the
+        rank is gone after leaving and the bot gives it again at every join. Switch that over once here.
         """
         sgids = {str(st.get("sgid") or "") for st in self.s["ranks"].get("levels") or []}
         for g in items:
@@ -127,11 +127,11 @@ class Bot(Bait):
                 g["savedb"] = "1"
                 event(tr_bot("Ranks: “{name}” now keeps its members after they leave.", name=g.get('name', '')))
             except QueryError as e:
-                self.warn_once(f"rang-dauerhaft-{g['sgid']}", tr_bot("Ranks: Could not make “{name}” permanent "
+                self.warn_once(f"rank-permanent-{g['sgid']}", tr_bot("Ranks: Could not make “{name}” permanent "
                                                                      "({error}).", name=g.get('name', ''), error=e))
 
     def update_groups(self, force=False):
-        """Gruppen, ihre Mitglieder und die Server-Infos ändern sich selten: nur alle paar Minuten holen."""
+        """Groups, their members and the server info rarely change: only fetch every few minutes."""
         if not force and time.time() - self.groups_time < GROUPS_SECONDS:
             return
         self.groups_time = time.time()
@@ -140,7 +140,7 @@ class Bot(Bait):
         self.ranks_permanent(items)
         members = {}
         for g in items:
-            if g.get("type") == "1":  # 0 sind Vorlagen, 2 Query-Gruppen
+            if g.get("type") == "1":  # 0 are templates, 2 query groups
                 try:
                     members[g["sgid"]] = self.q.cmd("servergroupclientlist", {"sgid": g["sgid"]}, flags=("-names",))
                 except QueryError:
@@ -172,9 +172,9 @@ class Bot(Bait):
 
     def name_wechseln(self, name):
         """
-        Gibt der Web Query einen Anzeigenamen (statt „serveradmin“), unter dem ihre Nachrichten im Chat stehen.
-        TeamSpeak verlangt eindeutige Namen: Ist der Name belegt, nimmt der Bot „Name 2“ oder „Name 3“.
-        Gibt den Namen zurück, der jetzt gilt. Wirft QueryError, wenn der TS-Server das Umbenennen ablehnt.
+        Gives the Web Query a display name (instead of “serveradmin”) under which its messages appear in the chat.
+        TeamSpeak requires unique names: if the name is taken, the bot takes “Name 2” or “Name 3”. Returns the name that
+        applies now. Raises QueryError if the TS server refuses the rename.
         """
         error = None
         for n in (name, f"{name[:28]} 2", f"{name[:28]} 3"):
@@ -182,21 +182,21 @@ class Bot(Bait):
                 self.q.cmd("clientupdate", {"client_nickname": n})
                 return n
             except QueryError as e:
-                if e.code != 513:   # 513: „nickname is already in use“
+                if e.code != 513:   # 513: “nickname is already in use”
                     raise
                 error = e
         raise error
 
     @contextlib.contextmanager
     def acting_as(self, me, name):
-        """Nur innerhalb von chat_sperre: für eine Nachricht kurz einen anderen Namen, danach wieder den alten."""
+        """Only inside chat_lock: another name for one message, then the old one again."""
         old = str(me.get("client_nickname") or "")
         new = None
         if name and name != old:
             try:
                 new = self.name_wechseln(name)
             except QueryError as e:
-                # Die Nachricht geht trotzdem raus, nur eben unter dem bisherigen Namen.
+                # The message goes out anyway, just under the previous name.
                 self.warn_once(f"name-{e.code}", tr_bot("Could not change the Web Query name to “{name}” ({error}). "
                                                         "Messages come from “{old}”.", name=name, error=e, old=old or 'serveradmin'))
         try:
@@ -206,17 +206,16 @@ class Bot(Bait):
                 try:
                     self.q.cmd("clientupdate", {"client_nickname": old})
                 except QueryError:
-                    self.name_time = 0   # den allgemeinen Namen setzt bot_name_pruefen gleich wieder
+                    self.name_time = 0   # check_bot_name sets the general name again right away
 
     def channel_message(self, cid, text, name=None):
         """
-        Schreibt in den Chat eines Channels. Eine Query-Verbindung schreibt immer in den Channel, in dem sie selbst
-        gerade sitzt, die Channel-ID bei sendtextmessage beachtet der TS-Server nicht. Deshalb schiebt sich die
-        Web Query kurz in den Channel und danach wieder zurück (so macht es auch TS6 Manager).
-        Mit name schreibt sie unter diesem Namen statt ihrem allgemeinen (bot_name).
-        Wirft QueryError, wenn der TS-Server etwas davon ablehnt.
+        Writes into the chat of a channel. A query connection always writes into the channel it sits in itself, the TS
+        server ignores the channel ID of sendtextmessage. That's why the Web Query moves into the channel briefly and
+        back again afterwards (TS6 Manager does the same). With name it writes under this name instead of its general
+        one (bot_name). Raises QueryError if the TS server refuses any of it.
         """
-        with self.chat_lock:  # Bot und Webseite dürfen die Web Query nicht gleichzeitig herumschieben
+        with self.chat_lock:  # bot and website must not move the Web Query around at the same time
             me = (self.q.cmd("whoami") or [{}])[0]
             clid, previous = str(me.get("client_id") or ""), str(me.get("client_channel_id") or "")
             if not clid:
@@ -231,12 +230,12 @@ class Bot(Bait):
                         try:
                             self.q.cmd("clientmove", {"clid": clid, "cid": previous})
                         except QueryError:
-                            pass  # bleibt sie halt im Channel, unsichtbar und ohne Folgen
+                            pass  # then it just stays in the channel, invisible and without consequences
 
     def check_bot_name(self):
         """
-        Setzt den allgemeinen Namen der Web Query (bot_name) und prüft mit whoami, ob er wirklich gilt. Läuft nach dem
-        Verbinden und dann alle paar Minuten (startet der TS-Server neu, heißt sie sonst wieder „serveradmin“).
+        Sets the general name of the Web Query (bot_name) and checks with whoami whether it really applies. Runs after
+        connecting and then every few minutes (if the TS server restarts, it is called “serveradmin” again otherwise).
         """
         name = str(self.s.get("bot_name") or "").strip()
         if not name:
@@ -260,14 +259,16 @@ class Bot(Bait):
                 log(tr_bot("The name “{name}” is already taken, the Web Query is now called “{current}”.", name=name, current=now))
             self.name_state = {"ok": True, "name": now}
         else:
-            # Angenommen, aber nicht übernommen: Dann behält diese TS-Version den Namen über die Web Query nicht.
+            # Accepted but not applied: then this TS version does not keep the name via the Web Query.
             self.name_state = {"ok": False, "name": now, "reason": tr_bot("The TS server accepts the name but does "
                                                                            "not keep it.")}
             self.warn_once("botname-gone", tr_bot("After renaming, the Web Query is still called “{current}”. This TS "
                                                  "version apparently does not keep names set via the Web Query.", current=now))
 
     def announce(self, client, text):
-        """Schreibt in den Chat des Channels, in dem die Person gerade ist. Lässt der TS-Server das nicht zu, privat."""
+        """
+        Writes into the chat of the channel the person is in right now. If the TS server doesn't allow that, privately.
+        """
         try:
             self.channel_message(client["cid"], text)
             return
@@ -283,10 +284,10 @@ class Bot(Bait):
         except OSError as e:
             self.warn_once("data", tr_bot("Could not save data.json: {error}", error=e))
 
-    # --- Hauptschleife ---
+    # --- Main loop ---
 
     def connect_new(self):
-        """Von der Webseite, nach einer neuen Adresse: Verbindung gleich neu aufbauen, nicht erst nach der Pause."""
+        """From the website, after a new address: reconnect right away, not only after the pause."""
         self.wechsel = True
         self.alarm.set()
 
@@ -301,7 +302,7 @@ class Bot(Bait):
             self.connection["reason"] = reason
 
     def run(self):
-        # Was lange dauern kann, läuft nebenher, damit der Bot trotzdem sofort merkt, wenn jemand in einen Channel geht.
+        # What can take long runs alongside, so the bot still notices right away when someone joins a channel.
         threading.Thread(target=self.background, daemon=True).start()
         threading.Thread(target=self.twitch_loop, daemon=True).start()
         while True:
@@ -330,7 +331,7 @@ class Bot(Bait):
                 self.channel_ids = None
                 self.groups_time = 0
                 self.groups_fresh = False
-                self.name_time = 0   # Name gleich setzen
+                self.name_time = 0   # set the name right away
             try:
                 if self.snapshot is None or time.time() - self.cycle_time >= CYCLE_SECONDS:
                     self.cycle_time = time.time()
@@ -338,7 +339,7 @@ class Bot(Bait):
                 else:
                     self.short()
             except QueryError as e:
-                if e.code == 524:  # "client is flooding": zu viele Befehle
+                if e.code == 524:  # "client is flooding": too many commands
                     log(tr_bot("The TS server is throttling the bot (error 524: too many requests). Pausing for a "
                                "minute, then it asks more slowly. The allowlist is faster: add {own_ip} as its own "
                                "line to query_ip_allowlist.txt of the TS server and restart it.", own_ip=self.own_ip or tr_bot('the bot’s address')))
@@ -355,11 +356,11 @@ class Bot(Bait):
                 self.disconnected(tr_bot("Connection lost ({error}).", error=e))
                 self.pause(WAIT_WITHOUT_SERVER)
                 continue
-            # Bremst der TS-Server (Query.ABSTAND wird größer), schaut der Bot entsprechend seltener nach.
+            # If the TS server slows down (Query.GAP gets bigger), the bot checks less often accordingly.
             self.pause(max(SHORT_SECONDS, Query.GAP * 2))
 
     def background(self):
-        """Gruppen und Spieleserver abfragen. Das kann bei ausgeschalteten Servern lange dauern, deshalb nicht in der Runde."""
+        """Query groups and game servers. That can take long with servers that are off, so not in the cycle."""
         while True:
             time.sleep(1)
             snapshot = self.snapshot
@@ -379,14 +380,14 @@ class Bot(Bait):
                 if e.code == 524:
                     time.sleep(60)
             except (OSError, ValueError, AttributeError):
-                pass  # Verbindung weg: Das merkt und meldet die Hauptschleife.
-            except Exception as e:  # sonst stünde der Status der Spieleserver bis zum nächsten Neustart still
+                pass  # connection gone: the main loop notices and reports that.
+            except Exception as e:  # otherwise the status of the game servers would stand still until the next restart
                 log(tr_bot("Error while querying groups and game servers: {error}", error=repr(e)))
 
-    # --- Twitch-Live-Meldungen ---
+    # --- Twitch live announcements ---
 
     def twitch_loop(self):
-        """Eigener Thread: Eine langsame Antwort von Twitch hält weder die Runde noch die Spieleserver auf."""
+        """Own thread: a slow answer from Twitch holds up neither the cycle nor the game servers."""
         while True:
             now = self.twitch_now.wait(5)
             self.twitch_now.clear()
@@ -394,7 +395,7 @@ class Bot(Bait):
             interval = min(twitch.INTERVAL_MAX, max(twitch.INTERVAL_MIN, minutes(t.get("interval"))))
             if not t.get("active") or (not now and time.time() - self.twitch_time < interval):
                 continue
-            # Ohne TS-Server nicht fragen: Sonst ginge jemand live, ohne dass es eine Meldung gibt.
+            # Don't ask without TS server: otherwise someone would go live without an announcement.
             if self.q is None or not self.snapshot:
                 continue
             self.twitch_time = time.time()
@@ -406,9 +407,9 @@ class Bot(Bait):
 
     def check_twitch(self):
         """
-        Fragt Twitch nach allen eingetragenen Streamern (eine Anfrage) und meldet, wer seit dem letzten Mal live ging.
-        In data.json steht pro Streamer die Stream-ID, die schon gemeldet ist: Nach einem Neustart gibt es für einen
-        laufenden Stream keine zweite Meldung. Wer neu in der Liste steht, wird beim ersten Mal nur gemerkt.
+        Asks Twitch about all entered streamers (one request) and announces who went live since last time. data.json
+        holds per streamer the stream ID already announced: after a restart there is no second announcement for a
+        running stream. Whoever is new in the list is only remembered the first time.
         """
         t = self.s["twitch"]
         logins = list(dict.fromkeys(filter(None, map(twitch.login_clean, t.get("streamer") or []))))
@@ -447,10 +448,10 @@ class Bot(Bait):
                 if login not in old:
                     log(tr_bot("Twitch: {login} is new in the list and already live, noted without announcing.", login=login))
                 elif previous_live or short_gone:
-                    # Neue Stream-ID ohne echte Pause (Abbruch, Neustart des Streams): keine zweite Meldung.
+                    # New stream ID without a real break (dropout, restart of the stream): no second announcement.
                     pass
                 elif not self.report_twitch(login, stream):
-                    # Nicht angekommen: beim nächsten Mal wieder versuchen, deshalb noch als offline merken.
+                    # Did not arrive: try again next time, so remember it as offline still.
                     st["live"] = False
                     new[login] = st
                     continue
@@ -458,17 +459,17 @@ class Bot(Bait):
             st["offline_since"] = None
             self.twitch_last[login] = sid
             new[login] = st
-        # Ganz ersetzen statt ändern: Die Hauptschleife kann data.json gerade schreiben.
+        # Replace entirely instead of changing: the main loop may be writing data.json right now.
         self.data["twitch"] = new
         if new != old:
-            self.data_time = 0   # in der nächsten Runde sichern
+            self.data_time = 0   # save in the next cycle
         self.twitch_state = {"time": now, "error": ""}
 
     def twitch_candidates(self):
         """
-        Channels für ziel "meiste", der vollste zuerst. Gezählt werden nur echte Leute (keine Query, keine Bots, kein
-        Musikbot). Ausgelassen: Spacer, Channels mit Passwort, volle Channels, der AFK-Channel (abschaltbar) und die
-        Ausnahmen aus den Einstellungen. Bei Gleichstand gewinnt, wer in der Channel-Liste weiter oben steht.
+        Channels for target "most", the fullest first. Only real people count (no query, no bots, no music bot). Left
+        out: spacers, channels with password, full channels, the AFK channel (can be turned off) and the exemptions from
+        the settings. On a tie, whoever is higher in the channel list wins.
         """
         t = self.s["twitch"]
         snapshot = self.snapshot or {}
@@ -485,15 +486,15 @@ class Bot(Bait):
             places = num(c, "channel_maxclients")
             limited = c.get("channel_flag_maxclients_unlimited") == "0" and "channel_maxclients" in c and places >= 0
             if limited and num(c, "total_clients") >= places:
-                continue   # voll: Die Web Query käme vielleicht noch rein, würde aber einen Platz belegen
+                continue   # full: the Web Query might still get in, but would take a slot
             candidates.append((-inside, i, cid))
         return [cid for _, _, cid in sorted(candidates)]
 
     def report_twitch(self, login, stream, test=False):
         """
-        Schickt die Live-Meldung in einen Channel-Chat. In den Server-Chat schreibt der Bot nicht: Den zeigt der
-        TeamSpeak-6-Client nicht an. Gibt zurück, was passiert ist („gemeldet in Community/Streams“ oder „nicht
-        gemeldet, …“), oder None, wenn nichts angekommen ist (dann versucht es der Bot bei der nächsten Abfrage wieder).
+        Sends the live announcement into a channel chat. The bot does not write into the server chat: the TeamSpeak 6
+        client does not show it. Returns what happened (“announced in Community/Streams” or “not announced, …”), or None
+        if nothing arrived (then the bot tries again at the next query).
         """
         t = self.s["twitch"]
         text = twitch.notice(t.get("text") or tr_bot("{name} is live now: {link}"), login, stream)
@@ -501,7 +502,7 @@ class Bot(Bait):
         channels = (self.snapshot or {}).get("channels") or []
         try:
             if t.get("target") == "most":
-                # Lehnt der TS-Server einen Channel ab (Rechte, voll), den nächstvollen probieren, höchstens drei.
+                # If the TS server refuses a channel (permissions, full), try the next fullest, at most three.
                 for cid in self.twitch_candidates()[:3]:
                     try:
                         self.channel_message(cid, text, name)
@@ -510,8 +511,8 @@ class Bot(Bait):
                     except QueryError as e:
                         log(tr_bot("Twitch: Channel {channels} does not work ({error}), trying the next one.", channels=channel_path(channels, cid), error=e))
                 else:
-                    # Niemand da oder kein Channel geht: in den festen Channel, wenn einer eingetragen und gewünscht ist.
-                    # Sonst nicht melden, aber unter Aktivität vermerken (der Stream gilt dann als erledigt).
+                    # Nobody there or no channel works: into the fixed channel if one is entered and wanted. Otherwise
+                    # don't announce, but note it under Activity (the stream then counts as done).
                     fixed = str(t.get("channel") or "").strip() if t.get("fallback", "channel") == "channel" else ""
                     cid = find_channel(channels, fixed) if fixed else None
                     if cid:
@@ -530,12 +531,12 @@ class Bot(Bait):
                 self.channel_message(cid, text, name)
                 where = tr_bot("posted in {channels}", channels=channel_path(channels, cid))
         except QueryError as e:
-            # Lehnt er immer wieder ab, nicht bei jedem Versuch neu in die Konsole schreiben.
-            self.warn_once(f"twitch-abgelehnt-{e.code}", tr_bot("Twitch: The TS server refused the announcement for "
+            # If it keeps refusing, don't write to the console at every attempt.
+            self.warn_once(f"twitch-refused-{e.code}", tr_bot("Twitch: The TS server refused the announcement for "
                                                                 "{login} ({error}). The bot tries again on every "
                                                                 "check.", login=login, error=e))
             return None
-        except (OSError, ValueError, AttributeError) as e:  # AttributeError: Verbindung gerade weg (self.q None)
+        except (OSError, ValueError, AttributeError) as e:  # AttributeError: connection just gone (self.q None)
             log(tr_bot("Twitch: Announcement for {login} not sent, TS server not reachable ({error}).", login=login, error=e))
             return None
         if not test:
@@ -543,7 +544,7 @@ class Bot(Bait):
         return where
 
     def short(self):
-        """Zwischen den Runden nur schauen, wer wo ist: Knopf-Channel und Steuer-Channels sollen sofort reagieren."""
+        """Between the cycles only look who is where: button channel and control channels should react right away."""
         clients = self.q.cmd("clientlist", flags=("-times", "-away", "-voice", "-groups"))
         crowd = [c for c in clients if c.get("client_type") == "0"]
         channels = self.snapshot["channels"]
@@ -555,12 +556,12 @@ class Bot(Bait):
             self.backup_data()
 
     def cycle(self):
-        if not self.groups_fresh:  # die Runde braucht die Gruppen, z. B. um Bots zu erkennen
+        if not self.groups_fresh:  # the cycle needs the groups, e.g. to recognize bots
             self.update_groups(force=True)
             self.groups_fresh = True
         clients = self.q.cmd("clientlist", flags=("-times", "-away", "-voice", "-groups"))
-        channels = self.q.cmd("channellist", flags=("-flags", "-icon", "-limits"))  # -limits: wie voll, für Twitch
-        # client_type 0 sind echte Clients (auch Musikbots), 1 sind Query-Verbindungen.
+        channels = self.q.cmd("channellist", flags=("-flags", "-icon", "-limits"))  # -limits: how full, for Twitch
+        # client_type 0 are real clients (music bots too), 1 are query connections.
         crowd = [c for c in clients if c.get("client_type") == "0"]
         self.snapshot = {"clients": crowd, "channels": channels, "time": time.time()}
         self.check_bait(crowd)
@@ -568,7 +569,7 @@ class Bot(Bait):
         self.new_channels(channels)
         if self.s["game_servers"]:
             self.control(crowd, channels)
-        # Offene Räume räumt der Bot auch dann noch weg, wenn die Funktion inzwischen aus ist.
+        # The bot also cleans up open rooms when the feature is off by now.
         if self.s["rooms"].get("active") or self.data["rooms"]:
             self.rooms(crowd, channels)
         if self.s["ranks"].get("active"):
@@ -583,8 +584,7 @@ class Bot(Bait):
     # --- 1. AFK ---
 
     def is_back(self, client, since, now):
-        # Ob ein Verschieben die Inaktivität zurücksetzt, ist nicht sicher. Deshalb zählt nur
-        # Aktivität, die deutlich nach dem Verschieben war.
+        # Whether a move resets the idle time is not certain. So only activity clearly after the move counts.
         if client.get("client_away") == "1" or client.get("client_output_muted") == "1":
             return False
         idle = num(client, "client_idle_time")
@@ -624,7 +624,7 @@ class Bot(Bait):
                     or (a.get("music_bot_exempt") and self.is_music_bot(client)):
                 self.away_since.pop(clid, None)
                 continue
-            # Abwesend gesetzt oder Lautsprecher aus: hört sowieso nichts.
+            # Set away or speakers off: hears nothing anyway.
             if client.get("client_away") == "1" or client.get("client_output_muted") == "1":
                 self.away_since.setdefault(clid, now)
             else:
@@ -642,7 +642,7 @@ class Bot(Bait):
                 event(f"AFK: {client['client_nickname']} ({reason}) in den AFK-Channel verschoben.")
                 self.message(client, a.get("message"))
 
-    # --- 2. Musikbot ---
+    # --- 2. Music bot ---
 
     def music_bot(self, crowd, channels):
         m = self.s["music_bot"]
@@ -652,7 +652,7 @@ class Bot(Bait):
         if not home:
             self.warn_once("music-home", tr_bot("Music bot: Channel \"{home_channel}\" not found.", home_channel=m.get('home_channel')))
 
-        # Panda benennt den Song-Channel in "🎵 Titel" um, solange etwas läuft.
+        # Panda renames the song channel to "🎵 title" while something is playing.
         plays, title = True, None
         song_cid = str(m.get("song_channel_id") or "0")
         if song_cid != "0":
@@ -685,12 +685,12 @@ class Bot(Bait):
             event(tr_bot("Music bot: {client_nickname} ({reason}) back to {home_channel}.", client_nickname=bot['client_nickname'], reason=reason, home_channel=m.get('home_channel')))
             self.music_alone_since = self.music_still_since = None
 
-    # --- 3. Begrüßung ---
+    # --- 3. Welcome ---
 
     def greet(self, crowd):
         humans = {c["clid"]: c for c in crowd if not self.is_bot(c)}
         if self.is_known is None:
-            # Nach dem Start: wer schon da ist, wird nicht begrüßt.
+            # After the start: whoever is already here is not greeted.
             self.is_known = set(humans)
             return
         text = str(self.s["welcome"].get("text") or "")
@@ -701,12 +701,12 @@ class Bot(Bait):
             log(tr_bot("Welcomed: {client_nickname}", client_nickname=client.get('client_nickname')))
         self.is_known = set(humans)
 
-    # --- 4. Statistik für die Webseite ---
+    # --- 4. Statistics for the website ---
 
     def statistics(self, crowd, channels):
         """
-        Merkt sich, wie viele heute wann online waren, wer wie lange da war und wer kam und ging. Dazu die gesamte
-        Online-Zeit jeder Person für Ränge und Bestenliste, die in data.json auch einen Neustart übersteht.
+        Remembers how many were online when today, who was here how long and who came and went. Plus everyone's total
+        online time for ranks and leaderboard, which survives a restart in data.json.
         """
         now = time.time()
         tag = time.strftime("%Y-%m-%d")
@@ -714,22 +714,22 @@ class Bot(Bait):
             self.tag, self.history, self.today = tag, [], {}
         humans = [c for c in crowd if self.is_human(c)]
 
-        # Pro Minute ein Wert, und zwar der höchste in dieser Minute.
+        # One value per minute, namely the highest in that minute.
         if self.history and int(self.history[-1][0] // 60) == int(now // 60):
             self.history[-1] = (self.history[-1][0], max(self.history[-1][1], len(humans)))
         else:
             self.history.append((now, len(humans)))
 
-        # Nach einer Pause (TS-Server weg) zählt die Zeit dazwischen nicht.
+        # After a pause (TS server gone) the time in between does not count.
         step = now - self.last_cycle if now - self.last_cycle < 60 else 0
         self.last_cycle = now
 
-        # Wer mit derselben Identität doppelt drin ist (PC und Handy), hat zwei Verbindungen, aber nur eine Zeit.
-        # Deshalb pro Person nur einmal zählen, sonst läuft ihre Online-Zeit doppelt so schnell.
-        # Zeit im AFK-Channel zählt nur, wenn das so eingestellt ist. Sonst könnte man sich Ränge erschlafen.
-        # Bei mehreren Verbindungen reicht es, wenn eine davon nicht im AFK-Channel ist.
+        # Whoever is in twice with the same identity (PC and phone) has two connections but only one time. So count each
+        # person only once, otherwise their online time runs twice as fast. Time in the AFK channel only counts if set
+        # like that. Otherwise ranks could be earned by sleeping. With several connections it is enough if one of them
+        # is not in the AFK channel.
         afk = None if self.s["ranks"].get("afk_counts") else afk_channel(channels, self.s["afk"].get("channel"))
-        persons = {}                # Schlüssel -> (Name, zählt für Ränge)
+        persons = {}                # key -> (name, counts for ranks)
         for c in humans:
             key = c.get("client_database_id") or c["clid"]
             _, counts = persons.get(key, ("", False))
@@ -761,15 +761,15 @@ class Bot(Bait):
                 event(tr_bot("{name} left.", name=self.present[clid]), console=False)
         self.present = present
 
-    # --- 5. Spieleserver: Status, Steuer-Channels, Starten ---
+    # --- 5. Game servers: status, control channels, starting ---
 
     def panel_entry(self, panel_id):
         return next((p for p in self.s["panels"] if p.get("id") == panel_id), None)
 
     def controller(self, srv):
         """
-        Womit der Bot diesen Server startet und stoppt: (Panel oder Skript, Server-ID, Name für Meldungen), oder
-        (None, Grund, "") wenn er ihn nicht steuern kann.
+        What the bot starts and stops this server with: (panel or script, server ID, name for messages), or (None,
+        reason, "") if it can't control it.
         """
         kind = srv.get("control")
         if kind == "panel":
@@ -788,12 +788,12 @@ class Bot(Bait):
         return None, tr_bot("For this server the bot only shows the status."), ""
 
     def control_missing(self, srv):
-        """Leer, wenn der Bot den Server starten und stoppen kann, sonst der Grund."""
+        """Empty if the bot can start and stop the server, otherwise the reason."""
         target, reason, _ = self.controller(srv)
         return "" if target is not None else reason
 
     def query(self, srv):
-        """Fragt einen Spieleserver ab und merkt sich das Ergebnis in self.spiele."""
+        """Queries a game server and remembers the result in self.games."""
         name = str(srv.get("name") or "Server")
         info = self.games.setdefault(name, {"host": None, "searched": 0})
         info.update(online=None, max=None, panel=None)
@@ -801,7 +801,7 @@ class Bot(Bait):
         host, _, port = str(srv.get("address") or "").strip().rpartition(":")
 
         if game not in GAME_KINDS:
-            self.warn_once(f"spiel-{name}", tr_bot("{name}: I don't know the game \"{game}\" (steam, minecraft or "
+            self.warn_once(f"game-{name}", tr_bot("{name}: I don't know the game \"{game}\" (steam, minecraft or "
                                                    "other).", name=name, game=game))
         elif game in GAMES and host and port.isdigit():
             query_res, search = GAMES[game]
@@ -816,7 +816,7 @@ class Bot(Bait):
                         pass
                 return False
 
-            # Auf derselben Kinetic-Maschine ist die öffentliche IP oft nicht erreichbar: dann intern suchen.
+            # On the same Kinetic machine the public IP is often not reachable: then search internally.
             if not try_hosts(info["host"], host) and time.time() - info["searched"] > SEARCH_SECONDS:
                 info["searched"] = time.time()
                 found = search(int(port))
@@ -835,9 +835,9 @@ class Bot(Bait):
         if info["online"] is not None:
             info["condition"] = "online"
         elif info["panel"] == "running" and (not host or game == "other"):
-            info["condition"] = "online"  # keine Adresse zum Abfragen: dem Panel glauben
+            info["condition"] = "online"  # no address to query: trust the panel
         elif info["panel"] in ("running", "starting"):
-            info["condition"] = "starts"  # läuft laut Panel, antwortet aber noch nicht
+            info["condition"] = "starts"  # running according to the panel, but not answering yet
         elif info["panel"] == "stopping":
             info["condition"] = "stops"
         else:
@@ -856,8 +856,8 @@ class Bot(Bait):
             text = tr_bot("{name}: running")
         text = (text.replace("{name}", str(srv.get("name") or ""))
                     .replace("{online}", str(info["online"])).replace("{max}", str(info["max"])))
-        # Vorne steht immer das Zeichen für den Zustand, auch bei eigenen Texten. Nur ältere Emojis: Das TS6-Programm
-        # zeigt neuere wie 🟢 gar nicht an. Ein Zeichen, das schon vorne steht, wird ersetzt.
+        # The symbol for the condition always comes first, even with own texts. Only older emojis: the TS6 program does
+        # not show newer ones like 🟢 at all. A symbol already at the front gets replaced.
         symbol = {"online": "✅", "starts": "⏳", "stops": "⏳", "offline": "🔴"}
         text = text.lstrip("🟢🟡🟠🔴✅⏳⚪ ")
         return f"{symbol[info['condition']]} {text}"
@@ -870,14 +870,14 @@ class Bot(Bait):
 
             cid = channel_ref(channels, srv.get("status_channel_id"))
             channel = next((c for c in channels if c["cid"] == cid), None)
-            new = self.status_text(srv, info)[:40]  # länger erlaubt TeamSpeak nicht
+            new = self.status_text(srv, info)[:40]  # TeamSpeak doesn't allow longer
             if channel and channel.get("channel_name") != new:
                 try:
                     self.q.cmd("channeledit", {"cid": cid, "channel_name": new})
                 except QueryError as e:
                     log(tr_bot("{name}: Could not rename the status channel: {error}", name=name, error=e))
 
-            # Wer den Server gestartet hat, bekommt Bescheid, sobald er läuft.
+            # Whoever started the server is told as soon as it runs.
             if name in self.wait:
                 clid, nickname, since = self.wait[name]
                 client = online.get(clid)
@@ -890,7 +890,7 @@ class Bot(Bait):
                     del self.wait[name]
 
     def control(self, crowd, channels):
-        """Wer in einen Steuer-Channel geht, startet den Server und wird gleich zurückgeschoben."""
+        """Whoever joins a control channel starts the server and is moved back right away."""
         ctrl = {}
         for srv in self.s["game_servers"]:
             for key, action in (("start_channel_id", "start"), ("restart_channel_id", "restart"),
@@ -911,7 +911,7 @@ class Bot(Bait):
             self.move(client, self.last_channel.get(clid, default))
             name = str(srv.get("name") or "Server")
             if not self.is_bot(client) and name not in self.commands_running:
-                # Das Kinetic Panel kann bis zu 15 Sekunden brauchen. Verschoben ist die Person da schon.
+                # The panel can take up to 15 seconds. The person has been moved already by then.
                 self.commands_running.add(name)
                 threading.Thread(target=self.control_command, args=(srv, action, client), daemon=True).start()
         online = {c["clid"] for c in crowd}
@@ -929,19 +929,19 @@ class Bot(Bait):
 
     def server_command(self, srv, action, client=None, source=""):
         """
-        Startet, stoppt oder startet einen Spieleserver neu (aktion start, stop oder restart).
-        client=None heißt: von der Webseite, von ist dann der Name des Kontos.
+        Starts, stops or restarts a game server (action start, stop or restart). client=None means: from the website,
+        source is then the name of the account.
         """
         name = str(srv.get("name") or "Server")
         groups = list(srv.get("allowed_groups") or [])
-        # Per TeamSpeak: entweder jeder (start_alle) oder nur die angehakten Gruppen. Keine Gruppe heißt niemand,
-        # dann geht es nur über die Webseite. Ältere Einträge ohne start_alle: keine Gruppe heißt jeder.
+        # Via TeamSpeak: either everyone (start_all) or only the ticked groups. No group means nobody, then only via the
+        # website. Older entries without start_all: no group means everyone.
         if client is not None and not srv.get("start_all", not groups):
             if not groups:
                 return tr_bot("{name} can't be started via TeamSpeak, only on the website.", name=name)
             if not self.client_groups(client) & self.groups_ids(groups):
                 return tr_bot("Only these groups may do that: {groups}.", groups=', '.join(groups))
-        # Über den Stopp-Channel nur, wenn niemand spielt: Wer sich im TeamSpeak verklickt, soll keine Runde beenden.
+        # Via the stop channel only when nobody is playing: whoever misclicks in TeamSpeak shouldn't end a round.
         players = (self.games.get(name) or {}).get("online") or 0
         if client is not None and action == "stop" and players:
             return tr_bot("{players} people are playing on {name} right now. Stopping is only possible on the "
@@ -961,7 +961,7 @@ class Bot(Bait):
             except ValueError:
                 if isinstance(panel, Panel):
                     raise
-                condition = None  # ein Skript muss „status“ nicht kennen, dann einfach den Befehl schicken
+                condition = None  # a script does not have to know “status”, then just send the command
             if action == "start" and condition in ("running", "starting"):
                 return tr_bot("{name} is already running (or starting).", name=name)
             if action == "stop" and condition == "offline":
@@ -982,24 +982,24 @@ class Bot(Bait):
         event(f"{name} wird {word} (durch {who}).")
         if client is not None and action != "stop":
             self.wait[name] = (client["clid"], client.get("client_nickname"), now)
-        self.status_time = 0  # gleich den neuen Zustand anzeigen
+        self.status_time = 0  # show the new condition right away
         if action == "stop":
             return tr_bot("{name} is stopping.", name=name)
         if client is None:
             return tr_bot("{name} is being {word}. This takes a few minutes.", name=name, word=word)
         return tr_bot("{name} is being {word}. This takes a few minutes, I'll let you know as soon as it's running.", name=name, word=word)
 
-    # --- 6. Ränge nach Online-Zeit ---
+    # --- 6. Ranks by online time ---
 
     def rank(self, seconds):
-        """Die höchste erreichte Stufe (0 = unterste), -1 = noch keine."""
+        """The highest level reached (0 = lowest), -1 = none yet."""
         levels = self.s["ranks"].get("levels") or []
         return max((i for i, st in enumerate(levels) if seconds >= minutes(st.get("hours")) * 3600), default=-1)
 
     def rank_image(self, i):
         """
-        Name des Abzeichens einer Stufe für die Webseite: das im Assistenten zugeordnete Icon (ts_<ID>), sonst None.
-        Absichtlich kein Ersatzbild: Was hier steht, soll auch im TeamSpeak zu sehen sein.
+        Name of the badge of a level for the website: the icon mapped in the wizard (ts_<ID>), otherwise None. On
+        purpose no fallback image: what shows here should also be visible in TeamSpeak.
         """
         levels = self.s["ranks"].get("levels") or []
         icon_id = levels[i].get("icon_id") if 0 <= i < len(levels) else None
@@ -1008,15 +1008,15 @@ class Bot(Bait):
         return None
 
     def rank_icon_id(self, i):
-        """Wert für i_icon_id der Rang-Gruppe: das im Assistenten zugeordnete Icon. None, wenn der Rang keins hat."""
+        """Value for i_icon_id of the rank group: the icon mapped in the wizard. None if the rank has none."""
         icon_id = (self.s["ranks"].get("levels") or [{}] * (i + 1))[i].get("icon_id")
         return icon_value(int(icon_id)) if icon_id else None
 
     def reset_ranks(self, cldbid=None, source=""):
         """
-        Online-Zeiten auf null, für alle oder nur für eine Person (cldbid), z. B. nach dem Testen oder beim Umzug auf
-        einen neuen TS-Server. Dazu die Rang-Gruppen weg, auch bei Leuten, die gerade offline sind. Viele Befehle,
-        deshalb im Hintergrund und langsam (geduldig).
+        Online times to zero, for everyone or only for one person (cldbid), e.g. after testing or when moving to a new
+        TS server. Plus remove the rank groups, also from people who are offline right now. Many commands, so in the
+        background and slowly (patient).
         """
         times = self.data["times"]
         targets = [cldbid] if cldbid else list(times)
@@ -1049,20 +1049,20 @@ class Bot(Bait):
                  tr_bot("Ranks reset ({who}): {n} rank groups removed.", who=who, n=gone))
 
     def rank_groups(self):
-        """Servergruppen-IDs der Stufen von unten nach oben, oder None, solange nicht alle im TeamSpeak angelegt sind."""
+        """Server group IDs of the levels from bottom to top, or None while not all are created in TeamSpeak."""
         sgids = [str(st.get("sgid") or "") for st in self.s["ranks"].get("levels") or []]
         return sgids if sgids and all(s in self.groups for s in sgids) else None
 
     def ranks(self, crowd):
         """
-        Jeder bekommt genau die Rang-Gruppe, die zu seiner Online-Zeit passt. Andere Ränge nimmt der Bot wieder weg,
-        auch wenn sie jemand von Hand vergeben hat. Wer aufsteigt, wird im Channel-Chat gefeiert.
+        Everyone gets exactly the rank group that fits their online time. The bot takes other ranks away again, even if
+        someone assigned them by hand. Whoever moves up is celebrated in the channel chat.
         """
         r = self.s["ranks"]
         sgids = self.rank_groups()
         if sgids is None:
             if self.rank_job:
-                return   # richtet sie gerade ein
+                return   # setting them up right now
             self.warn_once("ranks-groups", tr_bot("Ranks: The rank groups are missing in TeamSpeak. On the "
                                                     "website, press Save under Bot → Ranks and the bot creates them."))
             return
@@ -1090,7 +1090,7 @@ class Bot(Bait):
                 continue
             if cldbid not in self.data["times"]:
                 continue
-            # Nur bei einem echten Aufstieg feiern, nicht wenn jemand den Rang von Hand weggenommen hatte.
+            # Only celebrate a real promotion, not when someone had taken the rank away by hand.
             if 0 <= level and level > record.get("rank", -1):
                 name = c.get("client_nickname", "")
                 event(tr_bot("Rank: {name} is now {name2}.", name=name, name2=levels[level].get('name')))
@@ -1103,11 +1103,11 @@ class Bot(Bait):
 
     def set_up_rank_groups(self, gone=(), create=True):
         """
-        Legt die Rang-Gruppen als Kopie der Standardgruppe (Guest) an. Mit einer leeren Gruppe würde ein Gast die
-        Guest-Rechte verlieren und niemanden mehr sehen, denn TeamSpeak nimmt ihm Guest weg, sobald er eine andere
-        Gruppe hat. Dazu der Schutz, damit niemand außer dem Bot Ränge vergibt, und das passende Abzeichen.
-        weg: Gruppen von gelöschten Stufen, die im TeamSpeak gelöscht werden.
-        Sind viele Befehle, deshalb im Hintergrund mit einer Sekunde Pause dazwischen (Flood-Schutz).
+        Creates the rank groups as copies of the default group (Guest). With an empty group a guest would lose the Guest
+        permissions and no longer see anyone, because TeamSpeak takes Guest away as soon as they have another group.
+        Plus the protection so nobody but the bot assigns ranks, and the matching badge. gone: groups of deleted levels,
+        which are deleted in TeamSpeak. These are many commands, so in the background with a one-second pause in between
+        (flood protection).
         """
         q = self.q
         if q is None:
@@ -1141,13 +1141,13 @@ class Bot(Bait):
                 elif present[sgid] != name:
                     q.cmd("servergrouprename", {"sgid": sgid, "name": name})
                 st["sgid"] = int(sgid)
-                # b_group_is_permanent: Guest speichert seine Mitglieder nicht, die Kopie erbt das. Ohne das Recht
-                # verliert man den Rang beim Verlassen und bekommt ihn bei jedem Betreten neu.
+                # b_group_is_permanent: Guest does not store its members, the copy inherits that. Without the permission
+                # you lose the rank when leaving and get it again at every join.
                 permissions = [("i_group_needed_member_add_power", PROTECTION_ONLY_BOT),
                           ("i_group_needed_member_remove_power", PROTECTION_ONLY_BOT),
                           ("b_group_is_permanent", 1)]
-                # Das Abzeichen, wenn im Assistenten eins zugeordnet ist. Sonst hätte eine frische Kopie das Icon
-                # von Guest, das gehört dann weg.
+                # The badge if one is mapped in the wizard. Otherwise a fresh copy would have the icon of Guest, which
+                # has to go then.
                 if self.rank_icon_id(i) is not None:
                     permissions.append(("i_icon_id", self.rank_icon_id(i)))
                 elif copied:
@@ -1155,7 +1155,7 @@ class Bot(Bait):
                     try:
                         q.cmd("servergroupdelperm", {"sgid": sgid, "permsid": "i_icon_id"})
                     except QueryError:
-                        pass   # Guest hatte keins
+                        pass   # Guest had none
                 for perm, value in permissions:
                     time.sleep(1)
                     q.cmd("servergroupaddperm", {"sgid": sgid, "permsid": perm, "permvalue": value,
@@ -1171,16 +1171,16 @@ class Bot(Bait):
             save_settings(self.s)
         except OSError as e:
             log(tr_bot("Ranks: Could not save the group IDs in manage.json: {error}", error=e))
-        self.groups_time = 0  # gleich neu holen, damit Bot und Webseite die Gruppen kennen
+        self.groups_time = 0  # fetch again right away, so bot and website know the groups
         if create:
             event(tr_bot("Ranks: {done} of {count} groups set up in TeamSpeak.", done=done, count=len(levels)))
 
-    # --- 7. Eigene Räume ---
+    # --- 7. Own rooms ---
 
     def rooms(self, crowd, channels):
         """
-        Wer in den Knopf-Channel geht, bekommt einen eigenen Raum und wird hineingeschoben. Ist ein Raum eine Weile
-        leer, löscht ihn der Bot wieder.
+        Whoever joins the button channel gets an own room and is moved into it. If a room is empty for a while, the bot
+        deletes it again.
         """
         r = self.s["rooms"]
         rooms = self.data["rooms"]
@@ -1190,7 +1190,7 @@ class Bot(Bait):
         limit = max(1.0, minutes(r.get("empty_minutes"))) * 60
         changed = False
         for cid, room in list(rooms.items()):
-            if cid not in ids:  # von Hand gelöscht, oder der TS-Server wurde neu gestartet
+            if cid not in ids:  # deleted by hand, or the TS server was restarted
                 del rooms[cid]
                 self.empty_since.pop(cid, None)
                 changed = True
@@ -1201,9 +1201,9 @@ class Bot(Bait):
                     self.q.cmd("channeldelete", {"cid": cid, "force": 0})
                     event(tr_bot("Room “{title}” was empty and has been deleted.", title=room.get('title')))
                 except QueryError as e:
-                    if e.code != 768:  # 768 „invalid channelID“: war schon weg
+                    if e.code != 768:  # 768 “invalid channelID”: was already gone
                         log(tr_bot("Could not delete the empty room /{cid}: {error}", cid=cid, error=e))
-                        self.empty_since[cid] = now  # in einer Weile nochmal
+                        self.empty_since[cid] = now  # again in a while
                         continue
                 del rooms[cid]
                 self.empty_since.pop(cid, None)
@@ -1213,7 +1213,7 @@ class Bot(Bait):
             self.backup_data()
 
     def rooms_button(self, crowd, channels):
-        """Wer im Knopf-Channel ist, bekommt seinen Raum. Gibt True zurück, wenn ein neuer Raum entstanden ist."""
+        """Whoever is in the button channel gets their room. Returns True if a new room was created."""
         r = self.s["rooms"]
         changed = False
         button = channel_ref(channels, r.get("button_cid")) if r.get("active") else None
@@ -1234,12 +1234,15 @@ class Bot(Bait):
         return changed
 
     def room_name(self, client, channels, parent):
-        """„Leas Raum“, aus der Vorlage in den Einstellungen. Gibt es den Namen unter eltern schon, mit Nummer dahinter."""
+        """
+        “Lea's room”, from the template in the settings. If the name already exists under parent, with a number after
+        it.
+        """
         nick = client.get("client_nickname", "")
         template = str(self.s["rooms"].get("name") or "{name}s Raum")
         if nick[-1:].lower() in ("s", "ß", "x", "z"):
-            template = template.replace("{name}s", "{name}'")  # „Jonas' Raum“ statt „Jonass Raum“
-        title = template.replace("{name}", nick).strip()[:40] or nick[:40]  # länger erlaubt TeamSpeak nicht
+            template = template.replace("{name}s", "{name}'")  # “Jonas' room” instead of “Jonas's room”
+        title = template.replace("{name}", nick).strip()[:40] or nick[:40]  # TeamSpeak doesn't allow longer
         assign = {c.get("channel_name") for c in channels if c.get("pid") == parent}
         basis, n = title, 2
         while title in assign:
@@ -1248,7 +1251,9 @@ class Bot(Bait):
         return title
 
     def room_level(self):
-        """Index der Rang-Stufe aus „ab Rang“ (Bot → Funktionen → Eigene Räume), None = kein Rang gewählt, -1 = unbekannt."""
+        """
+        Index of the rank level from “from rank” (Bot → Features → Own rooms), None = no rank chosen, -1 = unknown.
+        """
         name = str(self.s["rooms"].get("min_rank") or "").strip().lower()
         if not name:
             return None
@@ -1257,9 +1262,9 @@ class Bot(Bait):
 
     def room_forbidden(self, client):
         """
-        None, wenn jemand sich einen Raum machen darf, sonst die freundliche Nachricht, warum nicht. Erlaubt ist, wer in
-        einer angehakten Gruppe ist ODER mindestens den Rang „ab Rang“ hat (nach Online-Zeit, auch höhere Ränge).
-        Nichts angehakt und kein Rang gewählt heißt: alle.
+        None if someone may make a room, otherwise the friendly message why not. Allowed is whoever is in a ticked group
+        OR has at least the rank “from rank” (by online time, higher ranks too). Nothing ticked and no rank chosen
+        means: everyone.
         """
         r = self.s["rooms"]
         groups = [g for g in r.get("allowed_groups") or [] if str(g).strip()]
@@ -1287,18 +1292,18 @@ class Bot(Bait):
 
     @staticmethod
     def button_icon(channels, button):
-        """CRC32 des Icons am Knopf-Channel (für neue Räume), None, wenn er keins hat."""
+        """CRC32 of the icon on the button channel (for new rooms), None if it has none."""
         raw = next((c.get("channel_icon_id") for c in channels if c.get("cid") == button), None)
         try:
-            crc = int(raw or 0) % 2 ** 32   # TeamSpeak liefert die Prüfsumme manchmal mit Vorzeichen
+            crc = int(raw or 0) % 2 ** 32   # TeamSpeak sometimes delivers the checksum signed
         except (TypeError, ValueError):
             return None
         return crc or None
 
     def give_room(self, client, channels, button):
         """
-        Legt den Raum für jemanden im Knopf-Channel an, als Unterchannel des Knopf-Channels. So bleibt es bei einem
-        Channel im Baum, egal wie viele Räume offen sind. Gibt True zurück, wenn ein neuer Raum entstanden ist.
+        Creates the room for someone in the button channel, as a sub-channel of the button channel. That way it stays
+        one channel in the tree, no matter how many rooms are open. Returns True if a new room was created.
         """
         r = self.s["rooms"]
         rooms = self.data["rooms"]
@@ -1311,7 +1316,7 @@ class Bot(Bait):
             self.move(client, back)
             self.message(client, no)
             return False
-        # Höchstens ein Raum pro Person: Wer schon einen hat, landet in seinem.
+        # At most one room per person: whoever already has one ends up in theirs.
         own = next((cid for cid, room in rooms.items() if cldbid and room.get("owner") == cldbid), None)
         if own:
             self.move(client, own)
@@ -1319,8 +1324,8 @@ class Bot(Bait):
             return False
         title = self.room_name(client, channels, button)
         try:
-            # Halb-dauerhaft: Der Channel überlebt, dass die Web Query sofort wieder weg ist, aber keinen Neustart
-            # des TS-Servers. channel_order 0: neue Räume stehen oben.
+            # Semi-permanent: the channel survives that the Web Query is gone right away, but not a restart of the TS
+            # server. channel_order 0: new rooms are on top.
             answer = self.q.cmd("channelcreate", {"channel_name": title, "cpid": button, "channel_order": 0,
                                                    "channel_flag_semi_permanent": 1})
             cid = str((answer or [{}])[0].get("cid") or "")
@@ -1339,9 +1344,9 @@ class Bot(Bait):
                 self.q.cmd("setclientchannelgroup", {"cgid": cgid, "cid": cid, "cldbid": cldbid})
             except QueryError as e:
                 log(tr_bot("Own rooms: Could not make {name} the {owner_group}: {error}", name=name, owner_group=OWNER_GROUP, error=e))
-        # Die „needed“-Rechte des Bots wieder herausnehmen, sonst darf der Besitzer nichts ändern. Dazu bekommt der Raum
-        # das Icon des Knopf-Channels (z. B. das Voice-Icon), sonst sieht er im Baum so leer aus. Hochladen dürfen dort
-        # nur Admins, dafür gibt es den Upload-Channel.
+        # Take the bot's “needed” permissions out again, otherwise the owner may change nothing. Plus the room gets the
+        # icon of the button channel (e.g. the voice icon), otherwise it looks so empty in the tree. Only admins may
+        # upload there, that's what the upload channel is for.
         threading.Thread(target=self.set_up_channels, args=([cid], self.button_icon(channels, button), True),
                          daemon=True).start()
         event(tr_bot("Room “{title}” created for {name}.", title=title, name=name))
@@ -1349,10 +1354,11 @@ class Bot(Bait):
 
     def set_up_room(self, cids):
         """
-        Gibt Knopf-Channel (und Bereich) für Admins frei und legt die Channelgruppe „Raum-Besitzer“ an bzw. setzt ihre
-        Rechte so, wie es unter Bot → Funktionen → Eigene Räume angehakt ist. Im Hintergrund, mit Pausen (Flood-Schutz).
+        Opens the button channel (and area) for admins and creates the channel group “Room owner” or sets its
+        permissions the way they are ticked under Bot → Features → Own rooms. In the background, with pauses (flood
+        protection).
         """
-        self.set_up_channels(cids, no_upload=True)   # im Knopf-Channel lädt niemand etwas hoch
+        self.set_up_channels(cids, no_upload=True)   # nobody uploads anything in the button channel
         q = self.q
         if q is None:
             return
@@ -1364,7 +1370,7 @@ class Bot(Bait):
             managed |= permissions.keys()
             if key in may:
                 wanted.update(permissions)
-        if "kick" in may:  # auf der Seite Gruppen passend zu den anderen Gruppen ausgerechnet
+        if "kick" in may:  # computed on the Groups page to fit the other groups
             wanted["i_client_kick_from_channel_power"] = int(r.get("kick_power") or ROOM_KICK_POWER)
         try:
             time.sleep(1)
@@ -1391,7 +1397,8 @@ class Bot(Bait):
             for command, values in commands:
                 time.sleep(1)
                 q.cmd(command, values)
-            # Die ausgelesenen Rechte (Seite Gruppen) gleich mitführen, sonst zeigen sie bis zum Neuladen den alten Stand.
+            # Update the read permissions (Groups page) along right away, otherwise they show the old state until
+            # reloading.
             for g in (self.permissions or {}).get("groups", []):
                 if g["kind"] == "Channel" and g["id"] == cgid:
                     g["protected"] = "room"
@@ -1406,22 +1413,23 @@ class Bot(Bait):
         except (OSError, ValueError) as e:
             log(tr_bot("Own rooms: Group setup aborted ({error}).", error=e))
 
-    # --- 8. Rechte der Gruppen (Seite Gruppen) ---
+    # --- 8. Permissions of the groups (Groups page) ---
 
     def queue_permissions(self, changes, title):
         """
-        Nimmt Rechte-Änderungen von den Seiten Gruppen und Channels an: Liste von (Gruppe, Recht, Wert), Wert None nimmt
-        das Recht heraus. Die ausgelesenen Rechte (self.rechte, self.kanal_rechte) zeigen sie sofort, so kann man gleich
-        die nächste Gruppe oder den nächsten Channel einstellen. An den TS-Server schickt sie rechte_setzen im
-        Hintergrund, eine pro Sekunde (Flood-Schutz), der Reihe nach.
+        Takes permission changes from the Groups and Channels pages: list of (group, permission, value), value None
+        removes the permission. The read permissions (self.permissions, self.channel_permissions) show them right away,
+        so the next group or channel can be set up at once. set_permissions sends them to the TS server in the
+        background, one per second (flood protection), in order.
         """
         commands = []
         for group, perm, value in changes:
-            # „Kanal“ sind die Rechte eines Channels selbst (Seite Channels), sonst die einer Server- oder Channelgruppe.
+            # “channel” are the permissions of a channel itself (Channels page), otherwise those of a server or channel
+            # group.
             kind, field = {"Server": ("servergroup", "sgid"), "Channel": ("channelgroup", "cgid"),
                          "Kanal": ("channel", "cid")}[group["kind"]]
             old = group["permissions"].get(perm) or {}
-            if isinstance(value, dict):  # Passwort oder Höchstzahl eines Channels: kein Recht, sondern channeledit
+            if isinstance(value, dict):  # password or maximum of a channel: not a permission, but channeledit
                 commands.append((group, perm, "channeledit", dict(value, cid=group["id"])))
                 group[perm] = bool(value["channel_password"]) if perm == "password" else value.get("channel_maxclients")
             elif value is None:
@@ -1444,9 +1452,9 @@ class Bot(Bait):
 
     def set_permissions(self):
         """
-        Schickt die vorgemerkten Rechte-Änderungen (siehe rechte_vormerken) an den TS-Server, bis keine mehr da sind.
-        Meldet der TS-Server zu viele Anfragen, wartet geduldig und versucht es noch einmal. Was trotzdem nicht klappt,
-        steht unter Aktivität, und die Seiten bitten darum, die Rechte neu zu laden.
+        Sends the queued permission changes (see queue_permissions) to the TS server until none are left. If the TS
+        server reports too many requests, waits patiently and tries again. Whatever still fails is under Activity, and
+        the pages ask to reload the permissions.
         """
         while True:
             with self.permissions_lock:
@@ -1488,13 +1496,13 @@ class Bot(Bait):
 
     def read_more_channel(self, q, channel, perm, values):
         """
-        Nach channeledit (Passwort oder Höchstzahl, Seite Channels): nachlesen, ob der TS-Server es wirklich übernommen
-        hat, und den echten Stand in die ausgelesenen Channel-Rechte eintragen. Gibt einen Fehlertext zurück oder None.
+        After channeledit (password or maximum, Channels page): read back whether the TS server really took it over, and
+        put the real state into the read channel permissions. Returns an error text or None.
         """
         info = (patient(q, "channelinfo", {"cid": values["cid"]}) or [{}])[0]
         if perm == "password":
             if "channel_flag_password" not in info:
-                return None   # nichts zum Vergleichen
+                return None   # nothing to compare
             channel["password"] = info["channel_flag_password"] == "1"
             if channel["password"] == bool(values["channel_password"]):
                 return None
@@ -1508,18 +1516,18 @@ class Bot(Bait):
             return None
         return tr_bot("The TS server did not accept the max. number of people (now: {slots})", slots=channel['places'] or tr_bot('unlimited'))
 
-    # --- 9. Neue Channels nach Vorlage (Einstellungen) ---
+    # --- 9. New channels by template (settings) ---
 
     def new_channels(self, channels):
         """
-        Bemerkt Channels, die seit der letzten Runde dazugekommen sind, und stellt sie einmal nach der Vorlage ein
-        (Bot → Funktionen → Neue Channels). Auch eigene Räume, aber nicht, was die Webseite selbst anlegt (Spieleserver,
-        Knopf-Channel). Beim Start und nach einem Verbindungsabbruch zählen die vorhandenen Channels nicht als neu.
+        Notices channels added since the last cycle and sets them up once by the template (Bot → Features → New
+        channels). Own rooms too, but not what the website creates itself (game servers, button channel). At the start
+        and after a disconnect the existing channels don't count as new.
         """
         ids = {c["cid"] for c in channels}
         new = ids - self.channel_ids if self.channel_ids is not None else set()
         self.channel_ids = ids
-        # Erst eine Runde später, dann hat die Webseite ihre eigenen Channels sicher schon eingetragen.
+        # Only one cycle later, then the website has surely entered its own channels already.
         new, self.wait_channel = (self.wait_channel & ids) - self.channel_itself, new
         if new and self.s["new_channels"].get("active"):
             names = {c["cid"]: c.get("channel_name", "") for c in channels}
@@ -1527,11 +1535,11 @@ class Bot(Bait):
             threading.Thread(target=self.set_template, args=(items,), daemon=True).start()
 
     def set_template(self, channels):
-        """Stellt neue Channels nach der Vorlage ein: Liste von (Channel-ID, Name). Im Hintergrund, mit Pausen."""
+        """Sets up new channels by the template: list of (channel ID, name). In the background, with pauses."""
         v = self.s["new_channels"]
         wanted = {"i_channel_needed_join_power": ALWAYS if v.get("join") == "admins" else None,
                 "i_ft_needed_file_upload_power": ALWAYS if v.get("upload") == "admins" else None,
-                # Alle sehen, wer drin ist, und alle dürfen reden.
+                # Everyone sees who is inside, and everyone may talk.
                 "i_channel_needed_subscribe_power": None, "i_client_needed_talk_power": None}
         for cid, name in channels:
             q = self.q
@@ -1541,7 +1549,7 @@ class Bot(Bait):
                 time.sleep(1)
                 actual = {p.get("permsid"): str(p.get("permvalue"))
                        for p in q.cmd("channelpermlist", {"cid": cid}, flags=("-permsid",))}
-                # In eigenen Räumen bleibt Hochladen immer den Admins vorbehalten, auch wenn die Vorlage „alle“ sagt.
+                # In own rooms uploading always stays reserved for admins, even if the template says “everyone”.
                 how = dict(wanted, i_ft_needed_file_upload_power=ALWAYS) if cid in self.data["rooms"] else wanted
                 for perm, value in how.items():
                     if value is None and actual.get(perm, "0") != "0":
@@ -1561,10 +1569,10 @@ class Bot(Bait):
 
     def set_up_channels(self, cids, icon_crc=None, no_upload=False):
         """
-        Der TS-Server gibt einem neuen Channel die „needed“-Rechte seines Erstellers mit, beim Bot also die volle
-        Power. Dann darf kein Admin (und kein Raum-Besitzer) den Channel bearbeiten. Diese Rechte nimmt der Bot wieder
-        heraus und setzt, falls angegeben, ein Icon (CRC32 der Datei). kein_upload: Hochladen darf dort niemand außer
-        Admins (Spieleserver-Channels). Läuft im Hintergrund, mit einer Sekunde Pause zwischen den Befehlen.
+        The TS server gives a new channel the “needed” permissions of its creator, so for the bot full power. Then no
+        admin (and no room owner) may edit the channel. The bot takes these permissions out again and, if given, sets an
+        icon (CRC32 of the file). no_upload: nobody but admins may upload there (game server channels). Runs in the
+        background, with a one-second pause between commands.
         """
         for cid in cids:
             q = self.q
@@ -1576,7 +1584,7 @@ class Bot(Bait):
                     permissions = {p.get("permsid"): str(p.get("permvalue")) for p in q.cmd("channelpermlist", {"cid": cid}, flags=("-permsid",))}
                     gone = [r for r in BLOCK_CHANNEL if r in permissions]
                 except QueryError:
-                    permissions, gone = {}, list(BLOCK_CHANNEL)  # nicht lesbar: alle versuchen
+                    permissions, gone = {}, list(BLOCK_CHANNEL)  # not readable: try all
                 commands = [("channeldelperm", {"cid": cid, "permsid": r}) for r in gone]
                 if icon_crc is not None and permissions.get("i_icon_id") != str(icon_value(icon_crc)):
                     commands.append(("channeladdperm", {"cid": cid, "permsid": "i_icon_id", "permvalue": icon_value(icon_crc)}))

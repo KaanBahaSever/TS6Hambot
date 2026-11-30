@@ -1,10 +1,10 @@
 """
-Die Falle: eine Köder-Gruppe (z. B. „Admin“), die jeder im TS-Programm vergeben kann, auch Gäste. Sie hat keine Rechte
-(eine Kopie von Guest).
+The trap: a bait group (e.g. “Admin”) that anyone can assign in the TS program, even guests. It has no permissions (a
+copy of Guest).
 
-Weil der Köder keine Rechte hat, ist es egal, dass der Bot ihn erst in der nächsten Runde (etwa eine Sekunde) bemerkt.
-Wer ihn vergeben hat, fliegt, wer ihn bekommen hat, verliert ihn nur (siehe koeder_zuschnappen).
-Die echte Admin-Gruppe schützt etwas anderes: benötigte Vergabe-Power 100 (Gruppen → „Nur über diese Webseite“).
+Because the bait has no permissions, it does not matter that the bot only notices it in the next cycle (about one
+second). Whoever assigned it gets kicked, whoever received it only loses it (see snap_bait). The real admin group is
+protected by something else: needed assign power 100 (Groups → “Only via this website”).
 """
 
 import collections
@@ -16,26 +16,26 @@ from .common import event, log, save_settings
 from .query import new_groups_id, Query, QueryError
 from .i18n import tr_bot
 
-# Benötigte Power, um den Köder zu vergeben. Jede Gruppe bekommt mindestens diese Vergabe-Power, auch Guest.
+# Power needed to assign the bait. Every group gets at least this assign power, Guest too.
 BAIT_POWER = 1
-# Damit die Power 1 nur den Köder trifft, brauchen alle anderen Gruppen zum Vergeben mindestens 2.
+# So that power 1 only hits the bait, all other groups need at least 2 to be assigned.
 OTHER_MIN = 2
-# Fehlt die Köder-Gruppe, legt der Bot sie neu an, aber höchstens so oft.
+# If the bait group is missing, the bot creates it again, but at most this often.
 NEW_SECONDS = 60
-# Beim Kick nimmt TeamSpeak höchstens 40 Zeichen als Grund.
+# When kicking, TeamSpeak takes at most 40 characters as reason.
 KICK_LENGTH = 40
-# So steht eine Gruppen-Vergabe im Protokoll des TS-Servers (TS3-Format). Passt es bei TS6 nicht, fliegt nur der,
-# der den Köder bekommen hat.
+# This is how a group assignment shows in the log of the TS server (TS3 format). If it doesn't fit with TS6, only the
+# one who received the bait gets kicked.
 ASSIGNMENT = re.compile(r"\(id:(\d+)\) was added to servergroup '.*?'\(id:(\d+)\) by client '.*?'\(id:(\d+)\)")
 
 
 class Bait:
-    """Teil von Bot (bot.py): Köder-Gruppe einrichten, entfernen und in jeder Runde nachsehen, wer sie hat."""
+    """Part of Bot (bot.py): set up and remove the bait group and check every cycle who has it."""
 
-    bait_job = None        # {"stand"}, solange der Bot die Falle einrichtet oder entfernt
-    bait_seen = None    # cldbid -> Zeitpunkt, damit derselbe nicht in jeder Runde neu behandelt wird
-    bait_lines = None     # schon ausgewertete Zeilen aus dem Protokoll des TS-Servers
-    bait_new = None        # wann der Bot die fehlende Köder-Gruppe zuletzt neu angelegt hat
+    bait_job = None        # {"snapshot"} while the bot sets up or removes the trap
+    bait_seen = None    # cldbid -> point in time, so the same person is not handled again every cycle
+    bait_lines = None     # lines from the TS server's log already evaluated
+    bait_new = None        # when the bot last recreated the missing bait group
 
     def bait(self):
         return self.s["security"]["bait"]
@@ -44,7 +44,7 @@ class Bait:
         k = self.bait()
         return str(k.get("sgid") or "") if k.get("active") else ""
 
-    # --- Einrichten und Entfernen (im Hintergrund, eine Sekunde zwischen den Befehlen wegen des Flood-Schutzes) ---
+    # --- Set up and remove (in the background, one second between commands because of the flood protection) ---
 
     def set_up_bait(self):
         q = self.q
@@ -64,7 +64,7 @@ class Bait:
                 sgid = next((s for s, n in present.items() if n == name), "")
             time.sleep(1)
             if not sgid:
-                # Kopie von Guest: Mit einer leeren Gruppe sähe der Gast niemanden mehr (TeamSpeak nimmt ihm Guest weg).
+                # Copy of Guest: with an empty group the guest would no longer see anyone (TeamSpeak takes Guest away).
                 answer = q.cmd("servergroupcopy", {"ssgid": guest, "tsgid": 0, "name": name, "type": 1})
                 sgid = new_groups_id(q, "server", answer, name)
                 if not sgid:
@@ -73,14 +73,14 @@ class Bait:
             elif present[sgid] != name:
                 q.cmd("servergrouprename", {"sgid": sgid, "name": name})
             k["sgid"] = int(sgid)
-            # Der Köder: jeder darf ihn geben, wegnehmen und ändern nur der Bot.
+            # The bait: anyone may give it, only the bot takes it away and changes it.
             for perm, value in (("i_group_needed_member_add_power", BAIT_POWER),
                                ("i_group_needed_member_remove_power", 100),
                                ("i_group_needed_modify_power", 100)):
                 time.sleep(1)
                 self.bait_permission(q, sgid, perm, value)
-            # Alle anderen Gruppen: mindestens Power 1 zum Vergeben (sonst könnte nicht jeder den Köder vergeben),
-            # und zum Bekommen mindestens 2 nötig (sonst könnte jeder mit Power 1 auch diese Gruppe vergeben).
+            # All other groups: at least power 1 for assigning (otherwise not everyone could assign the bait), and at
+            # least 2 needed to receive (otherwise anyone with power 1 could assign this group too).
             others = [s for s in present if s != sgid]
             for i, s in enumerate(others):
                 self.bait_job = {"snapshot": tr_bot("Group {n} of {max}", n=i + 1, max=len(others))}
@@ -109,7 +109,7 @@ class Bait:
             save_settings(self.s)
         except OSError as e:
             log(tr_bot("Trap: Could not save the group ID in manage.json: {error}", error=e))
-        self.groups_time = 0   # gleich neu holen, damit Bot und Webseite die Gruppe kennen
+        self.groups_time = 0   # fetch again right away, so bot and website know the group
 
     @staticmethod
     def bait_permission(q, sgid, perm, value):
@@ -117,10 +117,10 @@ class Bait:
 
     def sort_bait(self, q, sgid, items=None):
         """
-        Stellt die Köder-Gruppe in der Gruppenliste des TS-Programms direkt vor die gewählte Gruppe (Einstellung „vor“,
-        z. B. Member), damit sie nicht als neueste ganz unten steht. TeamSpeak sortiert nach Sortier-ID
-        (i_group_sort_id), bei gleicher ID nach Gruppen-ID. Haben die Gruppe davor und die gewählte dieselbe Sortier-ID
-        (oft alle 0), rücken die gewählte und alle danach gemeinsam eins nach hinten, ihre Reihenfolge bleibt.
+        Puts the bait group in the group list of the TS program right before the chosen group (setting “before”, e.g.
+        Member), so it doesn't sit at the very bottom as the newest. TeamSpeak sorts by sort ID (i_group_sort_id), with
+        the same ID by group ID. If the group before and the chosen one have the same sort ID (often all 0), the chosen
+        one and all after it move back by one together, their order stays.
         """
         before = self.bait_before()
         if not before:
@@ -139,32 +139,32 @@ class Bait:
             return
         chosen = entry[position]
         if position == 0:
-            target = sortid(chosen) - 1   # ganz oben: einfach eins vor die gewählte
+            target = sortid(chosen) - 1   # at the very top: simply one before the chosen one
         else:
             previously = entry[position - 1]
-            # Der Köder ist meist die neueste Gruppe (höchste ID): mit der Sortier-ID der Gruppe davor steht er direkt
-            # hinter ihr, sonst eins mehr.
+            # The bait is usually the newest group (highest ID): with the sort ID of the group before it sits right
+            # behind it, otherwise one more.
             target = sortid(previously) if int(sgid) > int(previously["sgid"]) else sortid(previously) + 1
-        # Steht die gewählte Gruppe dann nicht mehr hinter dem Köder, rücken sie und alle danach gemeinsam nach hinten.
+        # If the chosen group is then no longer behind the bait, it and all after it move back together.
         behind = sortid(chosen) > target or (sortid(chosen) == target and int(chosen["sgid"]) > int(sgid))
-        schub = 0 if behind else target + 1 - sortid(chosen)
-        if schub > 0:
+        shift = 0 if behind else target + 1 - sortid(chosen)
+        if shift > 0:
             for g in entry[position:]:
                 time.sleep(1)
-                self.bait_permission(q, g["sgid"], "i_group_sort_id", sortid(g) + schub)
+                self.bait_permission(q, g["sgid"], "i_group_sort_id", sortid(g) + shift)
         time.sleep(1)
         self.bait_permission(q, sgid, "i_group_sort_id", target)
         self.groups_time = 0
 
     def bait_before(self):
-        """Vor welcher Gruppe der Köder steht (Gruppen-ID, "" = ganz unten). Ohne eigene Wahl vor „Member“."""
+        """Before which group the bait sits (group ID, "" = at the bottom). Without an own choice before “Member”."""
         k = self.bait()
         if "before" in k:
             return str(k["before"] or "")
         return next((s for s, n in self.groups.items() if n.strip().lower() == "member"), "")
 
     def sort_bait_new(self):
-        """Nach dem Speichern der Falle mit anderer Einstellung „vor“: nur einsortieren (im Hintergrund)."""
+        """After saving the trap with another setting “before”: only sort it in (in the background)."""
         q, sgid = self.q, self.bait_sgid()
         if q is None or not sgid:
             return
@@ -179,7 +179,7 @@ class Bait:
             self.bait_job = None
 
     def remove_bait(self, sgid):
-        """Löscht die Köder-Gruppe. Die Power 1 der anderen Gruppen bleibt, sie trifft dann nichts mehr."""
+        """Deletes the bait group. The power 1 of the other groups stays, it then hits nothing anymore."""
         q = self.q
         if q is None or not sgid:
             return
@@ -195,15 +195,15 @@ class Bait:
             self.bait_job = None
         self.groups_time = 0
 
-    # --- In jeder Runde ---
+    # --- Every cycle ---
 
     def check_bait(self, crowd):
         sgid = self.bait_sgid()
         if self.bait_job or not self.bait().get("active"):
             return
-        # Fehlt die Gruppe im TeamSpeak (gelöscht, oder noch nie angelegt), legt der Bot sie neu an. Höchstens einmal
-        # pro Minute, falls das Anlegen nicht klappt, und nicht gleich nach dem Einrichten (die Gruppenliste
-        # self.gruppen kommt erst einen Moment später frisch vom TS-Server).
+        # If the group is missing in TeamSpeak (deleted, or never created), the bot creates it again. At most once per
+        # minute in case creating fails, and not right after setting up (the group list self.groups only comes fresh
+        # from the TS server a moment later).
         if self.groups and sgid not in self.groups and time.time() - (self.bait_new or 0) > NEW_SECONDS:
             self.bait_new = time.time()
             log(tr_bot("Trap: The bait group is missing in TeamSpeak, the bot creates it again."))
@@ -219,30 +219,30 @@ class Bait:
             if sgid not in self.client_groups(c):
                 continue
             cldbid = str(c.get("client_database_id") or "")
-            # Eben erst behandelt: Die Liste vom TS-Server zeigt den Köder manchmal noch ein paar Sekunden. Sonst
-            # schnappt die Falle ein zweites Mal zu und schreibt einen Rausgeworfenen an (Fehler 512).
+            # Just handled: the list from the TS server sometimes still shows the bait for a few seconds. Otherwise the
+            # trap would snap a second time and message someone already kicked (error 512).
             if now - self.bait_seen.get(cldbid, 0) < 10:
                 continue
             self.bait_seen[cldbid] = now
             try:
-                with Query.priority():   # andere Befehle des Bots warten, bis die Falle fertig ist
+                with Query.priority():   # other commands of the bot wait until the trap is done
                     self.snap_bait(sgid, c, crowd)
             except QueryError as e:
-                self.warn_once(f"koeder-{e.code}", tr_bot("Trap: The TS server refuses ({error}).", error=e))
+                self.warn_once(f"bait-{e.code}", tr_bot("Trap: The TS server refuses ({error}).", error=e))
             except (OSError, ValueError, AttributeError):
-                pass   # Verbindung weg, das meldet die Hauptschleife
+                pass   # connection gone, the main loop reports that
             finally:
-                self.bait_seen[cldbid] = time.time()   # ab dem Ende zählen, das Zuschnappen dauert selbst etwas
+                self.bait_seen[cldbid] = time.time()   # count from the end, snapping itself takes a moment
 
     def is_real_admin(self, client):
-        """In einer Gruppe, die nur über die Webseite vergeben wird (Gruppen → „Nur über diese Webseite“)."""
+        """In a group that is assigned only via the website (Groups → “Only via this website”)."""
         protected = {str(s) for s in self.s["security"].get("only_website") or []}
         return bool(self.client_groups(client) & protected)
 
     def snap_bait(self, sgid, victim, crowd):
         """
-        Fair: Wer den Köder vergibt, fliegt (auch wer ihn sich selbst gibt). Wer ihn bekommt, verliert ihn nur wieder.
-        Echte Admins und Bots fliegen nie. Verrät das Protokoll nicht, wer es war, fliegt niemand.
+        Fair: whoever assigns the bait gets kicked (also whoever gives it to themselves). Whoever receives it only loses
+        it again. Real admins and bots never get kicked. If the log does not reveal who it was, nobody gets kicked.
         """
         k = self.bait()
         q = self.q
@@ -254,13 +254,13 @@ class Bait:
             q.cmd("servergroupdelclient", {"sgid": sgid, "cldbid": cldbid})
             event(tr_bot("Trap: {name} (a bot) had “{group}”, the group is gone again.", name=name, group=group))
             return
-        # Reihenfolge nach Wichtigkeit: wer war es (Protokoll), rauswerfen, Gruppe wegnehmen, zuletzt die Nachricht.
+        # Order by importance: who was it (log), kick, take the group away, the message last.
         assigner = self.bait_assigner(sgid, cldbid)
         culprit = [c for c in crowd if assigner and str(c.get("client_database_id")) == assigner]
         itself = assigner == cldbid
         admin = any(self.is_bot(c) or self.is_music_bot(c) or self.is_real_admin(c) for c in culprit)
-        # Jeder Schritt für sich: Ist jemand schon weg (Fehler 512), geht es mit dem nächsten weiter, damit der Köder
-        # auf jeden Fall wieder weggenommen wird.
+        # Each step on its own: if someone is already gone (error 512), it goes on with the next one, so the bait is
+        # taken away in any case.
         if culprit and not admin:
             for c in culprit:
                 self.bait_command("clientkick", {"clid": c["clid"], "reasonid": 5,
@@ -283,24 +283,26 @@ class Bait:
             text = (tr_bot("{who} gave themselves “{group}” and gets kicked from the server.", who=who, group=group) if itself else
                     tr_bot("{who} gave {name} “{group}” and gets kicked from the server. {name} only lost it again.", who=who, name=name, group=group))
         event(f"Falle: {text}")
-        # Für die Fehlersuche, falls es wieder dauert: wie lange die Befehle gebraucht haben und mit welchem Abstand.
+        # For debugging, in case it takes long again: how long the commands took and with which gap.
         log(tr_bot("Trap: done in {seconds} s (gap between commands {gap} s).", seconds=format(time.monotonic() - start, '.1f'), gap=format(Query.GAP, 'g')))
         catch = self.data.setdefault("bait", [])
         catch.insert(0, {"time": time.time(), "text": text})
         del catch[20:]
 
     def bait_command(self, command, values):
-        """Ein Schritt der Falle. „invalid clientID“ (512, schon weg) ist kein Fehler, andere Fehler stehen in der Konsole."""
+        """
+        One step of the trap. “invalid clientID” (512, already gone) is not an error, other errors go to the console.
+        """
         try:
             self.q.cmd(command, values)
         except QueryError as e:
             if e.code != 512:
-                self.warn_once(f"koeder-{command}-{e.code}", tr_bot("Trap: The TS server refuses {command} ({error}).", command=command, error=e))
+                self.warn_once(f"bait-{command}-{e.code}", tr_bot("Trap: The TS server refuses {command} ({error}).", command=command, error=e))
 
     def bait_assigner(self, sgid, cldbid):
         """
-        Wer den Köder vergeben hat, aus dem Protokoll des TS-Servers. None, wenn es dort nicht (so) steht. Jede Zeile
-        zählt nur einmal: Sonst würde eine alte Zeile von einem früheren Mal den Falschen verraten.
+        Who assigned the bait, from the TS server's log. None if it is not (like that) in there. Each line counts only
+        once: otherwise an old line from an earlier time would give away the wrong person.
         """
         if self.bait_lines is None:
             self.bait_lines = collections.deque(maxlen=200)
@@ -308,7 +310,7 @@ class Bait:
             lines = self.q.cmd("logview", {"lines": 30, "reverse": 1, "instance": 0})
         except QueryError:
             return None
-        for z in lines or []:   # neueste zuerst
+        for z in lines or []:   # newest first
             line = str(z.get("l", ""))
             m = ASSIGNMENT.search(line)
             if m and m.group(1) == cldbid and m.group(2) == sgid and line not in self.bait_lines:

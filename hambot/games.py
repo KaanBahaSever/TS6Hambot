@@ -1,4 +1,4 @@
-"""Status der Spieleserver (Steam/A2S und Minecraft) und Starten über ein Panel oder ein eigenes Skript."""
+"""Status of the game servers (Steam/A2S and Minecraft) and starting via a panel or an own script."""
 
 import json
 import re
@@ -35,7 +35,7 @@ def read_varint(f):
 
 
 def minecraft_status(address):
-    """Gibt (online, max) zurück, oder wirft OSError/ValueError, wenn der Server nicht antwortet."""
+    """Returns (online, max), or raises OSError/ValueError if the server does not answer."""
     host, _, port = address.strip().rpartition(":")
     if not host:
         host, port = port, "25565"
@@ -46,41 +46,41 @@ def minecraft_status(address):
         s.settimeout(5)
         s.sendall(varint(len(data)) + data + b"\x01\x00")
         f = s.makefile("rb")
-        read_varint(f)  # Länge des Pakets
-        read_varint(f)  # Paket-ID
+        read_varint(f)  # length of the packet
+        read_varint(f)  # packet ID
         text = f.read(read_varint(f))
     players = json.loads(text.decode("utf-8")).get("players") or {}
     return int(players.get("online", 0)), int(players.get("max", 0))
 
 
 # ---------------------------------------------------------------------------------------------
-# Steam-Status (A2S_INFO, z. B. Enshrouded, Valheim, Palworld)
+# Steam status (A2S_INFO, e.g. Enshrouded, Valheim, Palworld)
 # ---------------------------------------------------------------------------------------------
 
 A2S_INFO = b"\xFF\xFF\xFF\xFFTSource Engine Query\x00"
 
 
 def steam_status(address):
-    """Gibt (online, max) zurück, oder wirft OSError/ValueError, wenn der Server nicht antwortet."""
+    """Returns (online, max), or raises OSError/ValueError if the server does not answer."""
     host, _, port = address.strip().rpartition(":")
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.settimeout(3)
         s.sendto(A2S_INFO, (host, int(port)))
         data = s.recv(4096)
-        if data[4:5] == b"A":  # Der Server will die Anfrage noch einmal mit seinem Challenge-Wert
+        if data[4:5] == b"A":  # The server wants the request once more with its challenge value
             s.sendto(A2S_INFO + data[5:9], (host, int(port)))
             data = s.recv(4096)
     if data[4:5] != b"I":
         raise ValueError("keine A2S-Antwort")
-    pos = 6  # 4 Byte Kopf, "I", Protokollversion
-    for _ in range(4):  # Name, Karte, Ordner, Spiel
+    pos = 6  # 4 byte header, "I", protocol version
+    for _ in range(4):  # name, map, folder, game
         pos = data.index(b"\x00", pos) + 1
-    pos += 2  # Steam-App-ID
+    pos += 2  # Steam app ID
     return data[pos], data[pos + 1]
 
 
 def scan_steam(port):
-    """Schickt eine A2S-Anfrage an alle Adressen im internen Netz und gibt die erste antwortende zurück."""
+    """Sends an A2S request to all addresses in the internal network and returns the first one that answers."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.settimeout(0.3)
         for candidate in internal_net():
@@ -92,7 +92,7 @@ def scan_steam(port):
         while time.time() < end:
             try:
                 data, addr = s.recvfrom(4096)
-            except OSError:  # Zeitüberschreitung oder "nicht erreichbar" von einer anderen Adresse
+            except OSError:  # timeout or "unreachable" from another address
                 continue
             if data[4:5] in (b"I", b"A"):
                 return addr[0]
@@ -109,7 +109,7 @@ def scan_minecraft(port):
     return None
 
 
-# Spiel -> (Abfrage, Suche im internen Netz). "anderes": keine Spielerzahl, ob er läuft, sagt Panel oder Skript.
+# game -> (query, search in the internal network). "other": no player count, whether it runs is told by panel or script.
 GAMES = {
     "minecraft": (minecraft_status, scan_minecraft),
     "steam": (steam_status, scan_steam),
@@ -119,13 +119,13 @@ CONDITIONS = ("running", "starting", "stopping", "offline")
 
 
 # ---------------------------------------------------------------------------------------------
-# Steuerung: Panel (Kinetic, Pterodactyl, Pelican) oder eigenes Skript
+# Control: panel (Kinetic, Pterodactyl, Pelican) or own script
 # ---------------------------------------------------------------------------------------------
 
 class _WithoutRedirect(urllib.request.HTTPRedirectHandler):
     """
-    Keiner Umleitung folgen: Sonst ginge der Schlüssel im Kopf Authorization mit an die neue Adresse, und die könnte
-    eine ganz andere sein. Eine Umleitung endet so als Fehler (HTTPError 30x).
+    Don't follow redirects: otherwise the key in the Authorization header would go along to the new address, and that
+    could be a completely different one. A redirect ends as an error this way (HTTPError 30x).
     """
     def redirect_request(self, *args, **kwargs):
         return None
@@ -135,7 +135,7 @@ OPENER = urllib.request.build_opener(_WithoutRedirect)
 
 
 def send_request(url, key, method="GET", data=None, size=1_000_000):
-    """JSON an eine https-Adresse schicken (Schlüssel als Bearer-Token) und die Antwort als JSON zurückgeben."""
+    """Send JSON to an https address (key as bearer token) and return the answer as JSON."""
     if not str(url).lower().startswith("https://"):
         raise ValueError(tr_bot("https addresses only"))
     req = urllib.request.Request(
@@ -153,8 +153,8 @@ def address_ok(text):
 
 class Panel:
     """
-    Spricht mit der Client-API eines Panels: Kinetic (https://kineticpanel.net/documentation), Pterodactyl oder
-    Pelican. Schlüssel mit "ptlc_" als Bearer-Token, Server-ID als 8-stellige Kurzkennung (bei Kinetic auch "serv_...").
+    Talks to the client API of a panel: Kinetic (https://kineticpanel.net/documentation), Pterodactyl or Pelican. Key
+    with "ptlc_" as bearer token, server ID as 8-character short ID (with Kinetic also "serv_...").
     """
 
     def __init__(self, api_url, api_key):
@@ -165,9 +165,9 @@ class Panel:
         return send_request(self.api_url + path, self.api_key, method, data)
 
     def condition(self, server_id):
-        """running, starting, stopping oder offline"""
+        """running, starting, stopping or offline"""
         data = self.request("GET", f"/api/client/servers/{server_id}/resources")
-        # Normal steckt der Zustand in {"attributes": {"current_state": ...}}; zur Sicherheit auch flach.
+        # Normally the state is in {"attributes": {"current_state": ...}}; to be safe also flat.
         for part in (data.get("attributes") or {}, data.get("data") or {}, data):
             if isinstance(part, dict):
                 condition = part.get("current_state") or part.get("state")
@@ -180,9 +180,9 @@ class Panel:
 
     def server_list(self):
         """
-        Alle Server im Konto: [{"id", "name", "ip", "port"}] mit der Haupt-Adresse (Spiel-Port). Wie bei Pterodactyl:
-        GET /api/client, seitenweise, die Adressen unter relationships.allocations. Fremde Werte nur geprüft übernehmen,
-        sie landen auf der Webseite.
+        All servers of the account: [{"id", "name", "ip", "port"}] with the main address (game port). As with
+        Pterodactyl: GET /api/client, page by page, the addresses under relationships.allocations. Take over foreign
+        values only after checking, they end up on the website.
         """
         items, page = [], 1
         while page <= 10 and len(items) < 200:
@@ -211,10 +211,10 @@ class Panel:
 
 class Script:
     """
-    Eigenes Skript für Server ohne Panel (Docker, AMP, Home Assistant …): Der Bot schickt POST an eine https-Adresse,
-    {"action": "start" | "restart" | "stop" | "status", "server": Name}, mit dem Schlüssel als Bearer-Token.
-    Auf "status" antwortet das Skript {"running": true/false} oder {"state": "running" | "starting" | ...}.
-    Ältere Skripte mit "aktion", "laeuft" und "zustand" gehen weiter.
+    Own script for servers without a panel (Docker, AMP, Home Assistant …): the bot sends a POST to an https address,
+    {"action": "start" | "restart" | "stop" | "status", "server": name}, with the key as bearer token. On "status" the
+    script answers {"running": true/false} or {"state": "running" | "starting" | ...}. Older scripts with "aktion",
+    "laeuft" and "zustand" still work.
     """
 
     def __init__(self, url, key):
@@ -222,7 +222,7 @@ class Script:
         self.key = key
 
     def send(self, action, name):
-        # "aktion" zusätzlich, damit Skripte aus der Zeit vor 1.0.1 weiter laufen
+        # "aktion" as well, so scripts from before 1.0.1 keep working
         answer = send_request(self.url, self.key, "POST", {"action": action, "aktion": action, "server": name}, size=10000)
         return answer if isinstance(answer, dict) else {}
 

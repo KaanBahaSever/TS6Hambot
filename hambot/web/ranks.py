@@ -1,7 +1,7 @@
 """
-Bot → Ränge: Übersicht der Ränge und der Assistent, der sie einrichtet (Ränge festlegen, Icons hochladen und
-prüfen, Icons zuordnen, erstellen). Der Bot kann über die Web Query keine Dateien vom TS-Server holen oder dorthin
-laden. Deshalb lädt man die Abzeichen zweimal hoch: im TS-Programm und hier. Der Bot vergleicht die Prüfsummen.
+Bot → Ranks: overview of the ranks and the wizard that sets them up (define ranks, upload and check icons, map icons,
+create). The bot can't fetch files from the TS server or upload them there via the Web Query. That's why you upload the
+badges twice: in the TS program and here. The bot compares the checksums.
 """
 
 import re
@@ -14,8 +14,8 @@ from ..ts_icons import clean_up, icon_ids
 from .layout import loading_card, e, icon, li, hidden
 from ..i18n import mark, tr, tr_bot
 
-MAX = 12   # Ränge insgesamt
-# Schritte des Assistenten je Art: alles neu einrichten, einen Rang dazu, das Icon eines Rangs ändern
+MAX = 12   # ranks overall
+# Steps of the wizard per kind: set up everything anew, one more rank, change the icon of a rank
 STEPS = {
     "everyone": [("ranks", mark("Ranks")), ("icons", "Icons"), ("map", mark("Assign")), ("create", mark("Create"))],
     "new": [("ranks", mark("Rank")), ("icons", "Icon"), ("create", mark("Create"))],
@@ -24,18 +24,18 @@ STEPS = {
 
 
 class RanksPages:
-    """Ränge: Übersicht und Assistent. Teil der Klasse Webseite (web/server.py)."""
+    """Ranks: overview and wizard. Part of the Website class (web/server.py)."""
 
-    # --- Hilfen ---
+    # --- Helpers ---
 
     def rank_groups_in_ts(self):
-        """sgid -> Anzahl Mitglieder, für alle Servergruppen, die es im TeamSpeak gerade gibt."""
+        """sgid -> number of members, for all server groups that exist in TeamSpeak right now."""
         snapshot = self.bot.groups_state or {}
         return {g.get("sgid"): len([m for m in snapshot.get("members", {}).get(g.get("sgid"), []) if m.get("cldbid")])
                 for g in snapshot.get("items") or []}
 
     def check_icons(self):
-        """Liest neu, welche Icons es im TeamSpeak gibt (bot.ts_icon_ids). Gibt None oder den Fehler als Text zurück."""
+        """Reads again which icons exist in TeamSpeak (bot.ts_icon_ids). Returns None or the error as text."""
         q = self.bot.q
         if q is None:
             return tr("Not connected to the TS server.")
@@ -52,23 +52,23 @@ class RanksPages:
         return self.bot.ts_icon_ids is not None and int(icon_id) in self.bot.ts_icon_ids
 
     def checkable(self):
-        """Ob der Bot sicher sagen kann, dass ein Icon fehlt (nur mit der Dateiliste, siehe ts_icons.icon_ids)."""
+        """Whether the bot can say for sure that an icon is missing (only with the file list, see ts_icons.icon_ids)."""
         return self.bot.ts_icons_all
 
     def clean_up_draft(self):
-        """Hochgeladene Icons, die weder im TeamSpeak liegen noch ein Rang benutzt, wieder wegräumen."""
+        """Clean up uploaded icons that are neither in TeamSpeak nor used by a rank."""
         if self.bot.ts_icon_ids is None:
             return
         used = {int(st["icon_id"]) for st in self.bot.s["ranks"].get("levels") or [] if st.get("icon_id")}
         clean_up(self.bot.ts_icon_ids | used)
 
-    # --- Seite ---
+    # --- Page ---
 
     def ranks_area(self, d, parts):
         """
-        Bot → Ränge: links die Leiter (kleine Karten, Klick öffnet rechts die Seitenleiste), rechts die Optionen. Alles in
-        einem Formular mit Speichern-Leiste (teil=raenge, wie bisher). Neue Ränge und Abzeichen gehen weiter über den
-        Assistenten, der die Gruppen im TeamSpeak anlegt.
+        Bot → Ranks: the ladder on the left (small cards, a click opens the side drawer on the right), the options on
+        the right. Everything in one form with save bar (part=ranks, as before). New ranks and badges still go via the
+        wizard that creates the groups in TeamSpeak.
         """
         rg = self.bot.s["ranks"]
         if rg.get("draft"):
@@ -267,7 +267,7 @@ class RanksPages:
                 items += ("<p class=warn-box>" + tr("{n} of them are not in TeamSpeak yet. Upload them in the TS "
                                                     "program first, then “Check again”. Or remove them with ×.", n=len(lacking)) + "</p>")
             elif lacking:
-                # TS6: Unbenutzte Icons sieht der Bot nicht, das muss der Mensch bestätigen.
+                # TS6: the bot does not see unused icons, a human has to confirm that.
                 items += (f"<div class=warn-box><p>{tr('The bot can’t check whether the badges are in TeamSpeak. After creating, you see them there next to the ranks.')}"
                           f"</p><label class=toggle_switch><input type=checkbox name=confirmed><span class=track></span>"
                           f"<span>{tr('I uploaded exactly these files in the TS program')}</span></label></div>")
@@ -281,7 +281,7 @@ class RanksPages:
     def map_step(self, ent):
         icons = ent.get("icons") or []
         names = ent.get("names") or {}
-        # Pro Rang ein Ausklappfeld mit allen Icons und ihren Dateinamen (Radio-Knöpfe, geht auch ohne Skript)
+        # Per rank a dropdown with all icons and their file names (radio buttons, works without script too)
         options = [("", tr("no badge"), "<span class=blank>–</span>")]
         options += [(str(k), names.get(str(k)) or f"Icon {k}", icon(f"ts_{k}")) for k in icons]
         lines = []
@@ -318,10 +318,10 @@ class RanksPages:
         return {"form": f"<p class=hint>{e(hint)}</p><table class='table ranks'><tbody>{lines}</tbody></table>",
                 "buttons": f"<button class='btn primary' name=button value=create>{button}</button>"}
 
-    # --- Formulare ---
+    # --- Forms ---
 
     def start_rank(self, raw):
-        """Startet den Assistenten: alles neu (modus alle), einen neuen Rang oder ein neues Icon für einen Rang."""
+        """Starts the wizard: everything anew (mode all), a new rank or a new icon for a rank."""
         rg = self.bot.s["ranks"]
         levels = rg.get("levels") or []
         mode = (raw.get("mode") or [""])[0]
@@ -344,12 +344,12 @@ class RanksPages:
             return tr("Unknown action.")
         ent.update(icons=[], names={})
         rg["draft"] = ent
-        self.check_icons()   # damit hochgeladene Icons gleich richtig als „liegt im TS“ erscheinen
+        self.check_icons()   # so uploaded icons show up correctly as “in TS” right away
         save_settings(self.bot.s)
         return ""
 
     def rank_wizard(self, raw):
-        """Ein Knopf im Assistenten: weiter, zurück, abbrechen, Zeile dazu, prüfen, ohne Icons, Icon entfernen."""
+        """A button in the wizard: next, back, cancel, add line, check, without icons, remove icon."""
         def field(name):
             return (raw.get(name) or [""])[0].strip()
 
@@ -379,7 +379,7 @@ class RanksPages:
         if ent["step"] == "ranks":
             lines = list(zip(raw.get("level_name", []), raw.get("level_hours", [])))
             if field("remove").isdigit() and int(field("remove")) < len(lines):
-                lines.pop(int(field("remove")))   # × neben einer Zeile
+                lines.pop(int(field("remove")))   # × next to a line
             levels = []
             for name, hours in lines:
                 name = re.sub(r"[\x00-\x1f]", "", name).strip()[:20]
@@ -424,7 +424,7 @@ class RanksPages:
                 return tr("Not all icons are in TeamSpeak yet.")
             elif any(not self.in_ts(i) for i in ent["icons"]) and "confirmed" not in raw:
                 return tr("Please confirm that you uploaded exactly these files in the TS program.")
-            # Vorschlag: in der Reihenfolge, in der sie hochgeladen wurden
+            # suggestion: in the order they were uploaded
             for st, icon_id in zip(ent["levels"], ent["icons"] + [None] * len(ent["levels"])):
                 if icon_id:
                     st["icon_id"] = icon_id
@@ -445,14 +445,14 @@ class RanksPages:
         return notice
 
     def create_rank(self, ent):
-        """Übernimmt den Entwurf in die Ränge und lässt den Bot die Gruppen im TeamSpeak einrichten."""
+        """Takes the draft over into the ranks and lets the bot set up the groups in TeamSpeak."""
         rg = self.bot.s["ranks"]
         old = list(rg.get("levels") or [])
         if self.bot.q is None:
             return tr("Not connected to the TS server. Please press “Create” again later.")
         gone = []
         if ent["mode"] == "everyone":
-            # Gleichnamige Ränge behalten ihre Gruppe im TeamSpeak, die anderen werden gelöscht.
+            # Ranks with the same name keep their group in TeamSpeak, the others are deleted.
             old_ones = {st["name"]: st for st in old if st.get("sgid")}
             levels = []
             for st in ent["levels"]:

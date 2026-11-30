@@ -1,4 +1,4 @@
-"""Kleine Helfer für Channels, Clients und Ränge, die Bot und Webseite beide brauchen."""
+"""Small helpers for channels, clients and ranks that bot and website both need."""
 
 import re
 
@@ -7,9 +7,9 @@ from .common import minutes
 
 def afk_channel(channels, configured):
     """
-    Der AFK-Channel für Ränge, Übersicht und Twitch: der beim AFK-Mover eingestellte. Ist dort keiner gewählt oder
-    wird er nicht gefunden, gilt ein Channel namens „AFK“, sonst der mit „AFK“ im Namen, aber nur, wenn es genau
-    einen gibt. Gibt die Channel-ID zurück oder None.
+    The AFK channel for ranks, overview and Twitch: the one set in the AFK mover. If none is chosen there or it is not
+    found, a channel named “AFK” counts, otherwise the one with “AFK” in its name, but only if there is exactly one.
+    Returns the channel ID or None.
     """
     cid = find_channel(channels, configured) or find_channel(channels, "AFK")
     if cid:
@@ -20,8 +20,8 @@ def afk_channel(channels, configured):
 
 def find_channel(channels, path):
     """
-    Findet einen Channel über seinen Pfad ("Bots/Musik"), seinen Namen ("AFK") oder seine ID ("/7").
-    Gibt die Channel-ID als Text zurück oder None.
+    Finds a channel by its path ("Bots/Music"), its name ("AFK") or its ID ("/7"). Returns the channel ID as text or
+    None.
     """
     path = str(path or "").strip()
     if path.startswith("/") and path[1:].isdigit():
@@ -39,12 +39,12 @@ def find_channel(channels, path):
         pid = cid
     if cid:
         return cid
-    # Nicht über den Pfad gefunden: irgendein Channel mit dem letzten Namen.
+    # Not found by path: any channel with the last name.
     return next((c["cid"] for c in channels if c.get("channel_name", "").strip().lower() == parts[-1]), None)
 
 
 def channel_path(channels, cid):
-    """Pfad eines Channels wie „Community/Streams“, so wie ihn manage.json versteht."""
+    """Path of a channel like “Community/Streams”, the way manage.json understands it."""
     after_id = {c.get("cid"): c for c in channels}
     parts, c = [], after_id.get(str(cid))
     while c is not None and len(parts) < 20:
@@ -54,7 +54,7 @@ def channel_path(channels, cid):
 
 
 def channel_ref(channels, value):
-    """Channel über seine ID (Zahl) oder wie bei find_channel über Pfad oder Namen."""
+    """Channel by its ID (number) or like find_channel by path or name."""
     if isinstance(value, int) or str(value or "").strip().isdigit():
         cid = str(value).strip()
         return cid if cid != "0" and any(c.get("cid") == cid for c in channels) else None
@@ -69,26 +69,26 @@ def num(client, key):
 
 
 def icon_value(crc):
-    """TeamSpeak kennt ein hochgeladenes Icon an der CRC32-Prüfsumme der Datei. Im Recht i_icon_id steht sie mit Vorzeichen."""
+    """TeamSpeak knows an uploaded icon by the CRC32 checksum of the file. The permission i_icon_id holds it signed."""
     return crc - 2 ** 32 if crc >= 2 ** 31 else crc
 
 
 def rank_group_name(level):
-    """So heißt die Servergruppe im TeamSpeak, z. B. „Legende · 1000 h“ (TeamSpeak erlaubt höchstens 30 Zeichen)."""
+    """The name of the server group in TeamSpeak, e.g. “Legend · 1000 h” (TeamSpeak allows at most 30 characters)."""
     return f"{level.get('name', '')} · {minutes(level.get('hours')):g} h"[:30]
 
 
-# Pro Spieleserver ein Status-Channel, darunter die Steuer-Channels (Einstellungen in manage.json, in dieser
-# Reihenfolge). Gibt es einen Spacer mit diesem Namen (z. B. „[cspacer]Gameserver“), kommen neue Status-Channels auf
-# oberster Ebene direkt darunter. Ältere Einrichtungen haben stattdessen einen Überchannel mit diesem Namen.
+# Per game server a status channel, below it the control channels (settings in manage.json, in this order). If there is
+# a spacer with this name (e.g. “[cspacer]Gameserver”), new status channels go on the top level right below it. Older
+# setups have a parent channel with this name instead.
 PARENT_CHANNEL = "Gameserver"
 GAME_CHANNELS = ("status_channel_id", "start_channel_id", "restart_channel_id", "stop_channel_id")
 
 
-# TeamSpeak kennt ein hochgeladenes Icon an der CRC32-Prüfsumme der Datei, hier die von icons/64/16-gameserver.png.
-# Auflisten, welche Icons auf dem TS-Server liegen, lässt die TS6-Web-Query nicht zu (Fehler 5120).
+# TeamSpeak knows an uploaded icon by the CRC32 checksum of the file, here the one of icons/64/16-gameserver.png. The
+# TS6 Web Query does not allow listing which icons are on the TS server (error 5120).
 GAMESERVER_ICON = 1961329454
-# Diese Rechte bekommt ein neuer Channel vom Ersteller mit; sie sperren ihn für alle mit weniger Power als der Bot.
+# A new channel gets these permissions from its creator; they lock it for everyone with less power than the bot.
 BLOCK_CHANNEL = ("i_channel_needed_modify_power", "i_channel_needed_delete_power",
                    "i_channel_needed_permission_modify_power")
 
@@ -98,6 +98,6 @@ def is_spacer(name):
 
 
 def games_spacer(channels):
-    """Der Spacer für die Spieleserver: auf oberster Ebene, mit „Gameserver“ im Namen. Gibt seine ID zurück oder None."""
+    """The spacer for the game servers: on the top level, with “Gameserver” in its name. Returns its ID or None."""
     return next((c["cid"] for c in channels if c.get("pid", "0") == "0" and is_spacer(c.get("channel_name", ""))
                  and PARENT_CHANNEL.lower() in c["channel_name"].lower()), None)

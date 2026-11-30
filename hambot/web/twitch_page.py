@@ -1,7 +1,7 @@
 """
-Bot → Twitch (Klickdummy v7): links die Streamer, „+ Streamer“ öffnet einen Dialog. Rechts der Zugang und die Meldung:
-der Text gleich in der Karte (mit Speichern-Leiste), Wohin und wie oft in der Seitenleiste.
-Gespeichert wird wie bisher über /settings (teil=twitch_…).
+Bot → Twitch (click dummy v7): the streamers on the left, “+ Streamer” opens a dialog. On the right the access and the
+announcement: the text right in the card (with save bar), where to and how often in the side drawer. Saved as before via
+/settings (part=twitch_…).
 """
 
 from .. import twitch
@@ -12,7 +12,7 @@ from ..i18n import tr
 
 
 class TwitchPages:
-    """Teil der Klasse Webseite (web/server.py)."""
+    """Part of the Website class (web/server.py)."""
 
     def twitch_page(self, d):
         if not d:

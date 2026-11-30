@@ -1,4 +1,4 @@
-"""Verbindung zum TS-Server über die Web Query, mit Abstand zwischen den Befehlen gegen den Flood-Schutz."""
+"""Connection to the TS server via the Web Query, with a gap between commands against the flood protection."""
 
 import concurrent.futures
 import contextlib
@@ -23,7 +23,7 @@ class QueryError(Exception):
 
 
 class WrongFingerprint(ssl.SSLError):
-    """Der TS-Server zeigt ein anderes Zertifikat als das angepinnte. Der API-Key wurde nicht geschickt."""
+    """The TS server shows another certificate than the pinned one. The API key was not sent."""
 
     def __init__(self, seen):
         super().__init__(tr_bot("Fingerprint does not match, the server shows {seen}", seen=seen))
@@ -31,7 +31,7 @@ class WrongFingerprint(ssl.SSLError):
 
 
 def fingerprint_normal(text):
-    """„ab:cd…“, „ABCD…“ oder mit Leerzeichen → „AB:CD:…“ (64 Hex-Zeichen), sonst ""."""
+    """“ab:cd…”, “ABCD…” or with spaces → “AB:CD:…” (64 hex characters), otherwise ""."""
     hexa = "".join(z for z in str(text or "") if not z.isspace() and z != ":").upper()
     if len(hexa) != 64 or any(z not in "0123456789ABCDEF" for z in hexa):
         return ""
@@ -39,8 +39,8 @@ def fingerprint_normal(text):
 
 
 def _tls_kontext():
-    # Das Zertifikat des TS-Servers ist selbst ausgestellt, keine Stelle kann es beglaubigen. Statt die Prüfung
-    # abzuschalten, vergleicht der Bot nach dem Handshake den Fingerabdruck mit dem gemerkten (Anpinnen).
+    # The TS server's certificate is self-signed, no authority can vouch for it. Instead of turning off the check, the
+    # bot compares the fingerprint with the remembered one after the handshake (pinning).
     kontext = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     kontext.check_hostname = False
     kontext.verify_mode = ssl.CERT_NONE
@@ -49,7 +49,7 @@ def _tls_kontext():
 
 
 class _PinnedConnection(http.client.HTTPSConnection):
-    """https-Verbindung, die vor der ersten Anfrage den Fingerabdruck des Zertifikats prüft."""
+    """https connection that checks the fingerprint of the certificate before the first request."""
 
     def __init__(self, host, port, fingerprint, timeout):
         super().__init__(host, port, timeout=timeout, context=_tls_kontext())
@@ -64,26 +64,25 @@ class _PinnedConnection(http.client.HTTPSConnection):
 
 
 def server_fingerprint(host, port, timeout=10):
-    """Fingerabdruck (SHA-256) des Zertifikats, das der TS-Server zeigt. Schickt nichts außer dem TLS-Handshake."""
+    """Fingerprint (SHA-256) of the certificate the TS server shows. Sends nothing but the TLS handshake."""
     with socket.create_connection((host, int(port)), timeout=timeout) as raw:
         with _tls_kontext().wrap_socket(raw) as s:
             return fingerprint_normal(hashlib.sha256(s.getpeercert(binary_form=True)).hexdigest())
 
 
 class Query:
-    """Schickt Befehle an die Web Query des TS-Servers, z. B. GET /1/clientlist?-times."""
+    """Sends commands to the Web Query of the TS server, e.g. GET /1/clientlist?-times."""
 
-    # Der TS-Server sperrt Adressen, die zu viele Befehle kurz hintereinander schicken (Flood-Schutz).
-    # Deshalb liegt zwischen zwei Befehlen immer mindestens dieser Abstand, auch wenn Bot und Webseite
-    # gleichzeitig etwas wollen.
+    # The TS server blocks addresses that send too many commands in a short time (flood protection). That's why there is
+    # always at least this gap between two commands, even when bot and website want something at the same time.
     GAP = 0.5
-    GAP_MAX = 2.0  # meldet der TS-Server trotzdem zu viele Anfragen, verdoppelt sich ABSTAND bis hierhin
+    GAP_MAX = 2.0  # if the TS server still reports too many requests, GAP doubles up to this
     _tick = threading.Lock()
     _last = 0.0
-    # Vorrang: Solange ein Thread in Query.vorrang() ist (die Falle), warten die anderen (Gruppen holen, Spieleserver,
-    # Twitch, Webseite) mit neuen Befehlen. Der Abstand gegen den Flood-Schutz bleibt, nur die Reihenfolge ändert sich.
+    # Priority: while a thread is in Query.priority() (the trap), the others (fetching groups, game servers, Twitch,
+    # website) wait with new commands. The gap against the flood protection stays, only the order changes.
     _priority = threading.Condition()
-    _urgent = None   # Thread, der gerade Vorrang hat
+    _urgent = None   # thread that has priority right now
 
     @classmethod
     @contextlib.contextmanager
@@ -112,8 +111,8 @@ class Query:
         if not self.https:
             return http.client.HTTPConnection(self.host, self.port, timeout=10)
         if not self.fingerprint:
-            # Ohne gemerkten Fingerabdruck wäre nicht sicher, dass am anderen Ende der eigene TS-Server sitzt.
-            # Dann geht der API-Key gar nicht erst raus.
+            # Without a remembered fingerprint it would not be certain that the own TS server sits at the other end.
+            # Then the API key does not go out at all.
             raise WrongFingerprint("")
         return _PinnedConnection(self.host, self.port, self.fingerprint, timeout=10)
 
@@ -147,10 +146,10 @@ class Query:
             conn.close()
         status = data.get("status") or {}
         code = int(status.get("code") or 0)
-        if code == 1281:  # "database empty result set": leere Liste, kein echter Fehler
+        if code == 1281:  # "database empty result set": empty list, not a real error
             return []
         if code == 524 and Query.GAP < self.GAP_MAX:
-            # „client is flooding“: Dieser TS-Server ist strenger. Ab jetzt für alle Befehle mehr Abstand.
+            # “client is flooding”: this TS server is stricter. From now on a bigger gap for all commands.
             Query.GAP = min(self.GAP_MAX, Query.GAP * 2)
             log(tr_bot("The TS server reports too many requests. From now on the bot sends commands at most every "
                        "{gap} seconds.", gap=format(Query.GAP, 'g')))
@@ -162,7 +161,7 @@ class Query:
         return [body] if body else []
 
     def check(self):
-        """Gibt None zurück, wenn der TS-Server antwortet und den Key annimmt, sonst den Grund als Text."""
+        """Returns None if the TS server answers and accepts the key, otherwise the reason as text."""
         try:
             self.cmd("serverlist", server=False)
             return None
@@ -195,8 +194,8 @@ class Query:
 
 def sender_ip(host, port):
     """
-    Mit welcher eigenen Adresse der Bot beim TS-Server ankommt (für query_ip_allowlist.txt des TS-Servers). Ein
-    UDP-Socket „verbindet“ sich nur zum Schein, es geht kein Paket raus. None, wenn es nicht geht.
+    Which own address the bot arrives with at the TS server (for query_ip_allowlist.txt of the TS server). A UDP socket
+    only “connects” for show, no packet goes out. None if it doesn't work.
     """
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -209,7 +208,7 @@ def sender_ip(host, port):
 def own_ip():
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("1.1.1.1", 53))  # UDP: schickt nichts, wählt nur die ausgehende Schnittstelle
+            s.connect(("1.1.1.1", 53))  # UDP: sends nothing, only picks the outgoing interface
             return s.getsockname()[0]
     except OSError:
         return None
@@ -224,7 +223,7 @@ def port_open(ip, port):
 
 
 def internal_net():
-    """Die anderen Adressen im eigenen internen Netz (172.18.0.1 bis .254 ohne die eigene)."""
+    """The other addresses in the own internal network (172.18.0.1 to .254 without the own one)."""
     ip = own_ip()
     if not ip:
         return []
@@ -233,7 +232,7 @@ def internal_net():
 
 
 def scan_tcp(port):
-    """Adressen im internen Netz, auf denen dieser TCP-Port offen ist."""
+    """Addresses in the internal network where this TCP port is open."""
     candidates = internal_net()
     with concurrent.futures.ThreadPoolExecutor(64) as pool:
         return [c for c, ok in zip(candidates, pool.map(lambda c: port_open(c, port), candidates)) if ok]
@@ -241,20 +240,19 @@ def scan_tcp(port):
 
 def find_server(settings):
     """
-    Verbindet sich mit dem TS-Server unter ts_adresse. Gibt (Query, None) zurück oder (None, Grund als Text).
+    Connects to the TS server at ts_address. Returns (Query, None) or (None, reason as text).
 
-    Die Container auf derselben Kinetic-Maschine erreichen sich nur über das interne Docker-Netz
-    (172.18.0.x). Diese Adresse kann sich nach einem Neustart des TS-Servers ändern. Gesucht wird absichtlich
-    nicht: Der API-Key geht nur an die eingetragene Adresse, nie an fremde Server im internen Netz, die
-    ihn sonst mitlesen könnten. Ändert sich die Adresse, zeigt das Dashboard nach einer Minute einen Hinweis,
-    und der Admin trägt die neue unter Verwaltung → Verbindung ein.
+    The containers on the same Kinetic machine only reach each other via the internal Docker network (172.18.0.x). This
+    address can change after a restart of the TS server. There is deliberately no search: the API key only goes to the
+    entered address, never to other servers in the internal network that could otherwise read it. If the address
+    changes, the dashboard shows a notice after a minute, and the admin enters the new one under Admin → Connection.
     """
     port = int(settings["webquery_port"])
     key = str(settings["api_key"]).strip()
     sid = int(settings["server_id"])
     host = str(settings["ts_address"]).strip()
     if not host or not key:
-        # Noch nicht eingerichtet: Das sagt schon der Start, nicht jede Minute neu in die Konsole schreiben.
+        # Not set up yet: the start already says so, don't write it into the console every minute.
         missing = tr_bot("Address and API key") if not host and not key else ("Adresse" if not host else "API-Key")
         return None, tr_bot("Not set up yet: {missing} is missing (dashboard: Admin → Connection).", missing=missing)
     https = settings.get("webquery_https") is not False
@@ -268,8 +266,8 @@ def find_server(settings):
 
 def patient(q, command, values=None, flags=()):
     """
-    Für lange Reihen von Befehlen (Rechte laden): vor jedem Befehl eine Sekunde Pause. Meldet der TS-Server trotzdem zu
-    viele Anfragen (Fehler 524), wartet es eine Weile und versucht es noch einmal, höchstens dreimal.
+    For long series of commands (loading permissions): a one-second pause before every command. If the TS server still
+    reports too many requests (error 524), it waits a while and tries again, at most three times.
     """
     for attempt in range(4):
         time.sleep(1 if attempt == 0 else 20)
@@ -283,15 +281,15 @@ def patient(q, command, values=None, flags=()):
 
 def new_groups_id(q, kind, answer, name):
     """
-    ID einer eben angelegten oder kopierten Gruppe (art "server" oder "channel"). TS6 schickt sie bei *groupadd und
-    *groupcopy nicht immer mit, angelegt ist die Gruppe trotzdem: dann über ihren Namen in der Gruppenliste suchen.
-    Gibt "" zurück, wenn sie auch dort nicht steht.
+    ID of a group just created or copied (kind "server" or "channel"). TS6 does not always send it with *groupadd and
+    *groupcopy, the group is created anyway: then look it up by its name in the group list. Returns "" if it isn't there
+    either.
     """
     field = "sgid" if kind == "server" else "cgid"
     gid = str((answer or [{}])[0].get(field) or "")
     if gid.isdigit():
         return gid
     time.sleep(1)
-    # Nur normale Gruppen (type 1), Vorlagen und Query-Gruppen können gleich heißen
+    # only normal groups (type 1), templates and query groups may have the same name
     return next((str(g[field]) for g in q.cmd(f"{kind}grouplist")
                  if g.get("name") == name and str(g.get("type", "1")) == "1"), "")

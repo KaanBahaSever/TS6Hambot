@@ -1,4 +1,4 @@
-"""Seite Spieleserver: Karten, der Assistent zum Anlegen und Bearbeiten, die Channels dazu und die Panels."""
+"""Game servers page: cards, the wizard for creating and editing, their channels and the panels."""
 
 import json
 import re
@@ -18,14 +18,14 @@ from ..i18n import mark, tr, tr_bot
 CONDITION_TEXTS = {"online": ("good", "Online"), "starts": ("warn", mark("Starting …")), "stops": ("warn", mark("Stopping …")),
                  "offline": ("bad", "Offline")}
 CONTROLS = ("panel", "script", "status")
-# Kurze Namen der Channels im Assistenten -> Schlüssel in manage.json
+# Short names of the channels in the wizard -> key in manage.json
 CH_NAMES = {k.split("_")[0]: k for k in GAME_CHANNELS}
-# Nur eine Prüfung gleichzeitig (Adresse, Skript, Panel): Jede kann bis zu 15 Sekunden dauern.
+# Only one check at a time (address, script, panel): each can take up to 15 seconds.
 CHECK = threading.Lock()
 
 
 def json_for_html(data):
-    """JSON für <script type=application/json>: <, > und & als \\u-Folgen, damit nichts den Block beenden kann."""
+    """JSON for <script type=application/json>: <, > and & as \\u sequences, so nothing can end the block."""
     return (json.dumps(data, ensure_ascii=False)
             .replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))
 
@@ -35,14 +35,14 @@ def is_kinetic(url):
 
 
 def panel_short(p):
-    """Was die Webseite von einem Panel zeigen darf: nie den Schlüssel."""
+    """What the website may show of a panel: never the key."""
     url = str(p.get("api_url") or "")
     return {"id": p.get("id"), "name": p.get("name") or "Panel", "host": urllib.parse.urlsplit(url).netloc,
             "kinetic": is_kinetic(url), "key": bool(str(p.get("api_key") or "").strip())}
 
 
 def error_text(err):
-    """Fehler einer Anfrage kurz und ohne Innereien für die Webseite."""
+    """Error of a request, short and without internals, for the website."""
     code = getattr(err, "code", None)
     if code in (401, 403):
         return tr("The key is not valid (answer 401/403).")
@@ -58,9 +58,9 @@ def error_text(err):
 
 
 class GamesPages:
-    """Seite Spieleserver: Karten, Assistent und die Channels dazu. Teil der Klasse Webseite (web/server.py)."""
+    """Game servers page: cards, wizard and their channels. Part of the Website class (web/server.py)."""
 
-    # --- Seite ---
+    # --- Page ---
 
     def games_page(self, d):
         bot = self.bot
@@ -79,17 +79,17 @@ class GamesPages:
                     f"<p class=muted>{tr('Only the admin can add them.')}</p></div></div></div>")
         parts = [f"<div class=games data-flip>{''.join(cards)}</div>"]
         if admin and d:
-            # Bearbeiten in der Seitenleiste, Anlegen bleibt der Assistent (mehrere Schritte)
+            # editing in the side drawer, creating stays the wizard (several steps)
             is_open = open_param(self.path)
             parts += [self.game_drawer(i, x, d, is_open == f"sl-s{i}") for i, x in enumerate(self.games_data(d)["server"])]
         if admin and d:
-            # Die Daten für den Assistenten (skript.js). Als JSON-Block, nicht als Skript: Die Seite verbietet Skripte im
-            # HTML (Content-Security-Policy), und Daten führt der Browser nicht aus.
+            # The data for the wizard (script.js). As a JSON block, not as a script: the page forbids scripts in the
+            # HTML (Content Security Policy), and the browser does not run data.
             parts.append(f"<script type=application/json id=games-data>{json_for_html(self.games_data(d))}</script>")
         return "".join(parts)
 
     def origin(self, srv):
-        """(Icon, Text) für die Zeile „wo läuft er“ auf der Karte."""
+        """(icon, text) for the line “where does it run” on the card."""
         kind = srv.get("control")
         if kind == "panel":
             p = self.bot.panel_entry(srv.get("panel"))
@@ -122,7 +122,7 @@ class GamesPages:
         elif self.may("games_start") or self.may("games_stop"):
             missing = bot.control_missing(srv)
             off = f" disabled title='{e(missing)}'" if missing else ""
-            # Läuft er schon, ist Neustarten die wichtige Aktion, sonst Starten.
+            # If it is already running, restart is the important action, otherwise start.
             running = info.get("condition") in ("online", "starts")
             start_off = off or (f" disabled title='{tr('Already running')}'" if running else "")
             stop_off = off or (f" disabled title='{tr('Is already off')}'" if info.get("condition") == "offline" else "")
@@ -145,7 +145,7 @@ class GamesPages:
                 f"<span class='st {css_class}'><span class=dot></span>{text}</span>{menu}</div>{numbers}{line}{buttons}</div>")
 
     def games_data(self, d):
-        """Was der Assistent braucht: Panels (ohne Schlüssel), Gruppen, Channels und die Server zum Bearbeiten."""
+        """What the wizard needs: panels (without key), groups, channels and the servers for editing."""
         bot = self.bot
         channels = d["channels"]
         paths = self.paths(channels)
@@ -160,7 +160,7 @@ class GamesPages:
         server = []
         for srv in bot.s["game_servers"]:
             ch = {short: channel_ref(channels, srv.get(k)) or "0" for short, k in CH_NAMES.items()}
-            # Wo die Channels jetzt liegen: über dem ersten vorhandenen. Oberste Ebene mit Spacer heißt „unter dem Spacer“.
+            # Where the channels are now: above the first existing one. Top level with spacer means “below the spacer”.
             pid = next((after_id[c].get("pid", "0") for c in ch.values() if c in after_id), None)
             if ch["status"] in after_id:
                 pid = after_id[ch["status"]].get("pid", "0")
@@ -179,10 +179,10 @@ class GamesPages:
                 "ranks": rank_groups, "channels": [[cid, p] for cid, p in paths.items()], "spacer": bool(spacer),
                 "spacer_name": PARENT_CHANNEL}
 
-    # --- Speichern ---
+    # --- Save ---
 
     def change_game_servers(self, raw):
-        """Spieleserver anlegen, ändern und löschen, Panels verbinden und entfernen. Nur für den Admin."""
+        """Create, change and delete game servers, connect and remove panels. Admin only."""
         def field(name, length=100):
             return (raw.get(name) or [""])[0].strip()[:length]
 
@@ -191,7 +191,7 @@ class GamesPages:
         if op in ("panel_new", "change_panel", "delete_panel"):
             text, ok = self.change_panel(op, field)
             if not ok:
-                return text  # nichts geändert, nichts zu speichern
+                return text  # nothing changed, nothing to save
         else:
             items = list(s["game_servers"])
             old = field("old")
@@ -209,9 +209,9 @@ class GamesPages:
                     return error
                 name = new["name"]
                 choice = {k: field(k, 20) for k in GAME_CHANNELS}
-                if new["control"] == "status":  # ohne Steuerung keine Start-, Neustart- und Stopp-Channels
+                if new["control"] == "status":  # without control no start, restart and stop channels
                     choice.update({k: "0" for k in GAME_CHANNELS if k != "status_channel_id"})
-                # Bei „Neu anlegen“ ersetzt der neue Channel den bisherigen, der danach gelöscht wird.
+                # With “Create new” the new channel replaces the previous one, which is deleted afterwards.
                 channels = (self.bot.snapshot or {}).get("channels", [])
                 replaced = {k: channel_ref(channels, previous.get(k)) for k in GAME_CHANNELS
                            if previous is not None and choice[k] == "new" and channel_ref(channels, previous.get(k))}
@@ -237,11 +237,11 @@ class GamesPages:
                         self.bot.games.pop(old, None)
                 else:
                     items.append(new)
-                self.bot.status_time = 0  # gleich abfragen und den Status-Channel umbenennen
+                self.bot.status_time = 0  # query right away and rename the status channel
                 text = f"Spieleserver {name} gespeichert." + changed
             else:
                 return tr("Unknown action.")
-            # Neue Liste statt die alte zu ändern, damit der Bot nie eine halb geänderte sieht.
+            # New list instead of changing the old one, so the bot never sees a half-changed one.
             s["game_servers"] = items
         try:
             save_settings(s)
@@ -251,7 +251,7 @@ class GamesPages:
         return text
 
     def game_from_form(self, field, raw, previous, items):
-        """Prüft die Felder des Assistenten. Gibt (Eintrag, "") oder (None, Fehlertext) zurück."""
+        """Checks the fields of the wizard. Returns (record, "") or (None, error text)."""
         s = self.bot.s
         name = field("name", 24)
         if not re.fullmatch(r"[^\x00-\x1f]{1,24}", name):
@@ -288,7 +288,7 @@ class GamesPages:
                 return None, tr("The script address has to start with https://, without spaces.")
             if key and not re.fullmatch(r"[\x21-\x7e]{1,200}", key):
                 return None, tr("The key contains invalid characters, e.g. a space.")
-            # Der gespeicherte Schlüssel bleibt nur bei derselben Adresse. Sonst könnte man ihn an eine andere schicken.
+            # The saved key only stays with the same address. Otherwise it could be sent to another one.
             if not key and previous is not None and previous.get("script_url") == url:
                 key = str(previous.get("script_key") or "")
             if not key:
@@ -301,10 +301,10 @@ class GamesPages:
                    lock_minutes=int(lock) if lock.is_integer() else lock)
         return new, ""
 
-    # --- Panels (Verwaltung → Verbindung und der Assistent) ---
+    # --- Panels (Admin → Connection and the wizard) ---
 
     def change_panel(self, op, field):
-        """Panel verbinden, Schlüssel oder Adresse ändern, entfernen. Gibt (Meldung, ob etwas geändert wurde) zurück."""
+        """Connect a panel, change key or address, remove. Returns (message, whether something changed)."""
         panels = self.bot.s["panels"]
         if op == "panel_new":
             p, error = self.check_panel(field("name", 24), field("api_url", 200), field("api_key", 300))
@@ -315,7 +315,7 @@ class GamesPages:
         p = self.bot.panel_entry(field("id", 40))
         if p is None:
             return tr("This panel no longer exists."), False
-        # Der Schlüssel steuert alle Server im Panel-Konto: Ändern und Entfernen nur mit dem eigenen Passwort.
+        # The key controls all servers of the panel account: change and remove only with the own password.
         if not self.confirm_password(field("password", 200)):
             log(tr_bot("Website: {name} entered a wrong password for panel {panel}.", name=self.account["name"], panel=p.get("name")))
             return tr("Your password is wrong. Nothing changed."), False
@@ -335,7 +335,7 @@ class GamesPages:
         return tr("Panel {name} saved.", name=p.get("name")), True
 
     def check_panel(self, name, url, key, panel_id=None):
-        """Prüft die Angaben und ob das Panel mit dem Schlüssel antwortet. Gibt (Panel, "") oder (None, Fehler) zurück."""
+        """Checks the details and whether the panel answers with the key. Returns (panel, "") or (None, error)."""
         url = str(url or "").strip().rstrip("/")
         if panel_id is None:
             if not re.fullmatch(r"[^\x00-\x1f]{1,24}", str(name or "")):
@@ -357,10 +357,10 @@ class GamesPages:
                 panel_id, n = f"{basis}-{n}", n + 1
         return {"id": panel_id, "name": name, "api_url": url, "api_key": key}, ""
 
-    # --- Prüfen für den Assistenten (Antwort als JSON) ---
+    # --- Checks for the wizard (answer as JSON) ---
 
     def games_query(self, raw):
-        """Fragen des Assistenten: Server im Panel, Adresse prüfen, Skript testen, Panel verbinden. Nur für den Admin."""
+        """Questions of the wizard: servers in the panel, check address, test script, connect panel. Admin only."""
         def field(name, length=100):
             return (raw.get(name) or [""])[0].strip()[:length]
 
@@ -423,7 +423,7 @@ class GamesPages:
             return {"ok": True, "text": f"Antwortet: {online} von {maximum} Spielern, {int((time.time() - start) * 1000)} ms"}
         except (OSError, ValueError):
             pass
-        # Wie der Bot selbst: Auf derselben Maschine ist die öffentliche Adresse oft nicht erreichbar, dann intern suchen.
+        # Like the bot itself: on the same machine the public address is often not reachable, then search internally.
         port = int(address.rpartition(":")[2])
         found = search(port) if 0 < port < 65536 else None
         if found:
@@ -433,8 +433,8 @@ class GamesPages:
                                         "doesn't answer either.")}
 
     def create_channel(self, title, parent, before=None):
-        """Legt einen dauerhaften Channel unter eltern an (davor: direkt unter diesem Channel) und gibt seine ID zurück."""
-        values = {"channel_name": title[:40], "cpid": parent, "channel_flag_permanent": 1}  # länger als 40 erlaubt TS nicht
+        """Creates a permanent channel under parent (before: right below this channel) and returns its ID."""
+        values = {"channel_name": title[:40], "cpid": parent, "channel_flag_permanent": 1}  # TS does not allow more than 40
         if before:
             values["channel_order"] = before
         answer = self.bot.q.cmd("channelcreate", values)
@@ -447,11 +447,11 @@ class GamesPages:
 
     def sort_channels(self, name, parent, choice):
         """
-        Sorgt dafür, dass der Status-Channel unter eltern liegt und Start-, Neustart- und Stopp-Channel darunter
-        (ohne Status-Channel direkt unter eltern), jeweils in dieser Reihenfolge. "neu" wird angelegt (gibt es dort
-        schon einen gleichnamigen, wird der genommen), vorhandene Channels werden dorthin verschoben.
-        eltern "spacer" heißt: oberste Ebene, direkt hinter den Spieleservern unter dem Spacer „Gameserver“.
-        eltern "neu" legt erst den Überchannel „Gameserver“ an. Gibt (wahl mit Channel-IDs, Text für die Meldung) zurück.
+        Makes sure the status channel is under parent and the start, restart and stop channels below it (without status
+        channel directly under parent), each in this order. "new" gets created (if there is already one with the same
+        name there, that one is taken), existing channels are moved there. parent "spacer" means: top level, right
+        behind the game servers below the spacer “Gameserver”. parent "new" first creates the parent channel
+        “Gameserver”. Returns (choice with channel IDs, text for the message).
         """
         names = {"status_channel_id": tr_bot("⚪ {name}: checking", name=name),
                  "start_channel_id": tr_bot("▶ Start {name}", name=name),
@@ -460,7 +460,7 @@ class GamesPages:
         channels = (self.bot.snapshot or {}).get("channels", [])
         notice = []
         is_about = parent == "new" or parent == find_channel(channels, PARENT_CHANNEL)
-        previously = {}   # Ziel-Channel -> zuletzt dort einsortierter Channel
+        previously = {}   # target channel -> channel last sorted in there
         if parent == "spacer":
             spacer, parent = games_spacer(channels), "0"
             if spacer:
@@ -471,7 +471,7 @@ class GamesPages:
                 parent = self.create_channel(PARENT_CHANNEL, "0")
                 notice.append(f"Channel „{PARENT_CHANNEL}“ angelegt.")
         elif not parent.isdigit():
-            parent = "0"  # einen unbekannten Channel lehnt der TS-Server selbst ab
+            parent = "0"  # the TS server itself refuses an unknown channel
         choice = dict(choice)
         created = moved = 0
         for k in GAME_CHANNELS:
@@ -500,9 +500,9 @@ class GamesPages:
             if count:
                 notice.append(f"{count} Channel{'s' if count > 1 else ''} {word}.")
 
-        # Für Admins bearbeitbar machen und das Gameserver-Icon setzen. Das sind viele Befehle, deshalb langsam im
-        # Hintergrund, sonst bremst der Flood-Schutz des TS-Servers den ganzen Bot aus.
-        # Fremde Über-Channels (z. B. „Uploads“) fasst der Bot nicht an.
+        # Make editable for admins and set the gameserver icon. These are many commands, so slowly in the background,
+        # otherwise the flood protection of the TS server slows down the whole bot. The bot does not touch foreign
+        # parent channels (e.g. “Uploads”).
         jobs = [parent] if is_about else []
         jobs += [choice[k] for k in GAME_CHANNELS if choice.get(k, "").isdigit() and choice[k] != "0"]
         threading.Thread(target=self.bot.set_up_channels, args=(jobs, GAMESERVER_ICON, True), daemon=True).start()
@@ -511,19 +511,19 @@ class GamesPages:
 
     def behind_spacer(self, channels, spacer):
         """
-        Hinter welchen Channel ein neuer Spieleserver unter dem Spacer kommt: hinter den letzten Status-Channel, der
-        dort schon steht, sonst direkt hinter den Spacer. channel_order ist beim TS-Server der Channel darüber.
+        Behind which channel a new game server goes below the spacer: behind the last status channel already there,
+        otherwise right behind the spacer. channel_order on the TS server is the channel above.
         """
         top = [c for c in channels if c.get("pid", "0") == "0"]
         status = {channel_ref(channels, s.get("status_channel_id")) for s in self.bot.s["game_servers"]} - {None}
         anchor = spacer
         if any(c.get("channel_order") for c in top):
             after = {c.get("channel_order"): c["cid"] for c in top}
-            for _ in top:  # höchstens so oft, falls die Reihenfolge einmal im Kreis zeigt
+            for _ in top:  # at most this often, in case the order ever points in a circle
                 if after.get(anchor) not in status:
                     break
                 anchor = after[anchor]
-        else:  # ohne channel_order: die Reihenfolge der Liste
+        else:  # without channel_order: the order of the list
             ids = [c["cid"] for c in top]
             for cid in ids[ids.index(spacer) + 1:]:
                 if cid not in status:
@@ -533,12 +533,11 @@ class GamesPages:
 
     def set_up_button(self, choice):
         """
-        Eigene Räume an: Sorgt dafür, dass der Knopf-Channel als erster Channel unter wahl liegt (Pfad eines Channels
-        oder "0" für die oberste Ebene) und so heißt wie eingestellt. Die Räume entstehen darin als Unterchannels.
-        Den alten Bereich „Eigene Räume“ (früher lagen die Räume dort neben dem Knopf) löscht der Bot, wenn er leer ist.
-        Eigene Räume aus: löscht den Knopf-Channel, damit niemand vergeblich hineingeht.
-        Rechte und die Channelgruppe „Raum-Besitzer“ richtet der Bot danach im Hintergrund ein.
-        Gibt einen Text für die Meldung zurück.
+        Own rooms on: makes sure the button channel is the first channel under choice (path of a channel or "0" for the
+        top level) and is named as set. The rooms are created inside it as sub-channels. The bot deletes the old area
+        “Own rooms” (earlier the rooms were next to the button) when it is empty. Own rooms off: deletes the button
+        channel, so nobody joins it in vain. The bot sets up permissions and the channel group “Room owner” afterwards
+        in the background. Returns a text for the message.
         """
         r = self.bot.s["rooms"]
         q = self.bot.q
@@ -560,11 +559,11 @@ class GamesPages:
                 raise ValueError(tr("the channel “{choice}” does not exist", choice=choice or r.get('parent')))
             r["parent"] = choice or r.get("parent")
         name = r["button"]
-        if not button:  # vielleicht gibt es ihn schon, nur ohne gespeicherte ID
+        if not button:  # maybe it exists already, just without a saved ID
             button = next((c["cid"] for c in channels if c.get("pid") == parent and c.get("channel_name") == name), None)
         channel = next((c for c in channels if c["cid"] == button), None)
         if channel is None:
-            button = self.create_channel(name, parent, "0")  # channel_order 0: ganz oben
+            button = self.create_channel(name, parent, "0")  # channel_order 0: at the very top
             notice += " Knopf-Channel angelegt."
         else:
             if channel.get("pid") != parent:
@@ -587,7 +586,7 @@ class GamesPages:
         return notice + tr(" The bot sets permissions and the group “{owner_group}” within the next half minute.", owner_group=OWNER_GROUP)
 
     def delete_channels(self, srv):
-        """Löscht die Channels eines Spieleservers im TeamSpeak. Gibt einen Hinweis zurück, falls etwas nicht ging."""
+        """Deletes the channels of a game server in TeamSpeak. Returns a hint in case something didn't work."""
         if self.bot.q is None:
             return tr(" I could not delete the channels because the bot is not connected to the TS server.")
         channels = (self.bot.snapshot or {}).get("channels", [])
@@ -596,8 +595,8 @@ class GamesPages:
 
     def delete_channel_ids(self, cids, success):
         """
-        Löscht Channels im TeamSpeak (auch wenn jemand drin ist). cids in der Reihenfolge Status, Start, Neustart,
-        Stopp: gelöscht wird von hinten, damit Unter-Channels vor ihrem Status-Channel dran sind.
+        Deletes channels in TeamSpeak (even if someone is inside). cids in the order status, start, restart, stop:
+        deleted from the back, so sub-channels go before their status channel.
         """
         error = []
         for cid in reversed(cids):
@@ -605,7 +604,7 @@ class GamesPages:
                 self.bot.q.cmd("channeldelete", {"cid": cid, "force": 1})
                 log(tr_bot("Channel /{cid} deleted.", cid=cid))
             except QueryError as err:
-                if err.code != 768:  # 768 „invalid channelID“: war schon mit seinem Über-Channel weg
+                if err.code != 768:  # 768 “invalid channelID”: was already gone with its parent channel
                     error.append(f"/{cid} ({err})")
             except (OSError, ValueError) as err:
                 error.append(f"/{cid} ({err})")

@@ -1,4 +1,4 @@
-"""Sicherheit: geschützte Gruppen (nur über die Webseite vergeben) und die Falle mit der Köder-Gruppe."""
+"""Security: protected groups (assigned only via the website) and the trap with the bait group."""
 
 import re
 import threading
@@ -14,12 +14,12 @@ GROUPS_NAME = re.compile(r"[^\x00-\x1f]{1,30}")
 
 
 class SecurityPages:
-    """Teil von Webseite (web/server.py)."""
+    """Part of Website (web/server.py)."""
 
     def group_locked(self, sgid):
         """
-        Warum das angemeldete Konto diese Servergruppe auf der Webseite nicht geben oder nehmen darf, sonst "".
-        Ränge und den Köder vergibt nur der Bot, geschützte Gruppen („Nur über diese Webseite“) nur das Admin-Konto.
+        Why the signed-in account may not give or take this server group on the website, otherwise "". Ranks and the
+        bait are assigned only by the bot, protected groups (“Only via this website”) only by the admin account.
         """
         sgid = str(sgid)
         if sgid in self.rank_icons():
@@ -31,7 +31,7 @@ class SecurityPages:
         return ""
 
     def remember_only_website(self, group, value):
-        """Nach dem Speichern einer Gruppe: Steht sie auf „Nur über diese Webseite“, kommt sie in die Liste."""
+        """After saving a group: if it is set to “Only via this website”, it goes into the list."""
         if group["kind"] != "Server" or not value.isdigit():
             return
         items = [str(s) for s in self.bot.s["security"].get("only_website") or [] if str(s) != group["id"]]
@@ -41,12 +41,12 @@ class SecurityPages:
         try:
             save_settings(self.bot.s)
         except OSError:
-            pass   # beim nächsten Rechte-Laden stellt der Bot die Liste wieder her
+            pass   # the bot restores the list the next time it loads permissions
 
-    # --- Verwaltung → Sicherheit ---
+    # --- Admin → Security ---
 
     def failed_attempts(self):
-        """[(„Adresse“ oder „Konto“, wer, Fehlversuche, gesperrt bis oder 0)] der letzten 15 Minuten, neueste zuerst."""
+        """[(“Address” or “Account”, who, failed attempts, locked until or 0)] of the last 15 minutes, newest first."""
         now = time.time()
         with LOCK:
             snapshot = {k: [t for t in v if now - t < 900] for k, v in FAILED_ATTEMPTS.items()}
@@ -62,7 +62,7 @@ class SecurityPages:
         return [x[:4] for x in items]
 
     def failed_attempts_card(self, fail):
-        """Infokarte rechts: wer sich in den letzten 15 Minuten vertippt hat, als kurze Liste."""
+        """Info card on the right: who mistyped in the last 15 minutes, as a short list."""
         lines = "".join(
             f"<div class=line><span class=fico>{li('identity' if kind == 'Konto' else 'funk')}</span><div><b>{e(who or '(leer)')}</b>"
             f"<small>{tr(kind) if kind == 'Konto' else kind} · {tr('1 failed attempt') if n == 1 else tr('{n} failed attempts', n=n)}</small></div><div class=right>"
@@ -126,7 +126,7 @@ class SecurityPages:
         if before and before not in bot.groups:
             return tr("I don't know this group. Nothing changed.")
         k.update(active=active, name=name, reason=field("reason", 40), message=field("message", 200), before=before)
-        for old in ("text", "text_assigner", "kick_assigner"):   # aus der ersten Version der Falle
+        for old in ("text", "text_assigner", "kick_assigner"):   # from the first version of the trap
             k.pop(old, None)
         if active and (not war_active or name != alter_name or not old_sgid):
             threading.Thread(target=bot.set_up_bait, daemon=True).start()

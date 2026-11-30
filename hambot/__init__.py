@@ -1,1 +1,1 @@
-"""TS6Hambot: Verwaltungs-Bot für einen TeamSpeak-6-Server (Einstieg ist start.py)."""
+"""TS6Hambot: admin bot for a TeamSpeak 6 server (entry point is start.py)."""

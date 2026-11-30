@@ -1,6 +1,6 @@
 """
-Seite /components (nur Admin, nicht im Menü): alle Bausteine der Seiten mit ihren Regeln, als lebendes Nachschlagewerk.
-Neue Seiten nehmen nur diese Teile, dann passt alles zusammen.
+Page /components (admin only, not in the menu): all building blocks of the pages with their rules, as a living
+reference. New pages only use these parts, then everything fits together.
 """
 
 from .layout import li

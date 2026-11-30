@@ -1,9 +1,9 @@
 """
-Selbst ausgestelltes Zertifikat für https, nur mit der Python-Standardbibliothek (ohne das Programm openssl, das
-z. B. im Python-Container von Kinetic fehlt). RSA 2048 Bit, signiert mit SHA-256, 10 Jahre gültig.
+Self-signed certificate for https, only with the Python standard library (without the openssl program, which is missing
+e.g. in the Python container of Kinetic). RSA 2048 bit, signed with SHA-256, valid for 10 years.
 
-Den TLS-Teil (Verschlüsselung der Verbindung) macht weiter das ssl-Modul von Python. Hier entstehen nur die beiden
-Dateien: der private Schlüssel (PKCS#1) und das Zertifikat (X.509 v3), beide im PEM-Format.
+The TLS part (encrypting the connection) is still done by Python's ssl module. This only creates the two files: the
+private key (PKCS#1) and the certificate (X.509 v3), both in PEM format.
 """
 
 import base64
@@ -19,10 +19,10 @@ E = 65537
 SMALL_PRIMES = [p for p in range(3, 2000, 2) if all(p % t for t in range(3, int(p ** 0.5) + 1, 2))]
 
 
-# --- Primzahlen und RSA-Schlüssel ---
+# --- Primes and RSA key ---
 
 def is_prime(n, cycles=40):
-    """Miller-Rabin mit zufälligen Basen aus secrets. Bei 40 Runden ist ein Irrtum praktisch ausgeschlossen."""
+    """Miller-Rabin with random bases from secrets. With 40 rounds an error is practically impossible."""
     if n < 2:
         return False
     for p in SMALL_PRIMES:
@@ -48,7 +48,7 @@ def is_prime(n, cycles=40):
 
 def prime(bits):
     while True:
-        # die obersten zwei Bits gesetzt, damit p * q genau 2 * bits lang wird; ungerade
+        # the top two bits set, so p * q is exactly 2 * bits long; odd
         candidate = secrets.randbits(bits) | (3 << (bits - 2)) | 1
         if is_prime(candidate) and math.gcd(E, candidate - 1) == 1:
             return candidate
@@ -64,7 +64,7 @@ def rsa_key(bits=2048):
     return {"n": n, "e": E, "d": d, "p": p, "q": q, "dp": d % (p - 1), "dq": d % (q - 1), "qinv": pow(q, -1, p)}
 
 
-# --- ASN.1 / DER: so sind Schlüssel und Zertifikat aufgebaut ---
+# --- ASN.1 / DER: how key and certificate are built ---
 
 def _length(n):
     if n < 0x80:
@@ -78,7 +78,7 @@ def _tlv(tag, content):
 
 
 def _int(n):
-    b = n.to_bytes(max(1, (n.bit_length() + 8) // 8), "big")   # ein Byte mehr, damit die Zahl positiv bleibt
+    b = n.to_bytes(max(1, (n.bit_length() + 8) // 8), "big")   # one byte more, so the number stays positive
     return _tlv(0x02, b)
 
 
@@ -110,7 +110,7 @@ def _name(cn):
 
 
 def _time(t):
-    return _tlv(0x17, t.strftime("%y%m%d%H%M%SZ").encode())   # UTCTime, gilt bis 2049
+    return _tlv(0x17, t.strftime("%y%m%d%H%M%SZ").encode())   # UTCTime, valid until 2049
 
 
 def _pem(kind, the):
@@ -120,19 +120,19 @@ def _pem(kind, the):
 
 
 def generate_cert(name="TS Verwaltung", days=3650):
-    """Gibt (Zertifikat als PEM, privater Schlüssel als PEM, SHA-256-Fingerabdruck) zurück."""
+    """Returns (certificate as PEM, private key as PEM, SHA-256 fingerprint)."""
     k = rsa_key()
     keyname = _seq(_int(0), *(_int(k[x]) for x in ("n", "e", "d", "p", "q", "dp", "dq", "qinv")))
     public = _seq(RSA, _tlv(0x03, b"\x00" + _seq(_int(k["n"]), _int(k["e"]))))
     now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
     extensions = _seq(
-        _seq(_oid("2.5.29.19"), b"\x01\x01\xff", _tlv(0x04, _seq())),                # basicConstraints: kein CA
-        _seq(_oid("2.5.29.15"), b"\x01\x01\xff", _tlv(0x04, _tlv(0x03, b"\x05\xa0"))),  # keyUsage: Signatur, Schlüssel
-        _seq(_oid("2.5.29.37"), _tlv(0x04, _seq(_oid("1.3.6.1.5.5.7.3.1")))),          # extKeyUsage: Server
+        _seq(_oid("2.5.29.19"), b"\x01\x01\xff", _tlv(0x04, _seq())),                # basicConstraints: no CA
+        _seq(_oid("2.5.29.15"), b"\x01\x01\xff", _tlv(0x04, _tlv(0x03, b"\x05\xa0"))),  # keyUsage: signature, key
+        _seq(_oid("2.5.29.37"), _tlv(0x04, _seq(_oid("1.3.6.1.5.5.7.3.1")))),          # extKeyUsage: server
     )
     tbs = _seq(
-        _tlv(0xA0, _int(2)),                                    # Version 3
-        _int(secrets.randbits(63) | 1),                         # Seriennummer
+        _tlv(0xA0, _int(2)),                                    # version 3
+        _int(secrets.randbits(63) | 1),                         # serial number
         SHA256_RSA,
         _name(name),
         _seq(_time(now - datetime.timedelta(days=1)), _time(now + datetime.timedelta(days=days))),
@@ -140,7 +140,7 @@ def generate_cert(name="TS Verwaltung", days=3650):
         public,
         _tlv(0xA3, extensions),
     )
-    # Signatur nach PKCS#1 v1.5: 00 01 FF … FF 00 DigestInfo(SHA-256)
+    # signature per PKCS#1 v1.5: 00 01 FF … FF 00 DigestInfo(SHA-256)
     digest = SHA256_DIGESTINFO + hashlib.sha256(tbs).digest()
     length_val = (k["n"].bit_length() + 7) // 8
     em = b"\x00\x01" + b"\xff" * (length_val - len(digest) - 3) + b"\x00" + digest
@@ -163,11 +163,11 @@ def fingerprint_from_file(path):
 
 
 def write(path, content, secret=False):
-    """Schreibt die Datei; den privaten Schlüssel gleich nur für den eigenen Benutzer lesbar (0600)."""
+    """Writes the file; the private key readable only by the own user (0600) right away."""
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600 if secret else 0o644)
     if secret:
         try:
-            os.chmod(path, 0o600)   # auch bei einer schon vorhandenen Datei
+            os.chmod(path, 0o600)   # also for an existing file
         except OSError:
             pass
     with os.fdopen(fd, "w", encoding="ascii", newline="\n") as f:

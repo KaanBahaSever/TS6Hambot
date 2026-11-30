@@ -1,7 +1,7 @@
 """
-Seite Gruppen: Assistent, der alle Servergruppen einmal durchgeht. Pro Gruppe: die Rechte von Guest ergänzen, die ihr
-fehlen (TeamSpeak nimmt Guest weg, sobald jemand eine andere Servergruppe hat), und freiwillig ein Icon. Danach baut
-jede Gruppe auf Guest auf. Ränge, Trenner und Guest selbst lässt er aus.
+Groups page: wizard that goes through all server groups once. Per group: add the Guest permissions it lacks (TeamSpeak
+takes Guest away as soon as someone has another server group), and optionally an icon. After that every group builds on
+Guest. It skips ranks, separators and Guest itself.
 """
 
 from ..permissions import guest_missing
@@ -12,15 +12,15 @@ from ..i18n import tr
 
 
 class GroupsWizard:
-    """Gruppen-Assistent. Teil der Klasse Webseite (web/server.py). Zustand in bot.gruppen_assistent (nur im Speicher)."""
+    """Group wizard. Part of the Website class (web/server.py). State in bot.groups_wizard (memory only)."""
 
     def wizard_groups(self):
-        """Die Gruppen, die der Assistent durchgeht: Servergruppen ohne Guest, Ränge und Trenner, in TS-Reihenfolge."""
+        """The groups the wizard goes through: server groups without Guest, ranks and separators, in TS order."""
         return [g for g in self.bot.permissions["groups"]
                 if g["kind"] == "Server" and not g["protected"] and not g["default"]]
 
     def change_groups_wizard(self, raw):
-        """Knöpfe des Assistenten. Gibt die Meldung zurück."""
+        """Buttons of the wizard. Returns the message."""
         def field(name):
             return (raw.get(name) or [""])[0].strip()
 
@@ -29,7 +29,7 @@ class GroupsWizard:
         if op == "wizard_start":
             if self.bot.read_job:
                 return tr("The bot is already reading the permissions. Please wait a moment.")
-            # Immer frisch laden, damit der Assistent sieht, was im TeamSpeak wirklich eingestellt ist.
+            # Always load fresh, so the wizard sees what is really set in TeamSpeak.
             text = self.read_groups_permissions()
             if self.bot.read_job:
                 self.bot.groups_wizard = {"items": None, "i": 0, "result": {}}
@@ -65,8 +65,8 @@ class GroupsWizard:
 
     def groups_icon_upload(self, key, files):
         """
-        Icon für eine Gruppe aus dem Assistenten (Formular an /icons). Ist es das Icon, das die Gruppe im TeamSpeak schon
-        hat, zeigt das Dashboard es ab jetzt. Sonst bekommt die Gruppe es auch im TeamSpeak (i_icon_id).
+        Icon for a group from the wizard (form to /icons). If it is the icon the group already has in TeamSpeak, the
+        dashboard shows it from now on. Otherwise the group gets it in TeamSpeak too (i_icon_id).
         """
         if not self.bot.permissions or self.bot.groups_wizard is None:
             return tr("The wizard is no longer open.")
@@ -87,7 +87,7 @@ class GroupsWizard:
         g["iconid"] = str(value)
         for record in (self.bot.groups_state or {}).get("items") or []:
             if record.get("sgid") == g["id"]:
-                record["iconid"] = str(value)   # gleich anzeigen, nicht erst nach der nächsten Runde
+                record["iconid"] = str(value)   # show right away, not only after the next cycle
         result["icon"] = "new"
         return (tr("“{name}” gets this icon, also in TeamSpeak. It only shows there if exactly this file is also "
                    "uploaded in the TS program.", name=g['name']))
@@ -109,13 +109,13 @@ class GroupsWizard:
         if condition["i"] >= len(items):
             return f"<section class='panel once wizard' id=permissions>{head}{notices}{self.wizard_summary(all_items)}</section>"
         g = all_items.get(items[condition["i"]])
-        if g is None:   # inzwischen gelöscht
+        if g is None:   # deleted in the meantime
             condition["i"] += 1
             return self.groups_wizard_page(notices)
         dots = "".join(f"<li{' class=on aria-current=step' if n == condition['i'] else ''}><span>{n + 1}</span>"
                          f"{e(all_items[k]['name']) if k in all_items else ''}</li>" for n, k in enumerate(items))
 
-        # Rechte von Guest
+        # Guest permissions
         missing = guest_missing(guest, g) if guest else []
         if missing:
             n = len(missing)
@@ -132,7 +132,7 @@ class GroupsWizard:
         else:
             permissions = f"<p><span class='tag good'>✓</span> {tr('Has all permissions of {name}.', name=e(guest['name'] if guest else 'Guest'))}</p>"
 
-        # Icon, freiwillig
+        # Icon, optional
         now = str(g.get("iconid") or "0")
         is_known = ts_icon(now)
         if is_known:
@@ -152,7 +152,7 @@ class GroupsWizard:
                 f"<ol class=steps>{dots}</ol>"
                 f"<div class=role-head>{icon(self.group_icon(g))}<div><h3>{e(g['name'])}</h3><small class=muted>"
                 f"{tr('Group {n} of {max}', n=condition['i'] + 1, max=len(items))}</small></div></div>"
-                # Die Knöpfe gehören über form=assistent zum Formular oben, das Icon hat sein eigenes zum Hochladen.
+                # The buttons belong to the form above via form=wizard, the icon has its own for uploading.
                 f"<form method=post action=/groups id=wizard><button class=default name=op value=wizard_next "
                 f"tabindex=-1 aria-hidden=true></button></form>"
                 f"<fieldset class=area><legend>{tr('Permissions of Guest')}</legend>{permissions}</fieldset>"

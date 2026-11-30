@@ -1,4 +1,4 @@
-"""Aussehen der Webseite: Icons, CSS, Skript, Menü und kleine HTML-Helfer."""
+"""Look of the website: icons, CSS, script, menu and small HTML helpers."""
 
 import hashlib
 import html
@@ -27,11 +27,12 @@ MONTHS = [mark("January"), mark("February"), mark("March"), mark("April"), mark(
           mark("December")]
 
 
-# Welches eurer Icons zu welchem Channel bzw. welcher Gruppe passt (Teil des Namens -> Icon).
-CHANNEL_ICONS = [("gameserver", "game_servers"), ("games", "game_servers"), ("game", "game_servers"), ("bot", "bots"),
-                 ("🎵", "music_bot"), ("music", "music_bot"), ("music", "music_bot"), ("upload", "upload"), ("afk", "afk")]
+# Which of your icons fits which channel or group (part of the name -> icon).
+# Parts of German names count too (channel “Spiele”, group “Gast”)
+CHANNEL_ICONS = [("gameserver", "game_servers"), ("spiele", "game_servers"), ("game", "game_servers"), ("bot", "bots"),
+                 ("🎵", "music_bot"), ("musik", "music_bot"), ("music", "music_bot"), ("upload", "upload"), ("afk", "afk")]
 GROUPS_ICONS = [("admin", "admin"), ("member", "member"), ("friend", "friends"), ("dj", "dj"), ("guest", "guest"),
-                 ("guest", "guest"), ("bot", "bots")]
+                ("gast", "guest"), ("bot", "bots")]
 
 
 def icon_for(name, items, default):
@@ -41,8 +42,8 @@ def icon_for(name, items, default):
 
 def ts_icon(icon_id):
     """
-    Das Icon aus dem TeamSpeak (hambot/icons/ts_<ID>.png), wenn der Bot es hat, sonst None. Im Recht i_icon_id und in
-    den Listen des TS-Servers steht die ID manchmal mit Vorzeichen, als Datei ohne.
+    The icon from TeamSpeak (hambot/icons/ts_<ID>.png) if the bot has it, otherwise None. In the permission i_icon_id
+    and in the lists of the TS server the ID is sometimes signed, as a file unsigned.
     """
     try:
         number = int(str(icon_id)) & 0xFFFFFFFF
@@ -52,7 +53,7 @@ def ts_icon(icon_id):
 
 
 def icon(name, css_class="ic", title=""):
-    # Ein eigenes Bild aus hambot/icons hat Vorrang, sonst das eingebaute SVG, sonst gar keins.
+    # An own image from hambot/icons wins, otherwise the built-in SVG, otherwise none at all.
     if name not in ICONS and name not in SVG_ICONS:
         return ""
     t = f" title='{e(title)}'" if title else ""
@@ -61,14 +62,14 @@ def icon(name, css_class="ic", title=""):
 
 
 def _svg(top, bottom, content):
-    """Eingebautes Icon: abgerundetes Quadrat mit Farbverlauf, darauf ein weißes Zeichen."""
+    """Built-in icon: rounded square with a gradient, a white symbol on it."""
     return ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' "
             f"x2='0' y2='1'><stop offset='0' stop-color='{top}'/><stop offset='1' stop-color='{bottom}'/></linearGradient>"
             "</defs><rect width='64' height='64' rx='14' fill='url(#g)'/><g fill='#fff' stroke='#fff' stroke-linecap='round' "
             f"stroke-linejoin='round' stroke-width='0'>{content}</g></svg>")
 
 
-# Kopfhörer im Logo, auch für die farbigen Logos aus farben.py
+# headphones in the logo, also for the colored logos from colors.py
 LOGO_SYMBOL = ("<path d='M15 40v-8a17 17 0 0 1 34 0v8' fill='none' stroke-width='4.5'/><rect x='12' y='36' width='10' "
                 "height='15' rx='3'/><rect x='42' y='36' width='10' height='15' rx='3'/>")
 _PERSON ="<circle cx='32' cy='24' r='9'/><path d='M15 50a17 15 0 0 1 34 0z'/>"
@@ -77,7 +78,8 @@ _NOTE = ("<path d='M26 44V17l20-5v28' fill='none' stroke-width='4'/><circle cx='
 _GAMEPAD = ("<rect x='9' y='22' width='46' height='23' rx='11.5'/><path d='M19 33.5h10M24 28.5v10' stroke='url(#g)' "
             "stroke-width='4'/><circle cx='41' cy='30' r='3' fill='url(#g)'/><circle cx='46' cy='37' r='3' fill='url(#g)'/>")
 
-# Eingebaute Icons im Stil der eigenen. Liegt ein eigenes PNG mit demselben Namen in hambot/icons, gilt das.
+# Built-in icons in the style of the own ones. If there is an own PNG with the same name in hambot/icons, that one
+# applies.
 SVG_ICONS = {
     "overview": _svg("#6fe0b0", "#1f9a72", "<path d='M13 32L32 15l19 17' fill='none' stroke-width='5'/>"
                                              "<path d='M20 30v19h24V30L32 20z'/><rect x='28' y='37' width='8' height='12' "
@@ -119,15 +121,15 @@ SVG_ICONS = {
         + "<circle r='14'/></g><circle cx='32' cy='32' r='6' fill='#6d7987'/></svg>"),
 }
 
-SVG_ICONS["friends"] = SVG_ICONS["accounts"]   # Gruppe „Friends“
+SVG_ICONS["friends"] = SVG_ICONS["accounts"]   # group “Friends”
 
 CSS = read_file("style.css")
 
 
 def style_classes():
     """
-    Klassen für Werte, die sich ändern (Balken in Prozent, Tiefe im Channelbaum, Farbe der Avatare). Die
-    Content-Security-Policy erlaubt kein style="…" im HTML, deshalb steht jeder mögliche Wert als Klasse in der CSS-Datei.
+    Classes for values that change (bars in percent, depth in the channel tree, color of the avatars). The Content
+    Security Policy allows no style="…" in the HTML, so every possible value is a class in the CSS file.
     """
     parts = []
     for n in range(101):
@@ -141,17 +143,17 @@ def style_classes():
     return "\n/* Erzeugt in aussehen.py (stil_klassen) */\n" + "".join(parts) + "\n"
 
 
-# Lädt die Seite alle 30 Sekunden neu (bei Ladekarten schneller), aber nicht, solange ein Menü offen ist, ein Feld den
-# Fokus hat oder in einem Formular schon etwas geändert wurde. Dazu Suche in Listen und Knöpfe, die „arbeiten“.
+# Reloads the page every 30 seconds (faster with loading cards), but not while a menu is open, a field has the focus or
+# something was already changed in a form. Plus search in lists and buttons that are “working”.
 SCRIPT = read_file("script.js")
-# Das Skript kommt als eigene Datei (/script.js), nicht im HTML. Die Nummer dahinter ändert sich mit dem Inhalt, so lädt
-# der Browser nach einem Update gleich das neue.
+# The script comes as its own file (/script.js), not in the HTML. The number after it changes with the content, so the
+# browser loads the new one right after an update.
 SCRIPT_VERSION = hashlib.sha256(SCRIPT.encode()).hexdigest()[:10]
-# Texte, die skript.js mit TR('…') übersetzt. Die Seite legt ihre Übersetzung als JSON-Block dazu (kein Skript im HTML).
+# Texts that script.js translates with TR('…'). The page adds their translation as a JSON block (no script in the HTML).
 SCRIPT_TEXTS = {m.group(1).replace("\\'", "'") for m in re.finditer(r"\bTR\('((?:[^'\\]|\\.)*)'", SCRIPT)}
 
-# Schriften Inter und Inter Tight (SIL Open Font License, statisch/schriften) kommen vom Bot selbst, nicht von Google:
-# So geht keine Adresse der Besucher an Dritte.
+# The fonts Inter and Inter Tight (SIL Open Font License, static/fonts) come from the bot itself, not from Google: that
+# way no visitor address goes to third parties.
 FONT_FILES = {}
 for _file in sorted(os.listdir(os.path.join(STATIC, "fonts"))):
     if _file.endswith(".woff2"):
@@ -167,20 +169,20 @@ FONT_CSS = "".join(
     for family, file in (("Inter", "inter"), ("Inter Tight", "intertight"))
     for part, area in (("latin-ext", _LATIN_EXT), ("latin", _LATIN)))
 
-# Die ganze CSS-Datei (/style.css): Schriften, stil.css und die erzeugten Klassen. Die Farbpunkte hängt stil_datei() an.
+# The whole CSS file (/style.css): fonts, style.css and the generated classes. style_file() adds the color dots.
 CSS = FONT_CSS + "\n" + CSS + style_classes()
 
 
 def style_file():
-    """Inhalt von /style.css und ein kurzer Hash für die Adresse (?v=…), damit der Browser nach einem Update neu lädt."""
+    """Content of /style.css and a short hash for the address (?v=…), so the browser reloads after an update."""
     from .colors import COLOR_CSS
     content = CSS + "\n" + COLOR_CSS + "\n"
     return content, hashlib.sha256(content.encode()).hexdigest()[:10]
 
-# Das Menü: Gruppen mit Icon, ob nur der Admin sie sieht, und ihre Seiten (Adresse, Icon, Name). Ein Eintrag mit
-# „freund“ dahinter steht nur bei Konten ohne Admin: Der Musikbot steht für den Admin unter Bot (dort mit Einstellungen),
-# für Freunde unter Server (nur ansehen), so steht er nie doppelt im Menü.
-# /account (Passwort und Farbe) steht nicht im Menü, sondern unten in der Seitenleiste.
+# The menu: groups with icon, whether only the admin sees them, and their pages (address, icon, name). An entry with
+# “friend” after it only shows for accounts without admin: for the admin the music bot is under Bot (with settings
+# there), for friends under Server (view only), so it is never twice in the menu. /account (password and color) is not
+# in the menu but at the bottom of the side panel.
 MENU = [(mark("Insights"), "home", False, [("/", "home", mark("Overview")), ("/statistics", "stat", mark("Statistics")),
                                                 ("/activity", "akt", mark("Activity"))]),
          ("Server", "mic", False, [("/channels", "mic", "Channels"), ("/groups", "crowd", mark("Groups")),
@@ -194,29 +196,29 @@ MENU = [(mark("Insights"), "home", False, [("/", "home", mark("Overview")), ("/s
 
 
 def in_menu(record, admin):
-    """Ob ein Menüeintrag für dieses Konto sichtbar ist (siehe „freund“ in MENUE)."""
+    """Whether a menu entry is visible for this account (see “friend” in MENU)."""
     return len(record) < 4 or not admin
 
 
 def menu_group(path, admin):
-    """In welcher Gruppe des Menüs die Seite für dieses Konto steht (für die Zeile über dem Titel)."""
+    """In which group of the menu the page is for this account (for the line above the title)."""
     return next((g for g, _, admin_only, items in MENU if admin or not admin_only
                  for record in items if record[0] == path and in_menu(record, admin)), PAGES[path][1])
 
 
-# Adresse -> (Name der Seite, Gruppe im Menü, nur für den Admin). Steht eine Seite zweimal im Menü, gilt der erste
-# Eintrag (der Musikbot ist unter Server für alle erreichbar).
+# Address -> (name of the page, group in the menu, admin only). If a page is twice in the menu, the first entry counts
+# (the music bot is reachable for everyone under Server).
 PAGES = {}
 for _group, _, _only_admin, _list in MENU:
     for _path, _, _text, *_ in _list:
         PAGES.setdefault(_path, (_text, _group, _only_admin))
 PAGES["/account"] = (mark("My account"), "Mein Konto", False)
-PAGES["/components"] = (mark("Components"), "Verwaltung", True)   # Nachschlagewerk der Bausteine, nicht im Menü
-PAGES_PATHS = set(PAGES) | {"/settings"}   # /settings leitet auf die neuen Seiten weiter
+PAGES["/components"] = (mark("Components"), "Verwaltung", True)   # reference of the building blocks, not in the menu
+PAGES_PATHS = set(PAGES) | {"/settings"}   # /settings forwards to the new pages
 
 
-# Linien-Icons für Menü und Knöpfe (24er Raster, Strich in currentColor). Stehen einmal pro Seite als <symbol>,
-# benutzt werden sie mit li("name").
+# Line icons for menu and buttons (24 grid, stroke in currentColor). They are on each page once as <symbol>, used with
+# li("name").
 DIVIDERS = {
     "handle": "<path d='M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01' stroke-width='2.6'/>",
     "silent": "<path d='M9 9V6.5a3 3 0 0 1 5.6-1.5M15 11v.5a3 3 0 0 1-4.3 2.7M6 11.5a6 6 0 0 0 9.7 4.7M18 11.5c0 .7-.1 1.4-.3 2M12 17.5V20M4 4l16 16'/>",
@@ -275,20 +277,20 @@ SPRITE = ("<svg width=0 height=0 class='u-abs' aria-hidden=true><defs>"
 
 
 def li(name, css_class=""):
-    """Ein Linien-Icon aus LINIEN (siehe SPRITE)."""
+    """A line icon from LINES (see SPRITE)."""
     return f"<svg class='i{' ' + css_class if css_class else ''}' aria-hidden=true><use href='#i-{name}'/></svg>"
 
 
 def pill(text, kind=""):
-    """Kleine Status-Pille. art: ok, warn, bad, akzent oder leer (grau)."""
+    """Small status pill. kind: ok, warn, bad, accent or empty (gray)."""
     return f"<span class='pill{' ' + kind if kind else ''}'>{text}</span>"
 
 
 def loading_card(title, snapshot="", hint="", lines=4, seconds=3):
     """
-    Ladezustand für alles, was dauert (Rechte lesen, Falle einrichten, Ränge anlegen …): Kreisel, Fortschrittsbalken und
-    graue Platzhalterzeilen. Steht im Stand „3 von 18“, füllt sich der Balken so weit, sonst läuft er unbestimmt.
-    Die Seite lädt sich dabei alle paar Sekunden neu (data-reload, siehe skript.js).
+    Loading state for everything that takes time (reading permissions, setting up the trap, creating ranks …): spinner,
+    progress bar and gray placeholder lines. If the state says “3 of 18”, the bar fills that far, otherwise it runs
+    indefinitely. Meanwhile the page reloads every few seconds (data-reload, see script.js).
     """
     number = re.search(r"(\d+) (?:von|of|/) (\d+)", str(snapshot))
     if number and int(number.group(2)):
@@ -305,7 +307,7 @@ def loading_card(title, snapshot="", hint="", lines=4, seconds=3):
 
 
 def tile(title, value, nested="", extra="", link="", light=False):
-    """KPI-Kachel oben auf einer Seite: Titel, große Zahl, Zeile darunter. hell: mit Leuchten in der Akzentfarbe."""
+    """KPI tile at the top of a page: title, big number, line below. light: with a glow in the accent color."""
     css_class = "panel kpi" + (" hl" if light else "")
     opening, closing = (f"<a class='{css_class} link' href='{link}'>", "</a>") if link else (f"<div class='{css_class}'>", "</div>")
     return (f"{opening}<span class=lbl>{e(title)}</span><b class=val>{value}</b>"
@@ -313,9 +315,9 @@ def tile(title, value, nested="", extra="", link="", light=False):
 
 
 def dots_drawer(share, text=""):
-    """Gepunktete Leiste (wie eine Füllstandsanzeige), anteil in Prozent."""
+    """Dotted bar (like a fill gauge), share in percent."""
     share = max(0.0, min(100.0, share))
-    # Am Rand steht das Schild neben dem Punkt statt mittig darüber, sonst ragt es aus der Kachel.
+    # At the edge the label sits next to the dot instead of centered above it, otherwise it sticks out of the tile.
     n = round(share)
     page_ = " left" if share < 20 else " right" if share > 80 else ""
     plate = f"<b class='bl-{n}{page_}'>{e(text)}</b>" if text else ""
@@ -324,9 +326,9 @@ def dots_drawer(share, text=""):
 
 
 def page(title, content, script="", color="mint"):
-    # farbe: Name aus farben.FARBEN. Die Klasse f-<name> am <html> tauscht in stil.css die Töne der Seite aus.
-    # Hinweis, falls https nicht geklappt hat und die Seite unverschlüsselt läuft
-    from .server import Website  # erst hier, weil server.py dieses Modul selbst importiert
+    # color: name from colors.COLORS. The class f-<name> on <html> swaps the shades of the page in style.css.
+    # Notice in case https did not work and the page runs unencrypted
+    from .server import Website  # only here, because server.py imports this module itself
     if not Website.https:
         content = ("<div class=warning_band>" + tr("This page runs without https. Passwords travel unencrypted. The bot's "
                                               "console says what is wrong.") + "</div>") + content
@@ -343,7 +345,8 @@ def page(title, content, script="", color="mint"):
     return (f"<!doctype html><html lang={e(current())} class=f-{e(color)}><head><meta charset=utf-8>"
             f"<meta name=viewport content='width=device-width,initial-scale=1'><title>{title}</title>"
             f"{favicon}<link rel=stylesheet href='/style.css?v={style_file()[1]}'></head><body>{SPRITE}"
-            # Grund: leises Punktfeld am Rand und ein stiller Schein in der Farbe der Seite (stil.css, „Grund, leise“)
+            # Background: quiet dot pattern at the edge and a soft glow in the page color (style.css, “Background,
+            # quiet”)
             f"<div class=bg></div><div class=aurora></div>{content}{js}</body></html>")
 
 
@@ -361,9 +364,9 @@ def duration(ms):
 
 
 def avatar(name):
-    color = sum(ord(ch) for ch in name) * 47 % 360 // 10 * 10   # 36 Töne, als Klasse av-h… (siehe STIL_KLASSEN)
+    color = sum(ord(ch) for ch in name) * 47 % 360 // 10 * 10   # 36 hues, as class av-h… (see STYLE_CLASSES)
     letter = next((ch for ch in name if ch.isalnum()), "?").upper()
-    # Jede Person behält ihre Farbe (aus dem Namen), aber flach und gedämpft, damit die Liste ruhig bleibt.
+    # Everyone keeps their color (from the name), but flat and muted, so the list stays calm.
     return f"<div class='av av-h{color}'>{e(letter)}</div>"
 
 

@@ -1,13 +1,13 @@
 """
-Übersetzungen. Der Code enthält die englischen Texte, sie sind zugleich der Schlüssel. Für jede andere Sprache liegt
-eine Datei im Ordner sprachen/ neben start.py, z. B. sprachen/de.json:
+Translations. The code contains the English texts, they are also the key. For every other language there is a file in
+the folder languages/ next to start.py, e.g. languages/de.json:
 
     {"_name": "Deutsch", "Sign in": "Anmelden", "Connected to {address}": "Verbunden mit {address}"}
 
-Eine neue Sprache: de.json kopieren (z. B. zu fr.json), "_name" und die rechte Seite übersetzen, Bot neu starten.
-Fehlt ein Text, steht er auf Englisch da. Werte in {geschweiften Klammern} bleiben, wie sie sind.
+A new language: copy de.json (e.g. to fr.json), translate "_name" and the right-hand side, restart the bot. If a text is
+missing, it shows in English. Values in {curly braces} stay as they are. Or let tools/languages.py create the file.
 
-Sprachdateien gelten wie Code: Sie dürfen HTML wie <b> enthalten und kommen nur vom Repo oder vom Admin des Servers.
+Language files count as code: they may contain HTML like <b> and come only from the repo or from the server's admin.
 """
 
 import json
@@ -25,14 +25,14 @@ _heads = {}
 
 
 class _Rest(dict):
-    """Lässt {platzhalter} stehen, für die kein Wert kommt (z. B. „{name} wird zum Namen“ im Hilfetext)."""
+    """Leaves {placeholders} for which no value comes (e.g. “{name} becomes the name” in the help text)."""
 
     def __missing__(self, key):
         return "{" + key + "}"
 
 
 def load():
-    """Liest alle Sprachdateien. Kaputte Dateien überspringt der Bot und sagt es in der Konsole."""
+    """Reads all language files. The bot skips broken files and says so in the console."""
     _texts.clear()
     _heads.clear()
     if not os.path.isdir(FOLDER):
@@ -45,7 +45,7 @@ def load():
             with open(os.path.join(FOLDER, file), encoding="utf-8") as f:
                 data = json.load(f)
         except (OSError, ValueError) as err:
-            print(f"Sprachdatei {file} übersprungen: {err}", flush=True)
+            print(f"Language file {file} skipped: {err}", flush=True)
             continue
         if isinstance(data, dict):
             _texts[code] = {str(k): str(v) for k, v in data.items() if isinstance(v, str) and v}
@@ -53,7 +53,7 @@ def load():
 
 
 def languages():
-    """{Code: Name} aller Sprachen, die es gibt (Englisch immer)."""
+    """{code: name} of all languages there are (English always)."""
     return dict(_names)
 
 
@@ -62,12 +62,12 @@ def is_valid(code):
 
 
 def set_global(code):
-    """Sprache des Bots (Konsole, Nachrichten im TeamSpeak, Anmeldeseite)."""
+    """Language of the bot (console, messages in TeamSpeak, sign-in page)."""
     _global["code"] = is_valid(code) or DEFAULT
 
 
 def put(code):
-    """Sprache für diese Anfrage (diesen Thread), z. B. die des angemeldeten Kontos. Leer = die des Bots."""
+    """Language for this request (this thread), e.g. that of the signed-in account. Empty = the bot's."""
     _local.code = is_valid(code)
 
 
@@ -82,29 +82,29 @@ def _translate(code, text, values):
 
 
 def tr(text, **values):
-    """Text in der aktuellen Sprache. Werte werden danach eingesetzt: tr("Hallo {name}", name=e(name))."""
+    """Text in the current language. Values are filled in afterwards: tr("Hello {name}", name=e(name))."""
     return _translate(current(), text, values)
 
 
 def tr_in(code, text, **values):
-    """Text in einer bestimmten Sprache."""
+    """Text in a given language."""
     return _translate(is_valid(code) or DEFAULT, text, values)
 
 
 def all_translations(text):
-    """Der deutsche Text und alle seine Übersetzungen (um zu erkennen, ob ein Standardtext noch unverändert ist)."""
+    """The English text and all its translations (to tell whether a default text is still unchanged)."""
     return {text} | {t[text] for t in _texts.values() if t.get(text)}
 
 
 def tr_bot(text, **values):
-    """Text in der Sprache des Bots, egal wer gerade die Seite benutzt: Konsole, Aktivität, Nachrichten im TeamSpeak."""
+    """Text in the bot's language, no matter who uses the page right now: console, activity, messages in TeamSpeak."""
     return _translate(_global["code"], text, values)
 
 
 def starts_like(text, starts):
     """
-    Ob text mit einem der deutschen anfaenge beginnt, auch übersetzt: Dafür zählen die Übersetzungen aller Texte, deren
-    deutscher Schlüssel so anfängt, bis zum ersten {platzhalter}. Für Prüfungen wie „klingt das nach einem Fehler?“.
+    Whether text starts with one of the English starts, also translated: for that the translations of all texts count
+    whose English key starts like that, up to the first {placeholder}. For checks like “does this sound like an error?”.
     """
     text = str(text or "")
     if text.startswith(tuple(starts)):
@@ -125,13 +125,13 @@ def starts_like(text, starts):
 
 
 def selection(key):
-    """{deutsch: übersetzt} für diese Schlüssel in der aktuellen Sprache (für skript.js). Leer auf Deutsch."""
+    """{English: translated} for these keys in the current language (for script.js). Empty in English."""
     text_map = _texts.get(current(), {})
     return {k: text_map[k] for k in key if k in text_map}
 
 
 def mark(text):
-    """Markiert einen festen Text (z. B. Menüpunkte), der erst beim Anzeigen mit tr(text) übersetzt wird."""
+    """Marks a fixed text (e.g. menu items) that is only translated with tr(text) when shown."""
     return text
 
 

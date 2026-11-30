@@ -1,6 +1,6 @@
 """
-Spieleserver bearbeiten in der Seitenleiste (Klickdummy v7). Anlegen bleibt der Assistent in der Mitte (mehrere
-Schritte). Gespeichert wird wie beim Assistenten mit was=speichern an /game-servers (spieleserver_aendern).
+Editing a game server in the side drawer (click dummy v7). Creating stays the wizard in the middle (several steps).
+Saved like the wizard with op=save to /game-servers (change_game_servers).
 """
 
 from ..common import minutes
@@ -15,10 +15,10 @@ CH_TEXTS = [("status", "Status", mark("Shows in its name whether it is running."
 
 
 class GamesDrawer:
-    """Teil der Klasse Webseite (web/server.py)."""
+    """Part of the Website class (web/server.py)."""
 
     def game_drawer(self, i, record, d, opened):
-        """eintrag: ein Server aus spiele_daten(d)["server"] (mit Channels, Eltern und Gruppen)."""
+        """record: one server from games_data(d)["server"] (with channels, parent and groups)."""
         data = self.games_data(d)
         channels = {cid: path for cid, path in data["channels"]}
         name = record["name"]

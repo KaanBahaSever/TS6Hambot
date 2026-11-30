@@ -1,4 +1,4 @@
-// Übersetzungen: Die Seite legt sie als JSON-Block (id=hb-sprache) ab, Schlüssel ist der deutsche Text. {name} wird ersetzt.
+// Translations: the page puts them in a JSON block (id=hb-language), the key is the English text. {name} gets replaced.
 function TR(t,w){var d=window.HB_LANGUAGE;if(d===undefined){var el=document.getElementById('hb-language');
 try{d=el?JSON.parse(el.textContent):{}}catch(e){d={}}window.HB_LANGUAGE=d}
 var s=d[t]||t;return w?s.replace(/\{(\w+)\}/g,function(m,k){return k in w?w[k]:m}):s}
@@ -7,8 +7,8 @@ function changed(f){if(f.type=='hidden'||f.type=='submit'||f.type=='button')retu
 if(f.type=='checkbox'||f.type=='radio')return f.checked!==f.defaultChecked;
 if(f.tagName=='SELECT'){var d=0;[].forEach.call(f.options,function(o,i){if(o.defaultSelected)d=i});return f.selectedIndex!==d}
 return f.value!==f.defaultValue}
-// Neu laden, aber nicht, solange ein Menü oder eine Einstellung offen ist oder jemand tippt. Ladekarten (data-neu-laden)
-// fragen öfter nach, die Seitenleiste (details.grp) zählt nicht als offenes Menü, ein offener Dialog (Assistent) schon.
+// Reload, but not while a menu or a setting is open or someone is typing. Loading cards (data-reload) ask more often,
+// the side panel (details.grp) does not count as an open menu, an open dialog (wizard) does.
 function calm(){return !document.querySelector('details[open]:not(.grp),select:focus,input:focus,textarea:focus,.dialog,.question,dialog[open],.dd-k.opened,.tray:not([hidden])')&&
 ![].some.call(document.querySelectorAll('input:not(.menu-on),select,textarea'),changed)}
 setInterval(function(){if(calm())location.reload()},30000);
@@ -40,44 +40,44 @@ var v=JSON.parse(k.dataset.template),f=k.closest('form'),s=f.querySelector('inpu
 f.querySelectorAll('.ladder').forEach(function(z){var w=v[z.dataset.key];
 z.querySelectorAll('input:not([disabled])').forEach(function(b){b.checked=w=='everyone'||w=='without_guest'&&!b.dataset.guest});z.check()});
 if(s)s.checked=!!v.silent})});
-// Gruppe oder Channel wechseln, ohne zu speichern: Die Seite speichert die Änderungen selbst und geht danach weiter.
+// Switching group or channel without saving: the page saves the changes by itself and moves on afterwards.
 document.querySelectorAll('.roles-grid').forEach(function(r){var f=r.querySelector('form.once input[name=op][value=save]');
 if(!f)return;f=f.form;r.querySelectorAll('.roles a').forEach(function(a){a.addEventListener('click',function(ev){
 if(![].some.call(f.elements,changed))return;var w=new URLSearchParams(a.search).get('g')||new URLSearchParams(a.search).get('k');
 if(!w)return;ev.preventDefault();var i=document.createElement('input');i.type='hidden';i.name='proceed';i.value=w;f.appendChild(i);f.submit()})})});
-// Ausklappfeld mit Bildern (Zuordnen der Abzeichen): die Wahl oben anzeigen und zuklappen.
+// Dropdown with images (mapping badges): show the choice on top and collapse.
 document.querySelectorAll('details.dropdown').forEach(function(d){d.addEventListener('change',function(ev){
 var l=ev.target.closest('label'),s=d.querySelector('summary');if(!l)return;s.innerHTML='';
 [].forEach.call(l.children,function(c){if(c.tagName!='INPUT')s.appendChild(c.cloneNode(true))});d.removeAttribute('open')})});
-// Rückfragen vor dem Löschen usw. (data-frage an Knopf oder Formular) und der Kopieren-Knopf. Hier statt im HTML,
-// damit die Seite Skripte im HTML ganz verbieten kann (Content-Security-Policy).
+// Questions before deleting etc. (data-question on a button or form) and the copy button. Here instead of in the HTML,
+// so the page can forbid scripts in the HTML completely (Content Security Policy).
 document.addEventListener('click',function(ev){var b=ev.target.closest('button[data-question]');
 if(b&&!confirm(b.dataset.question)){ev.preventDefault();return}
 var k=ev.target.closest('[data-copy]');if(k&&navigator.clipboard)navigator.clipboard.writeText(k.previousElementSibling.textContent)});
 document.addEventListener('submit',function(ev){var f=ev.target;if(f.dataset&&f.dataset.question&&!confirm(f.dataset.question))ev.preventDefault()});
 
-// Knöpfe zeigen, dass sie arbeiten (Speichern, Starten …), bis die nächste Seite da ist.
+// Buttons show that they are working (save, start …) until the next page is there.
 document.addEventListener('submit',function(ev){var f=ev.target,b=ev.submitter;setTimeout(function(){if(ev.defaultPrevented)return;
 if(!b)b=f.querySelector('button:not([type=button])');if(b&&b.classList.contains('btn'))b.classList.add('working')},0)});
-// Seitenleiste: zugeklappte Gruppen merken (nur in diesem Browser).
+// Side panel: remember collapsed groups (only in this browser).
 document.querySelectorAll('details.grp[data-grp]').forEach(function(d){var k='grp-'+d.dataset.grp;
 try{if(localStorage.getItem(k)==='fold'&&!d.classList.contains('has-active'))d.removeAttribute('open')}catch(e){}
 d.addEventListener('toggle',function(){try{localStorage.setItem(k,d.open?'unfold':'fold')}catch(e){}})});
-// Suche in Listen (Gruppen → „+“): filtert schon beim Tippen, Enter fragt den Server.
+// Search in lists (Groups → “+”): filters while typing, Enter asks the server.
 document.querySelectorAll('input[data-search]').forEach(function(i){var l=document.getElementById(i.dataset.search);if(!l)return;
 i.addEventListener('input',function(){var q=i.value.trim().toLowerCase();
 l.querySelectorAll('.prow').forEach(function(r){r.hidden=q&&r.dataset.name.indexOf(q)<0})})});
-// Esc schließt das Seitenpanel.
+// Esc closes the side panel.
 document.addEventListener('keydown',function(ev){var z=document.querySelector('.side_panel .panel-head a.ibtn');
 if(ev.key==='Escape'&&z)location.href=z.getAttribute('href')});
-// Vorschau einer Meldung (Twitch): ersetzt {name}, {titel}, {spiel} und {link} beim Tippen. Nur Text, kein HTML.
+// Preview of an announcement (Twitch): replaces {name}, {title}, {game} and {link} while typing. Text only, no HTML.
 document.querySelectorAll('textarea[data-preview]').forEach(function(t){var z=document.getElementById(t.dataset.preview);if(!z)return;
-var alt={titel:'title',spiel:'game',rang:'rank',stunden:'hours'};   // Platzhalter vor 1.0.1
+var alt={titel:'title',spiel:'game',rang:'rank',stunden:'hours'};   // placeholders from before 1.0.1
 t.addEventListener('input',function(){z.textContent=t.value.replace(/\{(\w+)\}/g,function(a,k){k=alt[k]||k;return k in z.dataset?z.dataset[k]:a}).slice(0,1000)})});
 
-// Spieleserver: Assistent zum Anlegen und Bearbeiten (Dialog in der Mitte), Gruppen als Chips mit Suche und die
-// Rückfrage beim Löschen. Die Daten kommen als JSON-Block von der Seite (#spiele-daten), Fragen an den Bot gehen an
-// /game-servers/query, gespeichert wird mit einem normalen Formular an /spieleserver.
+// Game servers: wizard for creating and editing (dialog in the middle), groups as chips with search and the question
+// when deleting. The data comes as a JSON block from the page (#games-data), questions to the bot go to
+// /game-servers/query, saving uses a normal form to /game-servers.
 (function(){
 var source=document.getElementById('games-data');if(!source)return;
 var D=JSON.parse(source.textContent);
@@ -312,7 +312,7 @@ function edit(name){var s=D.server.find(function(x){return x.name===name});if(!s
     ch:Object.assign({},s.ch),parent:s.parent,groups:s.start_all?[ALL]:s.groups.slice(),pause:s.pause});
   if(d.host==='panel'&&!d.panel)d.panel=(ownPanels()[0]||{id:'__new'}).id;launch(d)}
 
-/* Gruppen-Suche: eigene Ebene über dem Dialog, bleibt im Dialog und öffnet dorthin, wo mehr Platz ist */
+/* Group search: own layer above the dialog, stays inside the dialog and opens towards where there is more room */
 function refreshGroups(){var c=$('#gr-chips');if(c)c.innerHTML=groupsChips();var h=$('#gr-hint');if(h)h.textContent=groupsHint();if(gpop){drawPop();popSituation()}}
 function popHits(){var such=gpop.such.trim().toLowerCase(),free=function(g){return w.groups.indexOf(g)<0&&(!such||gName(g).toLowerCase().indexOf(such)>=0)};
   return {everyone:w.groups.indexOf(ALL)<0&&free(ALL)?[ALL]:[],groups:D.groups.filter(free),ranks:D.ranks.filter(free)}}
@@ -338,7 +338,7 @@ function popClose(focus){if(!gpop)return;gpop=null;popLayer.innerHTML='';var p=$
 function addGroup(g){if(g===ALL){w.groups=[ALL];refreshGroups();popClose(true);return}
   w.groups=w.groups.filter(function(x){return x!==ALL}).concat(g);gpop.such='';var s=$('#gp-such');if(s){s.value='';s.focus()}refreshGroups()}
 
-/* Rückfrage beim Löschen: mit Schalter für die Channels, deshalb eigener Dialog statt confirm() */
+/* Question when deleting: with a switch for the channels, so an own dialog instead of confirm() */
 function removeServer(name){
   layer.innerHTML='<div class="scrim" data-a="fold"></div><div class="question" role="alertdialog" aria-modal="true" aria-labelledby="fr-t">'
   +'<h2 id="fr-t">'+TR('Delete {name}?',{name:esc(name)})+'</h2><p>'+TR('The bot stops querying it. Nothing changes on the game server itself.')+'</p>'
@@ -405,9 +405,9 @@ document.addEventListener('scroll',function(){if(gpop)popSituation()},true);
 addEventListener('resize',function(){if(gpop)popSituation()});
 })();
 
-// ---- Bausteine ----
-// Dropdown: <select class=dd> bekommt einen eigenen Knopf mit Liste (feste Breite, lange Einträge enden mit …).
-// Das echte Feld bleibt darunter und wird mitgeschickt. Pfeiltasten, Enter und Esc gehen.
+// ---- Building blocks ----
+// Dropdown: <select class=dd> gets its own button with a list (fixed width, long entries end with …). The real field
+// stays below and is submitted. Arrow keys, Enter and Esc work.
 (function(){
 var ARROW='<svg class="i" viewBox="0 0 24 24"><path d="M6.5 9.5L12 15l5.5-5.5"/></svg>',
     TICK='<svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -445,8 +445,8 @@ document.addEventListener('keydown',function(ev){var t=ev.target,k=t.closest&&t.
   else if(ev.key==='Tab'){fold(k)}});
 })();
 
-// Chips als Leiter (data-leiter="hoch": eine Gruppe nimmt alle darüber mit, "runter": alle darunter). Klick auf die
-// äußerste gewählte nimmt nur sie weg. So entsteht nie eine Auswahl, die TeamSpeak nicht kann.
+// Chips as a ladder (data-ladder="up": a group takes all above it along, "down": all below). A click on the outermost
+// chosen one only removes that one. This way there is never a selection TeamSpeak can't do.
 (function(){
 document.addEventListener('click',function(ev){var chip=ev.target.closest('.lchip');if(!chip)return;
   var entry=chip.closest('[data-ladder]');if(!entry)return;ev.preventDefault();if(chip.classList.contains('fixed'))return;
@@ -458,19 +458,19 @@ document.addEventListener('click',function(ev){var chip=ev.target.closest('.lchi
     var wanted=i===lowest?j<i:j<=i;if(x.checked!==wanted){x.checked=wanted;x.dispatchEvent(new Event('change',{bubbles:true}))}})});
 })();
 
-// Stepper: − und + an einem Zahlenfeld, leer heißt ∞.
+// Stepper: − and + on a number field, empty means ∞.
 document.addEventListener('click',function(ev){var b=ev.target.closest('.stepper button');if(!b)return;ev.preventDefault();
   var f=b.parentNode.querySelector('input'),n=(parseInt(f.value,10)||0)+(+b.dataset.step||0);
   f.value=n<=0?'':String(n);f.dispatchEvent(new Event('input',{bubbles:true}))});
 
-// Speichern-Leiste für Formulare mit data-entwurf: zählt die geänderten Felder (nach Name, nicht nach Klicks).
+// Save bar for forms with data-draft: counts the changed fields (by name, not by clicks).
 (function(){
 document.querySelectorAll('form[data-draft]').forEach(function(f){
   var drawer=document.createElement('div');drawer.className='save_bar';drawer.hidden=true;drawer.setAttribute('role','status');
   drawer.innerHTML='<span></span><button type=button class="btn quiet">'+TR('Discard')+'</button><button type=button class="btn primary">'+TR('Save')+'</button>';
   document.body.appendChild(drawer);
   function count(){var names={};[].forEach.call(f.elements,function(x){if(!x.name||!changed(x))return;
-    // Schalter mit gleichem Namen zählen einzeln, eine Leiter aus Chips zählt als ein Feld.
+    // Switches with the same name count separately, a ladder of chips counts as one field.
     names[x.type==='checkbox'&&!x.closest('[data-ladder]')?x.name+'='+x.value:x.name]=1});
     var n=Object.keys(names).length;drawer.hidden=!n;drawer.querySelector('span').textContent=n===1?TR('1 change not saved'):TR('{n} changes not saved',{n:n});
     return n}
@@ -484,14 +484,14 @@ document.querySelectorAll('form[data-draft]').forEach(function(f){
   count()});
 })();
 
-// Platzhalter-Knöpfe ({name} …) fügen an der Schreibmarke ein.
+// Placeholder buttons ({name} …) insert at the caret.
 document.addEventListener('click',function(ev){var b=ev.target.closest('[data-insert]');if(!b)return;
   var t=document.getElementById(b.dataset.target);if(!t)return;var a=t.selectionStart==null?t.value.length:t.selectionStart,
   z=t.selectionEnd==null?a:t.selectionEnd;t.value=t.value.slice(0,a)+b.dataset.insert+t.value.slice(z);t.focus();
   t.selectionStart=t.selectionEnd=a+b.dataset.insert.length;t.dispatchEvent(new Event('input',{bubbles:true}))});
 
-// Ränge: Seitenleiste rechts zum Bearbeiten eines Rangs. Sie schreibt direkt in die Felder der Zeile, gespeichert wird
-// mit der Speichern-Leiste. Abbrechen nimmt zurück, was seit dem Öffnen geändert wurde.
+// Ranks: side drawer on the right for editing a rank. It writes directly into the fields of the line, saving uses the
+// save bar. Cancel undoes what was changed since opening.
 (function(){var sl=document.getElementById('rank-tray');if(!sl)return;var active=null,previous=null;
 function field(z,n){return z.querySelector('input[name='+n+']')}
 function show(z){['level_name','level_hours'].forEach(function(n){var w=field(z,n).value,el=z.querySelector('[data-shows='+n+']');
@@ -520,12 +520,12 @@ document.addEventListener('keydown',function(ev){var z=ev.target.closest&&ev.tar
 var f=document.querySelector('form[data-draft]');if(f)f.addEventListener('back',function(){document.querySelectorAll('.rank').forEach(show)});
 })();
 
-// Dialoge zum Bestätigen: Knopf mit data-dialog=ID öffnet, data-dialog-zu schließt (Esc geht von selbst).
+// Confirmation dialogs: a button with data-dialog=ID opens, data-dialog-close closes (Esc works by itself).
 document.addEventListener('click',function(ev){var b=ev.target.closest('[data-dialog]');
   if(b){var d=document.getElementById(b.dataset.dialog);if(d&&d.showModal){d.showModal();var i=d.querySelector('input:not([type=hidden])');if(i)i.focus()}return}
   var z=ev.target.closest('[data-dialog-close]');if(z)z.closest('dialog').close()});
 
-// Channel-Rechte: Suche im Baum, Schnellwahl, Satz in Klartext beim Ändern.
+// Channel permissions: search in the tree, quick pick, plain-text sentence on change.
 (function(){
 var such=document.querySelector('.tree-search');
 if(such)such.addEventListener('input',function(){var q=such.value.trim().toLowerCase();
@@ -562,7 +562,7 @@ f.addEventListener('click',function(ev){var b=ev.target.closest('[data-fast]');i
 choice();
 })();
 
-// Gruppen: Schnellwahl (Wie Guest, Mitglied, Moderator, Alles). Ziele heißt: alle Gruppen unter dieser.
+// Groups: quick pick (Like Guest, Member, Moderator, Everything). Targets means: all groups below this one.
 (function(){var f=document.querySelector('form.groups-form');if(!f)return;var sw=f.querySelector('[data-gfast]');if(!sw)return;
 function snapshot(){var s=[].slice.call(f.querySelectorAll('input[name=toggle_switch]')).filter(function(x){return x.checked}).map(function(x){return x.value}).sort(),z=[];
   f.querySelectorAll('[data-target]').forEach(function(r){var cs=[].slice.call(r.querySelectorAll('input')),on=cs.filter(function(c){return c.checked});
@@ -579,7 +579,7 @@ sw.addEventListener('click',function(ev){var b=ev.target.closest('[data-gvorlage
 ['change','back'].forEach(function(t){f.addEventListener(t,mark)});mark();
 })();
 
-// Rangfolge: Gruppen zwischen Stufen ziehen (oder ⋮), + legt eine leere Stufe an. Das Feld „stufen“ hält das Ergebnis.
+// Ranking: drag groups between levels (or ⋮), + adds an empty level. The field “levels” holds the result.
 (function(){var f=document.querySelector('form.ranking');if(!f)return;var ol=f.querySelector('.levels-list'),field=f.querySelector('input[name=levels]'),drag=null;
 var PLUS='<span class=divider></span><span class=plus><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>';
 function levels(){return [].slice.call(ol.querySelectorAll('li.stk[data-level]'))}
@@ -623,11 +623,12 @@ f.addEventListener('back',function(){location.reload()});
 sort();
 })();
 
-// ---- Seitenleiste rechts (Baustein für alle Seiten) ----
-// Zum Bearbeiten von etwas Bestehendem. Sie schwebt als Karte, beginnt auf Höhe der ersten Karte (data-anker oder der
-// erste Bereich mit data-flip) und ist so hoch wie ihr Inhalt. Ab 1000 px rückt die Seite zur Seite statt verdeckt zu
-// werden, die Karten gleiten zum neuen Platz (FLIP); wer in eine andere Reihe muss, blendet dort ein statt quer zu fliegen.
-// Öffnen: data-leiste="ID" an einem Link (ohne Skript führt er zur Seite mit offener Leiste), schließen: data-leiste-zu.
+// ---- Side drawer on the right (building block for all pages) ----
+// For editing something existing. It floats as a card, starts at the height of the first card (data-anchor or the first
+// area with data-flip) and is as tall as its content. From 1000 px on the page moves aside instead of being covered,
+// the cards glide to their new place (FLIP); a card that has to go to another row fades in there instead of flying
+// across. Open: data-drawer="ID" on a link (without script it leads to the page with the drawer open), close:
+// data-drawer-close.
 (function(){
 function few(){return matchMedia('(prefers-reduced-motion: reduce)').matches}
 function cards(){return [].slice.call(document.querySelectorAll('main [data-flip]>*'))}
@@ -642,7 +643,7 @@ function anchor(){return document.querySelector('main [data-anchor]')||document.
 function put(){var a=anchor(),top=Math.max(12,a?Math.round(a.getBoundingClientRect().top):12);
   document.documentElement.style.setProperty('--drawer-top',top+'px')}
 function openOnes(){return document.querySelector('.tray:not([hidden]):not(.out)')}
-// auf: true öffnen, false schließen. Wird auch von den Rängen benutzt (window.hbLeiste).
+// open: true opens, false closes. Also used by the ranks (window.hbDrawer).
 function drawer(sl,unfold){if(!sl)return;var war=!!openOnes(),previous=measure();
   if(unfold){[].forEach.call(document.querySelectorAll('.tray:not([hidden])'),function(x){if(x!==sl)shut(x,true)});
     sl.classList.remove('out');sl.hidden=false;if(!war&&!few()){sl.classList.add('join');sl.addEventListener('animationend',function(){sl.classList.remove('join')},{once:true})}}
@@ -665,16 +666,16 @@ document.addEventListener('keydown',function(ev){if(ev.key!=='Escape')return;var
   drawer(s,false);document.querySelectorAll('[data-drawer-card].on').forEach(function(k){k.classList.remove('on')})});
 addEventListener('scroll',function(){if(openOnes())put()},{passive:true});
 addEventListener('resize',put);
-// Kam die Seite schon mit offener Leiste (Link ohne Skript oder nach einem Fehler), rückt sie gleich zur Seite.
+// If the page came with the drawer already open (link without script or after an error), it moves aside right away.
 var s=openOnes();if(s){s.dataset.withoutScript='1';document.body.classList.add('with-drawer');put();
   document.querySelectorAll('[data-drawer-card="'+s.id+'"]').forEach(function(k){k.classList.add('on')})}
 })();
 
-// Dialoge mit data-sofort gehen beim Laden auf (z. B. das einmal gezeigte Passwort eines neuen Kontos).
+// Dialogs with data-instant open on load (e.g. the password of a new account, shown once).
 document.querySelectorAll('dialog[data-instant]').forEach(function(d){if(d.showModal)d.showModal()});
 
-// Felder, die nur bei einer Wahl gelten (data-bei="panel skript"), zeigt die Seite nur dann. Die Wahl steht in
-// einem Feld mit data-steuert im selben Formular.
+// Fields that only apply to one choice (data-at="panel script") are only shown then. The choice is in a field with
+// data-controls in the same form.
 document.querySelectorAll('select[data-controls]').forEach(function(s){var f=s.form;if(!f)return;
   function show(){f.querySelectorAll('[data-at]').forEach(function(x){x.hidden=x.dataset.at.split(' ').indexOf(s.value)<0})}
   s.addEventListener('change',show);show()});

@@ -1,4 +1,4 @@
-"""Seiten Einstellungen, Musikbot, Konten und Mein Konto."""
+"""Pages settings, music bot, accounts and my account."""
 
 import email.parser
 import email.policy
@@ -20,19 +20,19 @@ from .layout import e, hidden
 from .. import i18n
 from ..i18n import tr, tr_bot
 
-# Anzeigename im TeamSpeak: 3 bis 30 Zeichen, keine Steuerzeichen, nicht mit Leerzeichen am Rand.
+# Display name in TeamSpeak: 3 to 30 characters, no control characters, no spaces at the edges.
 DISPLAY_NAME = re.compile(r"[^\x00-\x1f\x7f\s](?:[^\x00-\x1f\x7f]{1,28})[^\x00-\x1f\x7f\s]")
 
-# So viel darf auf einmal hochgeladen werden (Icons, siehe icons_hochladen). TeamSpeak-Icons sind höchstens 8 KB groß.
+# This much may be uploaded at once (icons, see upload_icons). TeamSpeak icons are at most 8 KB.
 UPLOAD_MAX = 512 * 1024
 
 
 
 def check_address(address, https):
     """
-    Adresse des TS-Servers: IP oder Name (z. B. „teamspeak“ in Docker, „ts.example.org“). Gibt (Adresse, None) oder
-    (None, Fehlertext) zurück. Interne Adressen gehen immer. Liegt der TS-Server im Internet, geht der API-Key nur
-    verschlüsselt dorthin (https mit angepinntem Fingerabdruck).
+    Address of the TS server: IP or name (e.g. “teamspeak” in Docker, “ts.example.org”). Returns (address, None) or
+    (None, error text). Internal addresses always work. If the TS server is on the internet, the API key only goes there
+    encrypted (https with pinned fingerprint).
     """
     if not address or not re.fullmatch(r"[A-Za-z0-9.:-]{1,253}", address):
         return None, tr("Please enter an IP address or a name, e.g. 172.18.0.5, teamspeak or ts.example.org.")
@@ -50,10 +50,10 @@ def check_address(address, https):
     return address, None
 
 class SettingsPages:
-    """Seiten Einstellungen, Musikbot, Konten und Mein Konto. Teil der Klasse Webseite (web/server.py)."""
+    """Pages settings, music bot, accounts and my account. Part of the Website class (web/server.py)."""
 
     def change_accounts(self, raw, data):
-        """Konten anlegen, Rechte setzen, Passwort neu erzeugen, löschen. Nur für den Admin."""
+        """Create accounts, set permissions, generate a new password, delete. Admin only."""
         def field(name):
             return (raw.get(name) or [""])[0].strip()
 
@@ -86,7 +86,7 @@ class SettingsPages:
             else:
                 text = tr("New password for {name} created.", name=name)
             if op in ("create", "password_new"):
-                # Zufälliges Start-Passwort, wird genau einmal angezeigt. Ändern meldet alle Sitzungen ab.
+                # Random start password, shown exactly once. Changing it signs out all sessions.
                 new = "".join(secrets.choice(PASSWORD_CHARS) for _ in range(14))
                 account.update(hash=password_hash(new), snapshot=account.get("snapshot", 0) + 1)
                 data["once"] = (account["name"], new)
@@ -98,7 +98,7 @@ class SettingsPages:
         return text
 
     def change_language(self, form):
-        """Mein Konto: eigene Sprache (leer = wie der Bot) oder, nur Admin, die Sprache des Bots."""
+        """My account: own language (empty = like the bot) or, admin only, the bot's language."""
         code = str(form.get("language", ""))[:8]
         if form.get("op") == "bot_language":
             if not self.is_admin():
@@ -126,16 +126,16 @@ class SettingsPages:
                 save_settings(self.bot.s)
             except OSError as err:
                 return tr("Active now, but could not be saved in manage.json: {error}", error=err)
-        i18n.put(code)   # die Rückmeldung schon in der neuen Sprache
+        i18n.put(code)   # the reply already in the new language
         return tr("Language saved.")
 
     def change_password(self, form, data):
         if str(form.get("op", "")).startswith("ts_"):
-            return self.ts_account(form, data)   # Mit TeamSpeak verknüpfen (web/ts_verknuepfung.py)
+            return self.ts_account(form, data)   # link with TeamSpeak (web/ts_link.py)
         if form.get("op") in ("language", "bot_language"):
             return self.change_language(form)
         if form.get("op") == "logout_other":
-            # Mein Konto → „Andere abmelden“: alle anderen Sitzungen dieses Kontos werden ungültig, diese bleibt.
+            # My account → “Sign out others”: all other sessions of this account become invalid, this one stays.
             with LOCK:
                 self.account.update(snapshot=self.account.get("snapshot", 0) + 1)
                 data["snapshot"] = self.account["snapshot"]
@@ -146,7 +146,7 @@ class SettingsPages:
             log(tr_bot("Website: {name} signed out the other devices.", name=self.account["name"]))
             return tr("Other devices are signed out now.")
         old, new, new2 = form.get("old", ""), form.get("new", ""), form.get("new2", "")
-        # Gleich nach der Anmeldung mit dem Start-Passwort (Einrichtung) muss man es nicht noch einmal eintippen.
+        # Right after signing in with the start password (setup) it doesn't have to be typed again.
         first = bool(self.account.get("new_password"))
         if not first and not self.confirm_password(old):
             return tr("The current password is wrong.")
@@ -157,7 +157,7 @@ class SettingsPages:
         if first and check_password(new, self.account.get("hash")):
             return tr("Please use your own password, not the start password from the console.")
         with LOCK:
-            # Alle anderen Sitzungen dieses Kontos werden damit ungültig, diese hier bleibt.
+            # All other sessions of this account become invalid with this, this one stays.
             self.account.pop("new_password", None)
             self.account.update(hash=password_hash(new), snapshot=self.account.get("snapshot", 0) + 1)
             data["snapshot"] = self.account["snapshot"]
@@ -172,9 +172,8 @@ class SettingsPages:
 
     def icons_upload(self):
         """
-        Nimmt hochgeladene Icon-Dateien aus den Assistenten der Ränge und der Gruppen an (Formular mit enctype
-        multipart/form-data, deshalb nicht über einstellungen_speichern). Nur für den Admin, höchstens
-        HOCHLADEN_HOECHSTENS Bytes auf einmal.
+        Accepts uploaded icon files from the wizards of ranks and groups (form with enctype multipart/form-data, so not
+        via store_settings). Admin only, at most UPLOAD_MAX bytes at once.
         """
         token, data = self.session()
         if not token or not self.is_admin() or self.account.get("new_password"):
@@ -192,7 +191,7 @@ class SettingsPages:
             parts = list(message.iter_parts()) if message.is_multipart() else []
             files = [(re.sub(r"[^\w. -]", "", part.get_filename())[:60], part.get_payload(decode=True) or b"")
                        for part in parts if part.get_filename()]
-            # Kommt das Formular aus dem Gruppen-Assistenten, steht dort die Gruppe (Feld „ziel“, z. B. s7).
+            # If the form comes from the group wizard, it names the group (field “target”, e.g. s7).
             target = next(((part.get_payload(decode=True) or b"").decode("utf-8", "replace").strip()[:20] for part in parts
                          if not part.get_filename() and part.get_param("name", header="content-disposition") == "target"), "")
             ent = self.bot.s["ranks"].get("draft")
@@ -200,7 +199,7 @@ class SettingsPages:
                            if not part.get_filename() and part.get_param("name", header="content-disposition") == "group"), "")
             if group.isdigit():
                 data["notice"] = self.set_group_icon(group, files)
-                return self.redirect(target=f"/groups?more={group}#mehr")
+                return self.redirect(target=f"/groups?more={group}#more")
             if target:
                 data["notice"] = self.groups_icon_upload(target, files)
                 return self.redirect(target="/groups?view=permissions")
@@ -230,7 +229,7 @@ class SettingsPages:
         self.redirect(target="/ranks")
 
     def ranks_reset_form(self):
-        """Schmale Karte mit rotem Knopf. Bestätigt wird in einem Dialog mit dem eigenen Passwort."""
+        """Narrow card with a red button. Confirmed in a dialog with the own password."""
         return (f"<section class='panel flat'><div class=entry><div class=txt><b>{tr('Reset ranks')}</b>"
                 f"<small>{tr('All online times to zero, everyone loses their rank. Single people are under Statistics.')}</small></div>"
                 f"<div class=ctrl><button type=button class='btn danger' data-dialog=ranks-reset>{tr('Reset')}</button></div>"
@@ -254,7 +253,7 @@ class SettingsPages:
                 f"</div><div class=footer><button class='btn primary'>{tr('Next')}</button></div></form>")
 
     def store_settings(self, raw):
-        """Übernimmt die Einstellungen von der Webseite. Der Bot nutzt sie ab der nächsten Runde."""
+        """Takes over the settings from the website. The bot uses them from the next cycle on."""
         def field(name, length=200):
             return (raw.get(name) or [""])[0].strip()[:length]
 
@@ -268,11 +267,11 @@ class SettingsPages:
         s = self.bot.s
         part = field("part")
         if part == "toggle":
-            return self.toggle(raw)   # Schalter einer Kachel unter Bot → Funktionen, speichert selbst
+            return self.toggle(raw)   # switch of a tile under Bot → Features, saves by itself
         if part == "ts_server":
-            # Der API-Key geht an diese Adresse. Steht schon einer in manage.json, deshalb nur mit dem eigenen
-            # Passwort, damit eine fremde Sitzung ihn nicht an einen eigenen Server umleiten kann. Und nur interne
-            # Adressen. Bei der Einrichtung (noch kein Key) gibt es nichts umzuleiten.
+            # The API key goes to this address. If manage.json already has one, only with the own password, so a foreign
+            # session can't redirect it to its own server. And only internal addresses. During setup (no key yet) there
+            # is nothing to redirect.
             alter_key = str(s.get("api_key") or "").strip()
             if alter_key and not getattr(self, "setup_free", False) and not self.confirm_password(field("password")):
                 return tr("Your password is wrong. Nothing changed.")
@@ -282,7 +281,7 @@ class SettingsPages:
             if key and (not key.isprintable() or " " in key):
                 return tr("The API key doesn't look right. Please copy it exactly as it is in ts6.json.")
             address, port = field("address", 253).strip(), field("port", 10)
-            if address.count(":") == 1:  # „172.18.0.36:10443“ aus der TS-Konsole: der Port dahinter gehört nicht dazu
+            if address.count(":") == 1:  # “172.18.0.36:10443” from the TS console: the port after it doesn't belong to it
                 address = address.split(":")[0]
             if not port.isdigit() or not 0 < int(port) < 65536:
                 return tr("The port is a number from 1 to 65535, usually 10443 for https.")
@@ -298,10 +297,10 @@ class SettingsPages:
             if https and not fingerprint:
                 old = fingerprint_normal(s.get("webquery_fingerprint"))
                 if old and ip == s.get("ts_address") and int(port) == int(s.get("webquery_port") or 0):
-                    fingerprint = old   # Feld leer gelassen: der bisherige gilt weiter
+                    fingerprint = old   # field left empty: the previous one stays valid
                 else:
-                    # Anpinnen geht nur bewusst: Der Bot zeigt, was der Server vorlegt, der Admin vergleicht es mit
-                    # der Konsole des TS-Servers. Der API-Key geht dabei noch nicht raus.
+                    # Pinning only happens on purpose: the bot shows what the server presents, the admin compares it
+                    # with the console of the TS server. The API key does not go out yet.
                     try:
                         seen = server_fingerprint(ip, int(port))
                     except (OSError, ValueError) as err:
@@ -312,8 +311,8 @@ class SettingsPages:
                     return (tr("Not saved yet. The TS server at {ip}:{port} shows this fingerprint: {seen} — Compare "
                                "it with the line “Fingerabdruck der Web Query (SHA-256)” in the TS server's console. "
                                "Only if both match: copy it into the “Fingerprint” field and save again.", ip=ip, port=port, seen=seen))
-            # Erst testen, dann speichern: Nur eine Adresse, unter der ein TS-Server antwortet und den Key annimmt,
-            # wird übernommen. Sein Name zeigt, dass es der richtige ist.
+            # Test first, then save: only an address where a TS server answers and accepts the key is taken over. Its
+            # name shows it is the right one.
             probe = Query(ip, int(port), key or alter_key, int(s.get("server_id") or 1), https, fingerprint)
             reason = probe.check()
             if reason is not None:
@@ -360,10 +359,10 @@ class SettingsPages:
             s["welcome"].update(active=on("active"), text=field("text", 1000))
             text = tr("Welcome message saved.")
         elif part == "ranks":
-            # Pro Zeile Name, Stunden und die ID der Gruppe im TeamSpeak. Leerer Name = Stufe löschen. Neue Stufen
-            # kommen über den Assistenten (web/raenge.py), hier nur die vorhandenen.
-            # Jede Zeile weiß, welche Stufe sie war (stufe_nr), so bleiben Gruppe und Abzeichen auch bei Stufen, deren
-            # Gruppe im TeamSpeak noch fehlt. Ältere Formulare schicken nur die Gruppen-ID (stufe_sgid).
+            # Per line name, hours and the ID of the group in TeamSpeak. Empty name = delete level. New levels come via
+            # the wizard (web/ranks.py), here only the existing ones. Every line knows which level it was (level_nr), so
+            # group and badge stay even for levels whose group is still missing in TeamSpeak. Older forms only send the
+            # group ID (level_sgid).
             so_far = list(s["ranks"]["levels"])
             old_levels = {str(st["sgid"]): st for st in so_far if st.get("sgid")}
             old = {k: st["sgid"] for k, st in old_levels.items()}
@@ -381,10 +380,10 @@ class SettingsPages:
                 previous = so_far[int(nr)] if nr.isdigit() and int(nr) < len(so_far) else old_levels.get(sgid)
                 if previous:
                     if previous.get("name") and previous["name"] == s["rooms"].get("min_rank"):
-                        s["rooms"]["min_rank"] = name   # umbenannt: Eigene Räume gelten weiter ab dieser Stufe
+                        s["rooms"]["min_rank"] = name   # renamed: own rooms still apply from this level on
                     if previous.get("sgid"):
                         level["sgid"] = previous["sgid"]
-                    if previous.get("icon_id"):   # zugeordnetes Abzeichen behalten
+                    if previous.get("icon_id"):   # keep the mapped badge
                         level["icon_id"] = previous["icon_id"]
                 levels.append(level)
             if len(levels) > 12:
@@ -458,7 +457,7 @@ class SettingsPages:
                                       upload="everyone" if field("upload") == "everyone" else "admins")
             text = tr("New channels saved.")
         elif part.startswith("twitch_") and part != "twitch_test":
-            return self.save_twitch(part, field, number, on, raw)   # speichert selbst
+            return self.save_twitch(part, field, number, on, raw)   # saves by itself
         elif part == "twitch":
             t = s["twitch"]
             client_id, secret = field("client_id", 100), field("client_secret", 100)
@@ -505,17 +504,17 @@ class SettingsPages:
                 t["client_id"] = client_id
             if secret:
                 t["client_secret"] = secret
-            self.bot.twitch_now.set()   # gleich nachsehen, nicht erst nach dem Intervall
+            self.bot.twitch_now.set()   # check right away, not only after the interval
             text = (tr("Twitch saved, {count} streamers, with a new client secret.", count=len(streamer)) if secret else
                     tr("Twitch saved, {count} streamers.", count=len(streamer)))
         elif part == "bait":
-            return self.save_bait(raw)   # speichert und protokolliert selbst (web/sicherheit.py)
+            return self.save_bait(raw)   # saves and logs by itself (web/security.py)
         elif part == "bot_name":
             name = field("bot_name", 60)
             if name and not DISPLAY_NAME.fullmatch(name):
                 return tr("The name needs 3 to 30 characters, no line break. Nothing changed.")
             s["bot_name"] = name
-            self.bot.name_time = 0   # gleich setzen und prüfen, nicht erst nach ein paar Minuten
+            self.bot.name_time = 0   # set and check right away, not only after a few minutes
             text = (tr("From now on the bot writes as “{name}”. Whether the TS server takes the name shows here in a "
                        "few seconds.", name=name) if name else tr("No custom name anymore. After the next TS "
                                                                         "server restart the Web Query is called "
@@ -557,13 +556,13 @@ class SettingsPages:
         event(tr_bot("Website ({name}): {content}", name=self.account["name"], content=text))
         return text
 
-    # --- Bot → Funktionen, Ränge, Twitch und Verwaltung → Verbindung ---
+    # --- Bot → Features, Ranks, Twitch and Admin → Connection ---
 
     def ranks_page(self, d):
         return self.ranks_parts(d) if d else self.not_connected()
 
     def toggle(self, raw):
-        """Der Schalter auf einer Kachel unter Bot → Funktionen: nur an oder aus, die übrigen Einstellungen bleiben."""
+        """The switch on a tile under Bot → Features: only on or off, the other settings stay."""
         op = (raw.get("op") or [""])[0]
         on = (raw.get("active") or [""])[0] == "1"
         s = self.bot.s
@@ -574,7 +573,7 @@ class SettingsPages:
         s[op]["active"] = on
         text = tr("{name} is on now.", name=names[op]) if on else tr("{name} is off now.", name=names[op])
         if op == "rooms":
-            # Wie beim Speichern: Der Knopf-Channel kommt mit dem Einschalten und geht mit dem Ausschalten.
+            # As when saving: the button channel comes with turning on and goes with turning off.
             r = s["rooms"]
             if self.bot.q is None:
                 if on:
@@ -596,12 +595,13 @@ class SettingsPages:
         return text
 
     def ranks_parts(self, d):
-        """Was die Seite Ränge von hier braucht: Hinweis zum AFK-Channel, Channels für die Testnachricht, Zurücksetzen."""
+        """What the Ranks page needs from here: hint about the AFK channel, channels for the test message, reset."""
         s = self.bot.s
         channels = d["channels"]
         paths = self.paths(channels)
         a, rg = s["afk"], s["ranks"]
-        # Woher der Bot den AFK-Channel kennt: vom AFK-Mover, sonst am Namen. Kennt er keinen, zählt alles mit.
+        # Where the bot knows the AFK channel from: from the AFK mover, otherwise by name. If it knows none, everything
+        # counts.
         afk_hint = ""
         if not rg.get("afk_counts"):
             afk_cid = afk_channel(channels, a.get("channel"))
@@ -622,10 +622,10 @@ class SettingsPages:
         return self.ranks_area(d, {"afk_hint": afk_hint, "channel_options": channel_options,
                                        "reset": self.ranks_reset_form()})
 
-    # --- Bot → Twitch: vier Karten (Zugang, Streamer, wohin, Text der Meldung) ---
+    # --- Bot → Twitch: four cards (access, streamers, where to, text of the announcement) ---
 
     def save_twitch(self, part, field, number, on, raw):
-        """Die Karten der Seite Twitch. Jede speichert nur ihren Teil."""
+        """The cards of the Twitch page. Each saves only its part."""
         s = self.bot.s
         t = s["twitch"]
         if part == "twitch_toggle":
@@ -690,7 +690,7 @@ class SettingsPages:
             text = tr("Text of the Twitch announcement saved.")
         else:
             return tr("Unknown setting.")
-        self.bot.twitch_now.set()   # gleich nachsehen, nicht erst nach dem Intervall
+        self.bot.twitch_now.set()   # check right away, not only after the interval
         try:
             save_settings(s)
         except OSError as err:
