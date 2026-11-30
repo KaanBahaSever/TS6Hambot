@@ -2,11 +2,11 @@
 
 Admin bot with a web dashboard for your **TeamSpeak 6** server.
 
-![Version 1.0.1 beta](docs/badges/version.svg)
-![License OSL-3.0](docs/badges/license.svg)
-![Python 3.10+](docs/badges/python.svg)
-![No dependencies](docs/badges/dependencies.svg)
-![TeamSpeak 6](docs/badges/teamspeak.svg)
+[![Version 1.0.1 beta](docs/badges/version.svg)](https://github.com/NennMichSchinken/TS6Hambot/releases)
+[![License OSL-3.0](docs/badges/license.svg)](LICENSE)
+[![Python 3.10+](docs/badges/python.svg)](https://www.python.org/downloads/)
+[![No dependencies](docs/badges/dependencies.svg)](https://docs.python.org/3/library/)
+[![TeamSpeak 6](docs/badges/teamspeak.svg)](https://github.com/teamspeak/teamspeak6-server)
 
 **[▶ Live demo](https://nennmichschinken.github.io/TS6Hambot/)** · 🇩🇪 [Deutsche Anleitung](README.de.md)
 
@@ -32,13 +32,13 @@ Admin bot with a web dashboard for your **TeamSpeak 6** server.
 - **Ranks** by online time, with badges, set up by a wizard
 - **Permissions like on Discord**: what each group may do, group order, channel permissions in plain words
 - **Game servers**: status channel, start, restart and stop from TeamSpeak or the dashboard
-  (Pterodactyl, Pelican, Kinetic or your own script)
+  ([Pterodactyl](https://pterodactyl.io), [Pelican](https://pelican.dev), [Kinetic](https://kineticpanel.net) or your own script)
 - **Music bot rules** and **Twitch live announcements**
 - **English and German**, per account ([add a language](#languages))
 
 ## Install
 
-You need a TeamSpeak 6 server with the Web Query switched on. Pick one way.
+You need a [TeamSpeak 6 server](https://github.com/teamspeak/teamspeak6-server) with the Web Query switched on. Pick one way.
 
 ### Docker Compose (TeamSpeak and bot together)
 

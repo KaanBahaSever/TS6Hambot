@@ -2,11 +2,11 @@
 
 Verwaltungs-Bot mit Dashboard im Browser für deinen **TeamSpeak-6-Server**.
 
-![Version 1.0.1 beta](docs/badges/version.svg)
-![Lizenz OSL-3.0](docs/badges/license.svg)
-![Python 3.10+](docs/badges/python.svg)
-![Keine Abhängigkeiten](docs/badges/dependencies.svg)
-![TeamSpeak 6](docs/badges/teamspeak.svg)
+[![Version 1.0.1 beta](docs/badges/version.svg)](https://github.com/NennMichSchinken/TS6Hambot/releases)
+[![Lizenz OSL-3.0](docs/badges/license.svg)](LICENSE)
+[![Python 3.10+](docs/badges/python.svg)](https://www.python.org/downloads/)
+[![Keine Abhängigkeiten](docs/badges/dependencies.svg)](https://docs.python.org/3/library/)
+[![TeamSpeak 6](docs/badges/teamspeak.svg)](https://github.com/teamspeak/teamspeak6-server)
 
 **[▶ Live-Demo](https://nennmichschinken.github.io/TS6Hambot/)** (Englisch) · 🇬🇧 [English](README.md)
 
@@ -32,13 +32,13 @@ Verwaltungs-Bot mit Dashboard im Browser für deinen **TeamSpeak-6-Server**.
 - **Ränge** nach Online-Zeit, mit Abzeichen, eingerichtet über einen Assistenten
 - **Rechte wie bei Discord**: was jede Gruppe darf, Rangfolge der Gruppen, Channel-Rechte in Klartext
 - **Spieleserver**: Status-Channel, Starten, Neustarten und Stoppen per TeamSpeak oder Dashboard
-  (Pterodactyl, Pelican, Kinetic oder eigenes Skript)
+  ([Pterodactyl](https://pterodactyl.io), [Pelican](https://pelican.dev), [Kinetic](https://kineticpanel.net) oder eigenes Skript)
 - **Musikbot-Regeln** und **Twitch-Meldungen**
 - **Deutsch und Englisch**, pro Konto wählbar ([Sprache hinzufügen](#sprachen))
 
 ## Installieren
 
-Du brauchst einen TeamSpeak-6-Server mit eingeschalteter Web Query. Ein Weg reicht.
+Du brauchst einen [TeamSpeak-6-Server](https://github.com/teamspeak/teamspeak6-server) mit eingeschalteter Web Query. Ein Weg reicht.
 
 ### Docker Compose (TeamSpeak und Bot zusammen)
 
