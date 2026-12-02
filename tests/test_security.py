@@ -1,5 +1,6 @@
 """
-Tests for the security fixes from the review of 2026-12 (release-check). Standard library only:
+Security tests: safe saving of the settings, API keys that stay with their address, answers of game servers.
+Standard library only:
 
     python -m unittest discover -s tests -v
 """
