@@ -2,6 +2,7 @@
 manage.json
 data.json
 data.json.broken
+*.new
 one_time_code.json
 *.pem
 backups/

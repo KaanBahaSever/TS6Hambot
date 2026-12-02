@@ -37,10 +37,14 @@ def short(fingerprint):
 # Commands
 # ---------------------------------------------------------------------------------------------
 
-def reset_password(name=""):
-    """Writes a one-time code for the account into one_time_code.json (hash only) and shows it."""
+def reset_password(name="", settings=None):
+    """
+    Writes a one-time code for the account into one_time_code.json (hash only) and shows it. While the bot runs, it
+    uses the settings in memory: loading them a second time from the disk could save an old copy over them.
+    """
     from .web.accounts import generate_one_time_code
-    settings = load_settings()
+    if settings is None:
+        settings = load_settings()
     w = settings["website"]
     accounts = w.get("accounts") or []
     if not any(k.get("admin") for k in accounts):
@@ -100,13 +104,13 @@ def ts_cert(folder="", new=False):
     return 0
 
 
-def command(arguments):
+def command(arguments, settings=None):
     """Runs a command (from the command line or the console). None if it isn't one."""
     if not arguments:
         return None
     op, rest = arguments[0].lower(), arguments[1:]
     if op in ("reset-password", "password-reset"):
-        return reset_password(rest[0] if rest else "")
+        return reset_password(rest[0] if rest else "", settings)
     if op in ("ts-cert", "ts-certificate", "ts-zertifikat"):
         new = "--neu" in rest or "--new" in rest
         folder = next((r for r in rest if not r.startswith("--")), "")
@@ -119,13 +123,17 @@ def command(arguments):
     return 2
 
 
-def read_console():
+def read_console(settings):
     """Input in the console while the bot runs (Pterodactyl sends it via stdin)."""
     try:
         for line in sys.stdin:
             parts = line.split()
-            if parts:
-                command(parts)
+            if not parts:
+                continue
+            try:
+                command(parts, settings)
+            except Exception as err:   # one failed command must not end the console for good
+                log(tr_bot("Console command failed: {error}", error=err))
     except (OSError, ValueError):
         pass
 
@@ -254,7 +262,7 @@ def main():
             # A new code at every start without admin, the old one is no longer valid then.
             code = generate_one_time_code(w.get("admin_name") or "admin", "first_start", FIRST_START_MINUTES)
     start_block(settings, web, code)
-    threading.Thread(target=read_console, daemon=True).start()
+    threading.Thread(target=read_console, args=(settings,), daemon=True).start()
     if web and not web["error"]:
         log(tr_bot("Website is running (https, port {port}).", port=web['port']) if web["https"] else
             tr_bot("Website is running without https, only on this computer: http://127.0.0.1:{port}", port=web['port']))

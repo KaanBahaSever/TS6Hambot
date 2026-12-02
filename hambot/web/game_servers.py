@@ -326,8 +326,14 @@ class GamesPages:
                 return tr("The panel still controls {users}. Choose something else there first.", users=', '.join(user)), False
             panels.remove(p)
             return tr("Panel {name} removed.", name=p.get("name")), True
-        url = field("api_url", 200).rstrip("/") or p.get("api_url")
-        key = field("api_key", 300) or str(p.get("api_key") or "")
+        # The saved key only stays with the same address. Otherwise it would be sent to the new one.
+        old_url = str(p.get("api_url") or "").rstrip("/")
+        url = field("api_url", 200).rstrip("/") or old_url
+        key = field("api_key", 300)
+        if not key:
+            if url != old_url:
+                return tr("Please enter the API key again when changing the panel address."), False
+            key = str(p.get("api_key") or "")
         new, error = self.check_panel(p.get("name"), url, key, p["id"])
         if error:
             return error, False

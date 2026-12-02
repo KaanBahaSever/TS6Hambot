@@ -289,6 +289,12 @@ class SettingsPages:
             ip, reason = check_address(address.strip("[]"), https)
             if reason:
                 return reason
+            # The saved key only stays with the same address, port and kind of connection. Otherwise it would go to
+            # another server, or unencrypted.
+            same_place = (ip == s.get("ts_address") and int(port) == int(s.get("webquery_port") or 0)
+                          and https == bool(s.get("webquery_https", True)))
+            if not key and not same_place:
+                return tr("Please enter the API key again when changing the address, port or connection.")
             user_input = field("fingerprint", 200)
             fingerprint = fingerprint_normal(user_input)
             if user_input and not fingerprint:

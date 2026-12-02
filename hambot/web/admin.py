@@ -327,7 +327,7 @@ class AdminPages:
                           else tr("Leave empty: when saving, the page shows which one the server presents, to "
                                   "compare."),
                           "<input type=text name=fingerprint maxlength=200 autocomplete=off spellcheck=false placeholder='AB:12:…'>")
-                  + nested(tr("API key"), tr("Leave empty to keep the current one.") if has_key else tr("Secret, don't show it in chats or "
+                  + nested(tr("API key"), tr("Leave empty to keep the current one (only with the same address).") if has_key else tr("Secret, don't show it in chats or "
                                                                                                           "screenshots."),
                           f"<input type=password name=api_key maxlength=300 autocomplete=off"
                           f"{' placeholder=' + chr(39) + tr('unchanged') + chr(39) if has_key else ' required'}>")
@@ -400,7 +400,7 @@ class AdminPages:
             sid = f"sl-p{i}"
             content = ("<div class=entries>"
                       + nested(tr("Address"), "", f"<input type=text name=api_url maxlength=200 value='{e(p.get('api_url') or '')}'>")
-                      + nested(tr("New key"), tr("Leave empty to keep it. The page never shows it again."),
+                      + nested(tr("New key"), tr("Leave empty to keep it (only with the same address). The page never shows it again."),
                               "<input type=password name=api_key maxlength=300 autocomplete=off placeholder='ptlc_…'>")
                       + nested(tr("Your password"), "", "<input type=password name=password required autocomplete=current-password>")
                       + "</div>")

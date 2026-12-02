@@ -13,7 +13,7 @@
         "Python 3.12": "ghcr.io/parkervcp/yolks:python_3.12"
     },
     "file_denylist": [],
-    "startup": "if [[ \"{{AUTO_UPDATE}}\" == \"1\" ]] && [[ -n \"{{HAMBOT_REPO}}\" ]]; then rm -rf /tmp/hambot-new && git clone -q --depth 1 --branch \"{{HAMBOT_BRANCH}}\" \"{{HAMBOT_REPO}}\" /tmp/hambot-new && cp -a /tmp/hambot-new/start.py /tmp/hambot-new/hambot /tmp/hambot-new/languages /home/container/ && echo \"TS6Hambot: updated to the newest version.\" || echo \"TS6Hambot: update failed, the bot starts with the version it has.\"; fi; python start.py",
+    "startup": "if [[ \"${AUTO_UPDATE}\" == \"1\" ]] && [[ -n \"${HAMBOT_REPO}\" ]]; then u=$(mktemp -d) && git clone -q --depth 1 --branch \"${HAMBOT_BRANCH}\" -- \"${HAMBOT_REPO}\" \"$u/src\" && { [ ! -d /home/container/hambot/icons ] || { rm -rf \"$u/src/hambot/icons\" && cp -a /home/container/hambot/icons \"$u/src/hambot/icons\"; }; } && rm -rf /home/container/hambot /home/container/languages && cp -a \"$u/src/start.py\" \"$u/src/hambot\" \"$u/src/languages\" /home/container/ && echo \"TS6Hambot: updated to the newest version.\" || echo \"TS6Hambot: update failed, the bot starts with the version it has.\"; rm -rf \"$u\"; fi; python start.py",
     "config": {
         "files": "{}",
         "startup": "{\"done\": \"Bot läuft\"}",
@@ -22,7 +22,7 @@
     },
     "scripts": {
         "installation": {
-            "script": "#!/bin/bash\n# Installs or updates TS6Hambot from the Git repository. Settings and data (manage.json, data.json,\n# certificates) stay.\napt-get update -qq && apt-get install -y -qq git ca-certificates > /dev/null\ncd /mnt/server || exit 1\nif [ -z \"${HAMBOT_REPO}\" ]; then\n  echo \"Please set the variable HAMBOT_REPO (address of the Git repository) under Startup.\"\n  exit 1\nfi\nrm -rf /tmp/hambot\ngit clone --depth 1 --branch \"${HAMBOT_BRANCH:-main}\" \"${HAMBOT_REPO}\" /tmp/hambot || exit 1\ncp -a /tmp/hambot/start.py /tmp/hambot/hambot /tmp/hambot/languages /mnt/server/\nfor file in README.md LICENSE manage.example.json; do\n  [ -f \"/tmp/hambot/${file}\" ] && cp -a \"/tmp/hambot/${file}\" /mnt/server/\ndone\necho \"TS6Hambot is installed. At the first start the address and a one-time code are at the top of the console.\"\n",
+            "script": "#!/bin/bash\n# Installs or updates TS6Hambot from the Git repository. Settings and data (manage.json, data.json,\n# certificates) stay.\napt-get update -qq && apt-get install -y -qq git ca-certificates > /dev/null\ncd /mnt/server || exit 1\nif [ -z \"${HAMBOT_REPO}\" ]; then\n  echo \"Please set the variable HAMBOT_REPO (address of the Git repository) under Startup.\"\n  exit 1\nfi\nrm -rf /tmp/hambot\ngit clone --depth 1 --branch \"${HAMBOT_BRANCH:-main}\" -- \"${HAMBOT_REPO}\" /tmp/hambot || exit 1\ncp -a /tmp/hambot/start.py /tmp/hambot/hambot /tmp/hambot/languages /mnt/server/\nfor file in README.md LICENSE manage.example.json; do\n  [ -f \"/tmp/hambot/${file}\" ] && cp -a \"/tmp/hambot/${file}\" /mnt/server/\ndone\necho \"TS6Hambot is installed. At the first start the address and a one-time code are at the top of the console.\"\n",
             "container": "ghcr.io/parkervcp/installers:debian",
             "entrypoint": "bash"
         }
@@ -30,22 +30,22 @@
     "variables": [
         {
             "name": "Git repository",
-            "description": "Address of the TS6Hambot Git repository (https).",
+            "description": "Address of the TS6Hambot Git repository (https only).",
             "env_variable": "HAMBOT_REPO",
             "default_value": "https://github.com/NennMichSchinken/TS6Hambot",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|string|max:255",
+            "rules": "required|string|max:255|regex:/^https:\\/\\/[A-Za-z0-9.\\/_~:-]+$/",
             "field_type": "text"
         },
         {
             "name": "Branch",
-            "description": "Which branch gets installed.",
+            "description": "Which branch or release tag gets installed. A tag like v1.0.1 stays on that version, main always takes the newest state.",
             "env_variable": "HAMBOT_BRANCH",
             "default_value": "main",
             "user_viewable": true,
             "user_editable": true,
-            "rules": "required|string|max:64",
+            "rules": "required|string|max:64|regex:/^[A-Za-z0-9._][A-Za-z0-9._\\/-]*$/",
             "field_type": "text"
         },
         {
