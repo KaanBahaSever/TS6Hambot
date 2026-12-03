@@ -70,7 +70,7 @@ class SetupPages:
                  f"<div class=ew-content>{content}</div><div class=ew-footer>{footer}</div></section>")
         page_html = (f"<div class=ew><aside class=ew-page><div class=brand>{icon(logo(self.color()))}"
                       f"<b>{tr('TS Admin')}</b></div><ol class=ew-steps>{items}</ol></aside>{card}</div>")
-        return page(f"{tr('Setup')} · {tr('TS Admin')}", page_html, SCRIPT, color=self.color())
+        return page(f"{tr('Setup')} · {tr('TS Admin')}", page_html, SCRIPT, color=self.color(), theme=self.theme())
 
     def ew_step1(self, session):
         now = i18n.current()
@@ -79,9 +79,9 @@ class SetupPages:
         content = (f"<form method=post action=/setup id=ew-form>{hidden(op='password')}"
                   f"<div class=field><span>{tr('Language')}</span><div class=ew-languages>{choice}</div>"
                   f"<small>{tr('Applies to the dashboard, console and the bot’s messages. More languages go as a file into the languages folder.')}</small></div>"
-                  f"<div class=fields><label class=field><span>{tr('New password')}</span><input type=password name=new minlength=10 "
-                  f"required autocomplete=new-password><small>{tr('At least 10 characters. A sentence of several words works well.')}</small></label>"
-                  f"<label class=field><span>{tr('Again')}</span><input type=password name=new2 minlength=10 required "
+                  f"<div class=fields><label class=field><span>{tr('New password')}</span><input type=password name=new minlength=12 maxlength=256 "
+                  f"required autocomplete=new-password><small>{tr('At least 12 characters. A sentence of several words works well.')}</small></label>"
+                  f"<label class=field><span>{tr('Again')}</span><input type=password name=new2 minlength=12 maxlength=256 required "
                   f"autocomplete=new-password></label></div></form>")
         footer = f"<button class='btn primary' form=ew-form>{tr('Next')}{li('right')}</button>"
         return (tr("Welcome"), tr("First your language and a password of your own. The code from the console "
@@ -237,9 +237,9 @@ class SetupPages:
                   + line(tr("AFK mover"), tr("Whoever stays silent for long goes to the AFK channel and comes back on "
                                           "talking."),
                           toggle("afk", a.get("active", True), tr("AFK mover")),
-                          f"<div class=fields><label class=field><span>{tr('AFK channel')}</span><select class='dd voll' "
+                          f"<div class=fields><label class=field><span>{tr('AFK channel')}</span><select class='dd full' "
                           f"name=afk_channel>{channel_opt}</select></label><label class=field><span>{tr('After')}</span>"
-                          f"<select class='dd voll' name=afk_minutes>{min_opt}</select></label></div>")
+                          f"<select class='dd full' name=afk_minutes>{min_opt}</select></label></div>")
                   + line(tr("Welcome message"), tr("Everyone who joins gets a private message."),
                           toggle("greeting", b.get("active"), tr("Welcome message")),
                           f"<input type=text name=greeting_text maxlength=1000 value='{e(greeting)}'>"

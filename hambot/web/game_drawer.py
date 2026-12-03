@@ -61,7 +61,11 @@ class GamesDrawer:
             + nested(tr("Or only these groups"), "", chips("allowed_groups", [(g, g) for g in data["groups"]], record["groups"]))
             + entry(tr("Pause between two starts"), tr("Minutes, against double clicks."),
                     stepper("lock_minutes", minutes(record["pause"]), tr("Pause in minutes")))
-            + "</div></div>")
+            + "</div>"
+            + entry(tr("Search the internal network"), tr("If the address doesn't answer. Only on your own network: on "
+                                                          "shared hosts it can find servers of other customers."),
+                    toggle_switch("scan_lan", record.get("scan_lan"), tr("Search the internal network"), "1"))
+            + "<input type=hidden name=scan_lan_shown value=1></div>")
         fields = {"op": "save", "old": name, "parent": record["parent"], "drawer": f"sl-s{i}"}
         return tray(f"sl-s{i}", li("server"), name, content, opened, action="/game-servers", fields=fields,
                          close_link="/game-servers")

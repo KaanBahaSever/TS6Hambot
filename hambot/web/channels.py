@@ -81,7 +81,7 @@ class ChannelPages:
                 parts.append(f"""<form method=post action=/action>{hidden(op='move', clid=c['clid'], name=name)}<label>{tr('Move to')}</label>
 <div class=row><select name=cid>{channel_options}</select><button class="btn primary">{tr('Move')}</button></div></form>
 <form method=post action=/action>{hidden(clid=c['clid'], name=name)}<label>{tr('Message')}</label>
-<input type=text name=text maxlength=1000 placeholder='Text' aria-label='{tr('Message to {name}', name=e(name))}' class='u-w-voll'>
+<input type=text name=text maxlength=1000 placeholder='Text' aria-label='{tr('Message to {name}', name=e(name))}' class='u-w-full'>
 <div class=buttons><button class=btn name=op value=poke title='{tr('Shows up as a pop-up, at most 100 characters')}'>{tr('Poke')}</button>
 <button class=btn name=op value=message title='{tr('Private message in the chat')}'>{tr('Write')}</button></div></form>""")
             if self.may("manage"):
@@ -165,14 +165,14 @@ class ChannelPages:
                 self.bot.read_job = {"snapshot": tr_bot("Channel {n} of {max}", n=i + 1, max=len(list_all))}
                 items = patient(q, "channelpermlist", {"cid": c["cid"]}, flags=("-permsid",))
                 if is_spacer(c.get("channel_name", "")):
-                    spacer.append({"kind": "Kanal", "id": c["cid"], "key": "s" + c["cid"], "name": c.get("channel_name", ""),
+                    spacer.append({"kind": "ChannelItself", "id": c["cid"], "key": "s" + c["cid"], "name": c.get("channel_name", ""),
                                    "permissions": {p["permsid"]: p for p in items if p.get("permsid")}})
                     continue
                 # channellist mostly does not send channel_flag_maxclients_unlimited, then -1 (or no value at all) means
                 # unlimited
                 unlimited = (c.get("channel_flag_maxclients_unlimited") == "1" or c.get("channel_maxclients") in (None, "")
                               or num(c, "channel_maxclients") < 0)
-                channels.append({"kind": "Kanal", "id": c["cid"], "key": "k" + c["cid"], "pid": c.get("pid", "0"),
+                channels.append({"kind": "ChannelItself", "id": c["cid"], "key": "k" + c["cid"], "pid": c.get("pid", "0"),
                                 "name": c.get("channel_name", ""), "default": c.get("channel_flag_default") == "1",
                                 "password": c.get("channel_flag_password") == "1",
                                 "places": None if unlimited else num(c, "channel_maxclients"),
@@ -363,7 +363,7 @@ class ChannelPages:
             return ("<section class=panel id=spacer><div class=ph><h2>Spacer</h2></div><p class='muted u-m0'>"
                     + tr("No spacers found.") + "</p></section>")
 
-        def button(op, key, text, kind="btn klein"):
+        def button(op, key, text, kind="btn small"):
             return (f"<form method=post action=/channels>{hidden(op=op, k=key)}"
                     f"<button class='{kind}'>{text}</button></form>")
 
@@ -377,7 +377,7 @@ class ChannelPages:
                 action = button("block_spacer", sp["key"], tr("Lock"))
             lines += f"<tr><td>{e(self.spacer_title(sp))}</td><td>{status}</td><td>{action}</td></tr>"
         close_all = all(not self.spacer_open(sp) for sp in spacer)
-        top = "" if close_all else button("block_spacer", "everyone", tr("Lock all"), "btn primary klein")
+        top = "" if close_all else button("block_spacer", "everyone", tr("Lock all"), "btn primary small")
         return (f"<section class=panel id=spacer><div class=ph><h2>Spacer</h2><span class=count>{len(spacer)}</span>{top}</div>"
                 f"<p class=hint>{tr('Locked means: nobody gets in, nobody can delete them. To delete, unlock first.')}</p>"
                 f"<div class=wide-scroll><table class='table matrix'><thead><tr><th>Spacer</th><th>{tr('State')}</th><th></th>"
@@ -408,7 +408,7 @@ class ChannelPages:
             names = " · ".join(g["name"] for g in level) + (tr(" + ranks") if any(g["default"] for g in level) else "")
             keyname = " ".join(g["key"] for g in level)
             title = tr("Always allowed") if value >= ALWAYS else (tr("Everyone gets into the default channel") if fixed else "")
-            chips.append(f"<label class='lchip{' fest' if fixed else ''}'{f' title={chr(39)}{title}{chr(39)}' if title else ''}>"
+            chips.append(f"<label class='lchip{' fixed' if fixed else ''}'{f' title={chr(39)}{title}{chr(39)}' if title else ''}>"
                          f"<input type=checkbox name={key} value='{e(keyname)}' data-name='{e(names)}'"
                          f"{' checked' if on else ''}{' disabled' if fixed else ''}>{li('lock') if fixed else ''}"
                          f"{e(names)}</label>")
@@ -447,15 +447,15 @@ class ChannelPages:
                 crowd[str(c.get("cid"))].append(c.get("client_nickname", ""))
 
         def bubble(k):
-            voll = k["places"] is not None and len(crowd[k["id"]]) >= k["places"]
-            kind = "b-voll" if voll else ("b-pw" if k["password"] else "b-open")
+            full = k["places"] is not None and len(crowd[k["id"]]) >= k["places"]
+            kind = "b-full" if full else ("b-pw" if k["password"] else "b-open")
             return f"<svg class='bubble {kind}' viewBox='0 0 16 16' aria-hidden=true><use href='#i-bubble'/></svg>"
 
         def branch(pid, depth):
             parts = []
             for k in children.get(pid, []):
                 silent = permission_value(k, "i_client_needed_talk_power") >= MUTED
-                symbol = ((f"<span title=Standard-Channel>{li('home')}</span>" if k["default"] else "")
+                symbol = ((f"<span title='{tr('Default channel')}'>{li('home')}</span>" if k["default"] else "")
                            + (f"<span title='{tr('Password')}'>{li('lock')}</span>" if k["password"] else "")
                            + (f"<span title='{tr('Nobody may talk')}'>{li('silent')}</span>" if silent else "")
                            + (f"<span class=number title='{tr('Max. people')}'>{len(crowd[k['id']])}/{k['places']}</span>"
@@ -464,17 +464,17 @@ class ChannelPages:
                 parts.append(f"<a class='kz{on} t-{min(depth, 30)}' href='/channels?view=permissions&k={k['key']}' "
                              f"data-name='{e(k['name'].lower())}'{' aria-current=page' if on else ''}>{bubble(k)}"
                              f"<span class=nm>{e(k['name'])}</span><span class=symbol>{symbol}</span></a>")
-                parts += [f"<div class='cl{' stumm' if silent else ''} t-{min(depth + 1, 30)}'><span class=ava></span>"
+                parts += [f"<div class='cl{' silent' if silent else ''} t-{min(depth + 1, 30)}'><span class=ava></span>"
                           f"<span class=nm>{e(n)}</span></div>" for n in crowd[k["id"]]]
                 parts.append(branch(k["id"], depth + 1))
             return "".join(parts)
 
         name = (self.bot.groups_state or {}).get("servername") or "TeamSpeak"
-        legend = (f"<div class=ts-legend><span><svg class='bubble b-open' viewBox='0 0 16 16'><use href='#i-bubble'/></svg>offen</span>"
-                   f"<span><svg class='bubble b-pw' viewBox='0 0 16 16'><use href='#i-bubble'/></svg>Passwort</span>"
-                   f"<span><svg class='bubble b-voll' viewBox='0 0 16 16'><use href='#i-bubble'/></svg>voll</span></div>")
-        return (f"<nav class='panel kbaum' aria-label=Channels><input type=search class=tree-search placeholder='Channel suchen' "
-                f"aria-label='Channel suchen'><div class=ts-srv>{li('server')}<span>{e(name)}</span></div>"
+        legend = (f"<div class=ts-legend><span><svg class='bubble b-open' viewBox='0 0 16 16'><use href='#i-bubble'/></svg>{tr('open')}</span>"
+                   f"<span><svg class='bubble b-pw' viewBox='0 0 16 16'><use href='#i-bubble'/></svg>{tr('Password')}</span>"
+                   f"<span><svg class='bubble b-full' viewBox='0 0 16 16'><use href='#i-bubble'/></svg>{tr('full')}</span></div>")
+        return (f"<nav class='panel kbaum' aria-label=Channels><input type=search class=tree-search placeholder='{tr('Search channels')}' "
+                f"aria-label='{tr('Search channels')}'><div class=ts-srv>{li('server')}<span>{e(name)}</span></div>"
                 f"<div class=tree-list>{branch('0', 0)}</div>{legend}</nav>")
 
     def channel_permissions_page(self, d):
@@ -556,12 +556,12 @@ class ChannelPages:
         if not channel["default"]:
             if channel["password"]:
                 pw = ("<input type=password name=password maxlength=100 autocomplete=new-password class=pw-field "
-                      "placeholder='neues Passwort' aria-label='Neues Passwort'>"
-                      "<label class='lchip remove'><input type=checkbox name=password_gone>Entfernen</label>")
+                      f"placeholder='{tr('new password')}' aria-label='{tr('New password')}'>"
+                      f"<label class='lchip remove'><input type=checkbox name=password_gone>{tr('Remove')}</label>")
                 pw_help = tr("Is set. Whoever knows it gets in even without a tick. Leave empty to keep it.")
             else:
                 pw = ("<input type=password name=password maxlength=100 autocomplete=new-password class=pw-field "
-                      "placeholder='kein Passwort' aria-label='Passwort festlegen'>")
+                      f"placeholder='{tr('no password')}' aria-label='{tr('Set password')}'>")
                 pw_help = tr("No password. Typing one sets it.")
             places = "" if channel["places"] is None else str(channel["places"])
             lines.append(entry(tr("Password"), pw_help, pw))
@@ -600,9 +600,9 @@ class ChannelPages:
                                "this under Groups → Hierarchy."))
         warn = "".join(f"<div class=entry><p class='warn-box u-m0 u-flex1'>{e(h)}</p></div>" for h in hints)
         head = (f"<div class=channel-head><div class=channel-title><h2>{e(channel['name'])}</h2>"
-                f"{'<span class=pill>Standard-Channel</span>' if channel['default'] else ''}</div>{self.control_hint(channel)}"
+                f"{'<span class=pill>' + tr('Default channel') + '</span>' if channel['default'] else ''}</div>{self.control_hint(channel)}"
                 f"<div class=sentence>{li('info')}<p data-sentence>{self.channel_sentence(channel, server)}</p></div>"
-                f"<div class=templates><span class=dim>Schnellwahl</span><div class=seg data-quick_pick>{fast}</div></div></div>")
+                f"<div class=templates><span class=dim>{tr('Quick pick')}</span><div class=seg data-quick_pick>{fast}</div></div></div>")
         return (f"<form method=post action=/channels class='panel flat channel-form' data-draft data-pw={1 if channel['password'] else 0}>"
                 f"{hidden(op='save', k=channel['key'])}{head}<div class=entries>{''.join(lines)}{warn}</div></form>")
 
@@ -610,7 +610,7 @@ class ChannelPages:
         """All at a glance: who may enter, who may upload, talk, password, maximum. A click opens the channel."""
         def who(channel, power, needed):
             names = [g["name"] for g in server if self.may_in(g, channel, power, needed)]
-            return "everyone" if len(names) == len(server) else ", ".join(names) or "nobody"
+            return tr("everyone") if len(names) == len(server) else ", ".join(names) or tr("nobody")
 
         lines = "".join(
             f"<tr><td><a href='/channels?view=permissions&k={k['key']}'>{e(k['name'])}</a></td>"

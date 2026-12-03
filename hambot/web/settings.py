@@ -9,13 +9,14 @@ import secrets
 import socket
 import threading
 
-from ..common import DEFAULT_SETTINGS, event, log, minutes, save_settings
+from ..common import DEFAULT_SETTINGS, event, log, minutes, save_settings, VERSION
 from ..permissions import OWNER_PERMISSIONS
 from ..query import fingerprint_normal, Query, QueryError, server_fingerprint
 from ..helpers import afk_channel, find_channel
 from ..ts_icons import save_icons
 from .. import twitch, update
-from .accounts import ACCOUNT_NAME, password_hash, check_password, PASSWORD_CHARS, PERMISSIONS, LOCK
+from .accounts import (ACCOUNT_NAME, password_hash, check_password, password_problem, PASSWORD_CHARS, PERMISSIONS,
+                       LOCK, SESSIONS)
 from .layout import e, hidden
 from .. import i18n
 from ..i18n import tr, tr_bot
@@ -66,9 +67,11 @@ class SettingsPages:
                     return tr("The name needs 3 to 32 characters: letters, digits, spaces, dot, dash.")
                 if account is not None:
                     return tr("An account “{name}” already exists.", name=name)
-                account = {"name": name, "admin": False, "permissions": permissions, "snapshot": 0}
+                # Random start value: sessions of a deleted account with the same name never fit the new one.
+                account = {"name": name, "admin": False, "permissions": permissions,
+                           "snapshot": secrets.randbelow(2 ** 31), "seen_version": VERSION}
                 self.accounts().append(account)
-                text = f"Konto {name} angelegt."
+                text = tr("Account {name} created.", name=name)
             elif account is None or account.get("admin"):
                 return tr("This account can't be changed here.")
             elif op == "permissions":
@@ -80,6 +83,9 @@ class SettingsPages:
                 text = tr("Link of {name} with TeamSpeak removed.", name=name)
             elif op == "delete":
                 self.accounts().remove(account)
+                # Its sessions end right away (they would end anyway at the next page, this also frees them).
+                for token in [t for t, d in SESSIONS.items() if str(d.get("name", "")).lower() == name.lower()]:
+                    del SESSIONS[token]
                 text = tr("Account {name} deleted.", name=name)
             elif op != "password_new":
                 return tr("Unknown action.")
@@ -88,7 +94,8 @@ class SettingsPages:
             if op in ("create", "password_new"):
                 # Random start password, shown exactly once. Changing it signs out all sessions.
                 new = "".join(secrets.choice(PASSWORD_CHARS) for _ in range(14))
-                account.update(hash=password_hash(new), snapshot=account.get("snapshot", 0) + 1)
+                # The admin knows this password: the friend sets an own one right after signing in.
+                account.update(hash=password_hash(new), snapshot=account.get("snapshot", 0) + 1, new_password=True)
                 data["once"] = (account["name"], new)
             try:
                 save_settings(self.bot.s)
@@ -150,8 +157,9 @@ class SettingsPages:
         first = bool(self.account.get("new_password"))
         if not first and not self.confirm_password(old):
             return tr("The current password is wrong.")
-        if len(new) < 10:
-            return tr("The new password needs at least 10 characters.")
+        problem = password_problem(new, self.account.get("name"))
+        if problem:
+            return problem
         if new != new2:
             return tr("The two new passwords don't match.")
         if first and check_password(new, self.account.get("hash")):
@@ -246,10 +254,10 @@ class SettingsPages:
         return (f"<form method=post action=/account class='panel once'><div class=ph><h2>{tr('Set your own password')}</h2></div>"
                 f"<p class=hint>{tr('The previous password was only for the start. Set your own now, after that only yours works.')}</p>"
                 f"<div class=form><label class=field><span>{tr('New password')}</span><input type=password name=new "
-                f"autocomplete=new-password minlength=10 required autofocus><small>"
-                f"{tr('At least 10 characters. Pick one you don’t use anywhere else.')}</small></label>"
+                f"autocomplete=new-password minlength=12 maxlength=256 required autofocus><small>"
+                f"{tr('At least 12 characters. Pick one you don’t use anywhere else.')}</small></label>"
                 f"<label class=field><span>{tr('New password again')}</span><input type=password name=new2 "
-                "autocomplete=new-password minlength=10 required></label>"
+                "autocomplete=new-password minlength=12 maxlength=256 required></label>"
                 f"</div><div class=footer><button class='btn primary'>{tr('Next')}</button></div></form>")
 
     def store_settings(self, raw):
@@ -289,6 +297,12 @@ class SettingsPages:
             ip, reason = check_address(address.strip("[]"), https)
             if reason:
                 return reason
+            # The saved key only stays with the same address, port and kind of connection. Otherwise it would go to
+            # another server, or unencrypted.
+            same_place = (ip == s.get("ts_address") and int(port) == int(s.get("webquery_port") or 0)
+                          and https == bool(s.get("webquery_https", True)))
+            if not key and not same_place:
+                return tr("Please enter the API key again when changing the address, port or connection.")
             user_input = field("fingerprint", 200)
             fingerprint = fingerprint_normal(user_input)
             if user_input and not fingerprint:
@@ -654,7 +668,7 @@ class SettingsPages:
                 if gone not in items:
                     return tr("I don't know this streamer.")
                 items.remove(gone)
-                text = f"Streamer {gone} entfernt."
+                text = tr("Streamer {name} removed.", name=gone)
             else:
                 login = twitch.login_clean(new)
                 if login is None:

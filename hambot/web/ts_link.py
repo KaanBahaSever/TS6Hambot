@@ -19,13 +19,13 @@ import time
 from ..common import event, log, save_settings
 from ..query import QueryError
 from .layout import e
-from .accounts import generate_one_time_code, LOCK
+from .accounts import address_key, generate_one_time_code, LOCK, printable, reserve_attempt
 from ..i18n import tr, tr_bot
 
 CODE_MINUTES = 10          # code for linking
 CODE_ATTEMPTS = 5
 SEND_MAX = 3    # codes per 15 minutes, per session when linking and per address/account when forgotten
-FORGOT = {}             # address or "konto:name" -> [points in time]
+FORGOT = {}             # address or "account:name" -> [points in time]
 
 
 def _hash(code):
@@ -78,15 +78,22 @@ class TsLink:
                                 "error": 0}
             return tr("Code sent to “{name}”.", name=person[1])
         if op == "ts_confirm":
-            link = data.get("ts_link")
-            if not link or link["until"] < time.time() or link["error"] >= CODE_ATTEMPTS:
-                data.pop("ts_link", None)
+            # Check and count in one step: parallel guesses can't get past the 5 attempts.
+            with LOCK:
+                link = data.get("ts_link")
+                if not link or link["until"] < time.time() or link["error"] >= CODE_ATTEMPTS:
+                    data.pop("ts_link", None)
+                    link = None
+                elif hmac.compare_digest(link["hash"], _hash(form.get("code", ""))):
+                    data.pop("ts_link", None)
+                else:
+                    link["error"] += 1
+                    link = False
+            if link is None:
                 return tr("The code has expired. Please request a new one.")
-            if not hmac.compare_digest(link["hash"], _hash(form.get("code", ""))):
-                link["error"] += 1
+            if link is False:
                 time.sleep(1)
                 return tr("The code is wrong.")
-            data.pop("ts_link", None)
             with LOCK:
                 k.update(ts_uid=link["uid"], ts_name=link["name"])
                 save_settings(self.bot.s)
@@ -104,19 +111,15 @@ class TsLink:
         name = str(form.get("name", "")).strip()[:32]
         ip = self.visitors_ip()
         now = time.time()
-        keyname = (ip, "konto:" + name.lower())
-        with LOCK:
-            if len(FORGOT) > 2000:
-                FORGOT.clear()
-            too_often = False
-            for s in keyname:
-                items = [t for t in FORGOT.get(s, []) if now - t < 900]
-                too_often = too_often or len(items) >= SEND_MAX
-                FORGOT[s] = items + [now]
+        # Counted per address and per name. Never emptied all at once (that would lift every lock): reserve_attempt
+        # only removes old entries or the ones with the fewest requests.
+        too_often = reserve_attempt(FORGOT, {address_key(ip): SEND_MAX, "account:" + name.lower(): SEND_MAX}, now) is not None
         if name and not too_often and self.bot.s["security"].get("ts_reset", True):
             threading.Thread(target=self.send_forgot, args=(name,), daemon=True).start()
         elif too_often:
-            log(tr_bot("Website: Too many “forgot password” requests (address {ip}, account “{name}”).", ip=ip, name=name))
+            # The name comes from the visitor: without control characters, otherwise it could fake lines in the console.
+            log(tr_bot("Website: Too many “forgot password” requests (address {ip}, account “{name}”).", ip=ip,
+                       name=printable(name, tr_bot("(empty)"))))
         return self.answer(200, self.login_page(name=name, mode="sent"))
 
     def send_forgot(self, name):

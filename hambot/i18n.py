@@ -81,12 +81,14 @@ def _translate(code, text, values):
     return text.format_map(_Rest(values)) if values else text
 
 
-def tr(text, **values):
+# The text is positional-only (“/”): then a placeholder may also be called {text} or {code}, as in
+# tr_bot("Trap: {text}", text=…), without clashing with the name of the parameter.
+def tr(text, /, **values):
     """Text in the current language. Values are filled in afterwards: tr("Hello {name}", name=e(name))."""
     return _translate(current(), text, values)
 
 
-def tr_in(code, text, **values):
+def tr_in(code, text, /, **values):
     """Text in a given language."""
     return _translate(is_valid(code) or DEFAULT, text, values)
 
@@ -96,7 +98,7 @@ def all_translations(text):
     return {text} | {t[text] for t in _texts.values() if t.get(text)}
 
 
-def tr_bot(text, **values):
+def tr_bot(text, /, **values):
     """Text in the bot's language, no matter who uses the page right now: console, activity, messages in TeamSpeak."""
     return _translate(_global["code"], text, values)
 

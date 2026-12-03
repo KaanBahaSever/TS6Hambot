@@ -8,6 +8,7 @@ addresses or keys). The pages keep the real style.css and script.js. tools/demo_
 nothing is sent anywhere, and demo.css adds the “Demo” band. Run it again after changes to the dashboard.
 """
 
+import hashlib
 import html
 import math
 import os
@@ -69,7 +70,7 @@ SETTINGS = {
     "panels": [{"id": "p1", "name": "Pterodactyl", "api_url": "https://panel.example.org", "api_key": "example"}],
     "game_servers": [
         {"name": "Minecraft", "game": "minecraft", "address": "mc.example.org:25565", "control": "panel", "panel": "p1",
-         "panel_server_id": "a1b2", "start_all": True},
+         "panel_server_id": "a1b2", "start_all": True, "status_channel_id": "12"},
         {"name": "Valheim", "game": "steam", "address": "games.example.org:2457", "control": "panel", "panel": "p1",
          "panel_server_id": "c3d4", "start_all": True},
         {"name": "Counter-Strike 2", "game": "steam", "address": "games.example.org:27015", "control": "script",
@@ -92,7 +93,8 @@ TIMES = {str(100 + i): {"name": n, "seconds": HOURS[i] * 3600 + i * 517, "last_s
 with open(os.path.join(DATA_FOLDER, "manage.json"), "w", encoding="utf-8") as f:
     json.dump(SETTINGS, f, ensure_ascii=False)
 with open(os.path.join(DATA_FOLDER, "data.json"), "w", encoding="utf-8") as f:
-    json.dump({"times": TIMES, "rooms": {}}, f)
+    json.dump({"times": TIMES, "rooms": {"10": {"owner": "103", "name": "Robin", "title": "Robin's room",
+                                                 "since": NOW - 5400}}}, f)
 
 from hambot import common, i18n  # noqa: E402
 from hambot.bot import Bot  # noqa: E402
@@ -216,7 +218,7 @@ def make_bot():
     bot.today = {}
     for i, name in enumerate(PEOPLE[:11]):
         came = NOW - (11 - i) * 1800 - 600
-        bot.today[str(100 + i)] = {"name": name, "kam": came, "last_seen": NOW - (0 if i < 9 else 7200),
+        bot.today[str(100 + i)] = {"name": name, "came": came, "last_seen": NOW if i < 9 else came + 1800,
                                    "seconds": (NOW - came) * (0.9 if i < 9 else 0.3)}
     bot.music = {"name": "Music Bot", "cid": "7", "title": "Lo-fi beats to relax to"}
     bot.games = {
@@ -275,6 +277,18 @@ def links(page_html):
             yield urllib.parse.urlunsplit(("", "", parts.path, parts.query, ""))
 
 
+# Version of demo.css and demo.js for their addresses (?v=…), like the bot does it for style.css and script.js.
+def demo_version():
+    digest = hashlib.sha256()
+    for name in ("demo.css", "demo.js"):
+        with open(os.path.join(ROOT, "tools", "demo_assets", name), "rb") as f:
+            digest.update(f.read())
+    return digest.hexdigest()[:10]
+
+
+DEMO_VERSION = demo_version()
+
+
 def rewrite(page_html, known, icons):
     def attr(m):
         name, raw = m.group(1), m.group(2) or m.group(3) or m.group(4) or ""
@@ -284,10 +298,9 @@ def rewrite(page_html, known, icons):
             new = "#"
         elif not url.startswith("/") or url.startswith("//"):
             return m.group(0)
-        elif parts.path == "/style.css":
-            new = "assets/style.css"
-        elif parts.path == "/script.js":
-            new = "assets/script.js"
+        elif parts.path in ("/style.css", "/script.js"):
+            # Keeps ?v=… of the bot: after a rebuild the browser loads the new file instead of an old one from its cache.
+            new = "assets" + parts.path + (f"?{parts.query}" if parts.query else "")
         elif parts.path.startswith("/icon/"):
             icons.add(parts.path)
             new = "assets" + parts.path
@@ -305,10 +318,11 @@ def rewrite(page_html, known, icons):
     csp = ("<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; script-src 'self'; style-src 'self'; "
            "font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'\">")
     page_html = page_html.replace("<meta charset=utf-8>", "<meta charset=utf-8>" + csp, 1)
-    page_html = page_html.replace("<link rel=stylesheet href=\"assets/style.css\">",
-                                  "<link rel=stylesheet href=\"assets/style.css\"><link rel=stylesheet href=\"assets/demo.css\">", 1)
-    page_html = page_html.replace("<script src=\"assets/script.js\"></script>",
-                                  "<script src=\"assets/demo.js\"></script><script src=\"assets/script.js\"></script>", 1)
+    # demo.js in the head: it sets the stored light/dark choice before the page is drawn (no flash) and stops forms
+    # before script.js runs.
+    page_html = re.sub(r'(<link rel=stylesheet href="assets/style\.css[^"]*">)',
+                       lambda m: m.group(1) + f'<link rel=stylesheet href="assets/demo.css?v={DEMO_VERSION}">'
+                       f'<script src="assets/demo.js?v={DEMO_VERSION}"></script>', page_html, count=1)
     return page_html
 
 

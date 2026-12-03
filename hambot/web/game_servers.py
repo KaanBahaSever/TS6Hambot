@@ -7,7 +7,7 @@ import time
 import urllib.parse
 
 from ..common import event, log, minutes, save_settings
-from ..permissions import OWNER_GROUP, ROOM_AREA, is_separator
+from ..permissions import OWNER_GROUP, is_separator
 from ..query import QueryError
 from ..games import address_ok, Panel, Script, GAME_KINDS, GAMES
 from ..helpers import channel_ref, find_channel, GAMESERVER_ICON, GAME_CHANNELS, games_spacer, PARENT_CHANNEL
@@ -51,7 +51,7 @@ def error_text(err):
     if code and 300 <= code < 400:
         return tr("The address redirects. Please enter the address where the API answers directly.")
     if code:
-        return f"Antwort {code}."
+        return tr("Answer {code}.", code=code)
     if isinstance(err, ValueError):
         return str(err)[:160]
     return tr("Not reachable or no answer within 15 seconds.")
@@ -173,7 +173,7 @@ class GamesPages:
                 "script_url": str(srv.get("script_url") or ""), "script_key": bool(srv.get("script_key")),
                 "ch": ch, "parent": parent, "start_all": bool(srv.get("start_all", not srv.get("allowed_groups"))),
                 "groups": [str(g) for g in srv.get("allowed_groups") or []],
-                "pause": minutes(srv.get("lock_minutes", 5)),
+                "pause": minutes(srv.get("lock_minutes", 5)), "scan_lan": bool(srv.get("scan_lan")),
                 "title": status.get("channel_name", "") if status else ""})
         return {"panels": [panel_short(p) for p in bot.s["panels"]], "server": server, "groups": groups,
                 "ranks": rank_groups, "channels": [[cid, p] for cid, p in paths.items()], "spacer": bool(spacer),
@@ -298,7 +298,9 @@ class GamesPages:
         lock = minutes(field("lock_minutes").replace(",", "."))
         new.update(name=name, game=game, address=address, control=control, start_all=field("start_all") == "1",
                    allowed_groups=[] if field("start_all") == "1" else groups,
-                   lock_minutes=int(lock) if lock.is_integer() else lock)
+                   lock_minutes=int(lock) if lock.is_integer() else lock,
+                   # Search the internal network: only the drawer has the switch, the wizard keeps what was set.
+                   scan_lan=field("scan_lan") == "1" if field("scan_lan_shown") else bool((previous or {}).get("scan_lan")))
         return new, ""
 
     # --- Panels (Admin → Connection and the wizard) ---
@@ -326,8 +328,14 @@ class GamesPages:
                 return tr("The panel still controls {users}. Choose something else there first.", users=', '.join(user)), False
             panels.remove(p)
             return tr("Panel {name} removed.", name=p.get("name")), True
-        url = field("api_url", 200).rstrip("/") or p.get("api_url")
-        key = field("api_key", 300) or str(p.get("api_key") or "")
+        # The saved key only stays with the same address. Otherwise it would be sent to the new one.
+        old_url = str(p.get("api_url") or "").rstrip("/")
+        url = field("api_url", 200).rstrip("/") or old_url
+        key = field("api_key", 300)
+        if not key:
+            if url != old_url:
+                return tr("Please enter the API key again when changing the panel address."), False
+            key = str(p.get("api_key") or "")
         new, error = self.check_panel(p.get("name"), url, key, p["id"])
         if error:
             return error, False
@@ -420,15 +428,19 @@ class GamesPages:
         start = time.time()
         try:
             online, maximum = query_res(address)
-            return {"ok": True, "text": f"Antwortet: {online} von {maximum} Spielern, {int((time.time() - start) * 1000)} ms"}
+            return {"ok": True, "text": tr("Answers: {online} of {max} players, {ms} ms", online=online, max=maximum,
+                                           ms=int((time.time() - start) * 1000))}
         except (OSError, ValueError):
             pass
         # Like the bot itself: on the same machine the public address is often not reachable, then search internally.
         port = int(address.rpartition(":")[2])
         found = search(port) if 0 < port < 65536 else None
         if found:
-            return {"ok": True, "text": tr("No answer at that address, but on the internal network at "
-                                           "{found}:{port}. The bot uses that then.", found=found, port=port)}
+            # Taken over only because the admin asked for this test: the wizard puts the internal address into the field.
+            return {"ok": True, "address": f"{found}:{port}",
+                    "text": tr("No answer at that address, but on the internal network at {found}:{port}. The field "
+                               "now has this address. On a shared host, check that it is really your server.",
+                               found=found, port=port)}
         return {"ok": False, "text": tr("No answer. Is the query port right? If the server is off right now, it "
                                         "doesn't answer either.")}
 
@@ -469,7 +481,7 @@ class GamesPages:
             parent = find_channel(channels, PARENT_CHANNEL)
             if parent is None:
                 parent = self.create_channel(PARENT_CHANNEL, "0")
-                notice.append(f"Channel „{PARENT_CHANNEL}“ angelegt.")
+                notice.append(tr("Channel “{name}” created.", name=PARENT_CHANNEL))
         elif not parent.isdigit():
             parent = "0"  # the TS server itself refuses an unknown channel
         choice = dict(choice)
@@ -564,26 +576,18 @@ class GamesPages:
         channel = next((c for c in channels if c["cid"] == button), None)
         if channel is None:
             button = self.create_channel(name, parent, "0")  # channel_order 0: at the very top
-            notice += " Knopf-Channel angelegt."
+            notice += " " + tr("Button channel created.")
         else:
             if channel.get("pid") != parent:
                 q.cmd("channelmove", {"cid": button, "cpid": parent, "order": 0})
                 channel["pid"] = parent
-                notice += " Knopf-Channel verschoben."
+                notice += " " + tr("Button channel moved.")
             if channel.get("channel_name") != name:
                 q.cmd("channeledit", {"cid": button, "channel_name": name})
-                notice += " Knopf-Channel umbenannt."
+                notice += " " + tr("Button channel renamed.")
         r["button_cid"] = int(button)
-        area = find_channel(channels, ROOM_AREA)
-        if area and area != parent and not any(c.get("pid") == area and c["cid"] != button for c in channels) \
-                and not any(c["cid"] == area for c in (self.bot.snapshot or {}).get("clients", [])):
-            try:
-                q.cmd("channeldelete", {"cid": area, "force": 0})
-                notice += tr(" Deleted the empty section “{room_section}”.", room_section=ROOM_AREA)
-            except QueryError as err:
-                log(tr_bot("Own rooms: Could not delete the old section “{name}”: {error}", name=ROOM_AREA, error=err))
         threading.Thread(target=self.bot.set_up_room, args=([button],), daemon=True).start()
-        return notice + tr(" The bot sets permissions and the group “{owner_group}” within the next half minute.", owner_group=OWNER_GROUP)
+        return notice + tr(" The bot sets permissions and the group “{owner_group}” within the next half minute.", owner_group=tr(OWNER_GROUP))
 
     def delete_channels(self, srv):
         """Deletes the channels of a game server in TeamSpeak. Returns a hint in case something didn't work."""

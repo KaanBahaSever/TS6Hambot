@@ -9,8 +9,9 @@ PROTECTION_ONLY_BOT = 100
 # This much “kick power” the owner of an own room gets. Whoever needs more to be kicked
 # (i_client_needed_kick_from_channel_power, usually 50 or more for admins) stays inside.
 ROOM_KICK_POWER = 25
-ROOM_AREA = "Eigene Räume"        # name of the area, in case the rooms get their own
-OWNER_GROUP = "Raum-Besitzer"    # channel group for the owner of an own room
+# Channel group for the owner of an own room. Created in the bot's language (tr_bot), then found by its saved ID;
+# without one by its name in any language.
+OWNER_GROUP = mark("Room owner")
 
 # What the owner may do in their room (ticks under Bot → Features → Own rooms) and which TS permissions belong to it.
 # Same permissions in two entries have the same value.
@@ -70,6 +71,28 @@ TARGET_PERMISSIONS = [
      {"b_client_ban_create": 1, "b_client_ban_list": 1}),
 ]
 ASSIGN_PERMISSIONS = ("i_group_needed_member_add_power", "i_group_needed_member_remove_power")
+
+# Server groups with one of these rights can change the server itself (permissions, groups, privilege keys, server
+# settings). The bot assigns groups as serveradmin, so TeamSpeak doesn't check any power then: only the admin account
+# may give or take such a group on the website, never a friend account.
+ADMIN_POWERS = ("i_permission_modify_power", "i_group_modify_power", "i_client_permission_modify_power",
+                "i_channel_permission_modify_power", "i_server_group_modify_power")
+ADMIN_RIGHTS = ("b_serverinstance_", "b_virtualserver_modify_", "b_virtualserver_token_", "b_virtualserver_servergroup_",
+                "b_virtualserver_channelgroup_", "b_virtualserver_permission_", "b_virtualserver_stop",
+                "b_virtualserver_delete")
+ADMIN_ADD_POWER = 75   # assigning groups from here on: as strong as the default Server Admin
+
+
+def grants_admin(permissions):
+    """True if a server group with these permissions ({permsid: {"permvalue": …}}) can change the server."""
+    def value(perm):
+        try:
+            return int((permissions.get(perm) or {}).get("permvalue") or 0)
+        except (TypeError, ValueError):
+            return 0
+    if any(value(p) > 0 for p in ADMIN_POWERS) or value("i_group_member_add_power") >= ADMIN_ADD_POWER:
+        return True
+    return any(p.startswith(ADMIN_RIGHTS) and value(p) > 0 for p in permissions)
 
 # Channel permissions (Channels page): who may enter which channel and where uploading is allowed. Here too TeamSpeak
 # only compares numbers, power of the group against needed power of the channel. The bot converts the ticks of all

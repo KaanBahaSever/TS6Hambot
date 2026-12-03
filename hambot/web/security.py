@@ -26,8 +26,12 @@ class SecurityPages:
             return tr("Only the bot assigns ranks.")
         if sgid == self.bot.bait_sgid():
             return tr("Nobody assigns the bait group here, it is the trap.")
-        if sgid in map(str, self.bot.s["security"].get("only_website") or []) and not self.is_admin():
+        if self.is_admin():
+            return ""
+        if sgid in map(str, self.bot.s["security"].get("only_website") or []):
             return tr("Only the admin account may assign this group.")
+        if not self.bot.may_assign(sgid):
+            return tr("Only the admin account may assign this group: it can change the server.")
         return ""
 
     def remember_only_website(self, group, value):
@@ -46,7 +50,7 @@ class SecurityPages:
     # --- Admin → Security ---
 
     def failed_attempts(self):
-        """[(“Address” or “Account”, who, failed attempts, locked until or 0)] of the last 15 minutes, newest first."""
+        """[("address" or "account", who, failed attempts, locked until or 0)] of the last 15 minutes, newest first."""
         now = time.time()
         with LOCK:
             snapshot = {k: [t for t in v if now - t < 900] for k, v in FAILED_ATTEMPTS.items()}
@@ -54,18 +58,19 @@ class SecurityPages:
         for key, times in snapshot.items():
             if not times:
                 continue
-            is_account = key.startswith("konto:")
+            is_account = key.startswith(("account:", "confirm:"))
             limit = 10 if is_account else 5
             until = times[-1] + 900 if len(times) >= limit else 0
-            items.append(("Konto" if is_account else "Adresse", key[6:] if is_account else key, len(times), until, times[-1]))
+            items.append(("account" if is_account else "address", key.split(":", 1)[1] if is_account else key,
+                          len(times), until, times[-1]))
         items.sort(key=lambda x: -x[4])
         return [x[:4] for x in items]
 
     def failed_attempts_card(self, fail):
         """Info card on the right: who mistyped in the last 15 minutes, as a short list."""
         lines = "".join(
-            f"<div class=line><span class=fico>{li('identity' if kind == 'Konto' else 'funk')}</span><div><b>{e(who or '(leer)')}</b>"
-            f"<small>{tr(kind) if kind == 'Konto' else kind} · {tr('1 failed attempt') if n == 1 else tr('{n} failed attempts', n=n)}</small></div><div class=right>"
+            f"<div class=line><span class=fico>{li('identity' if kind == 'account' else 'funk')}</span><div><b>{e(who or tr('(empty)'))}</b>"
+            f"<small>{tr('Account') if kind == 'account' else tr('Address')} · {tr('1 failed attempt') if n == 1 else tr('{n} failed attempts', n=n)}</small></div><div class=right>"
             f"{pill(tr('locked until {time}', time=time_of_day(until)), 'bad') if until else pill(tr('not locked'), 'warn')}</div></div>"
             for kind, who, n, until in fail[:12])
         content = lines or f"<p class=muted>{tr('Nobody mistyped in the last 15 minutes.')}</p>"

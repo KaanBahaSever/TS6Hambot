@@ -82,7 +82,7 @@ Einmal am Tag sieht der Bot auf GitHub nach einer neuen Version und meldet sie i
 | Installation | Update |
 |---|---|
 | Docker | `git pull`, dann in `install/docker`: `docker compose up -d --build` |
-| Pterodactyl | Server neu starten (*Automatically update* ist standardmäßig an) |
+| Pterodactyl | *Automatically update* auf 1 stellen (standardmäßig aus), dann Server neu starten |
 | Python | `git pull`, dann neu starten |
 
 Bevor eine neue Version startet, kopiert der Bot `manage.json` und `data.json` nach `backups/` (die 5 neuesten

@@ -22,6 +22,7 @@ def read_file(name):
 
 WEEKDAYS = [mark("Monday"), mark("Tuesday"), mark("Wednesday"), mark("Thursday"), mark("Friday"),
               mark("Saturday"), mark("Sunday")]
+WEEKDAYS_SHORT = [mark("Mon"), mark("Tue"), mark("Wed"), mark("Thu"), mark("Fri"), mark("Sat"), mark("Sun")]
 MONTHS = [mark("January"), mark("February"), mark("March"), mark("April"), mark("May"), mark("June"),
           mark("July"), mark("August"), mark("September"), mark("October"), mark("November"),
           mark("December")]
@@ -134,7 +135,7 @@ def style_classes():
     parts = []
     for n in range(101):
         parts.append(f".bw-{n}{{width:{n}%!important}}.bh-{n}{{height:{n}%!important}}.bl-{n}{{left:{n}%!important}}"
-                     f".bb-{n}{{bottom:calc({n}% + 14px)!important}}"
+                     f".bb-{n}{{bottom:calc({n}% + 6px)!important}}"
                      f".dw-{n}{{width:{n}%!important;background-size:{10000 / n if n else 100:.0f}% 100%!important}}")
     parts += [f".t-{n}{{--t:{n}!important}}" for n in range(31)]
     parts += [f".av-h{h}{{background:hsl({h} 38% 38%)!important}}" for h in range(0, 360, 10)]
@@ -169,8 +170,20 @@ FONT_CSS = "".join(
     for family, file in (("Inter", "inter"), ("Inter Tight", "intertight"))
     for part, area in (("latin-ext", _LATIN_EXT), ("latin", _LATIN)))
 
-# The whole CSS file (/style.css): fonts, style.css and the generated classes. style_file() adds the color dots.
-CSS = FONT_CSS + "\n" + CSS + style_classes()
+def light_for_system(css):
+    """
+    The light block of style.css (between light-start and light-end) a second time for “System” (class t-auto): it
+    applies when the device is set to light. Written once in style.css, so the two can never drift apart.
+    """
+    found = re.search(r"/\* light-start \*/(.*?)/\* light-end \*/", css, re.S)
+    if not found:
+        raise ValueError("style.css: light-start/light-end missing")
+    return "\n@media (prefers-color-scheme:light){" + found.group(1).replace(":root.t-light", ":root.t-auto") + "}\n"
+
+
+# The whole CSS file (/style.css): fonts, style.css, the light block for “System” and the generated classes.
+# style_file() adds the color dots.
+CSS = FONT_CSS + "\n" + CSS + light_for_system(CSS) + style_classes()
 
 
 def style_file():
@@ -249,6 +262,8 @@ DIVIDERS = {
     "message": "<path d='M4 5h16v11H9l-5 4z'/>",
     "target": "<circle cx='12' cy='12' r='8.5'/><circle cx='12' cy='12' r='4.5'/><path d='M12 12h.01'/>",
     "moon": "<path d='M19.5 14.5A8 8 0 1 1 9.5 4.5a6.3 6.3 0 0 0 10 10z'/>",
+    "sun": "<circle cx='12' cy='12' r='4'/><path d='M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4"
+           "M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4'/>",
     "door": "<path d='M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21M3.5 21h17M14.5 12.5v.01'/>",
     "folder": "<path d='M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.2h8.5A1.5 1.5 0 0 1 21 8.7V18a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z'/><path d='M12 10.5v6M9 13.5h6'/>",
     "menu": "<path d='M4 7h16M4 12h16M4 17h16'/>",
@@ -279,6 +294,14 @@ SPRITE = ("<svg width=0 height=0 class='u-abs' aria-hidden=true><defs>"
 def li(name, css_class=""):
     """A line icon from LINES (see SPRITE)."""
     return f"<svg class='i{' ' + css_class if css_class else ''}' aria-hidden=true><use href='#i-{name}'/></svg>"
+
+
+def number(x):
+    """Number in the way of the current language: 1,000.5 in English, 1.000,5 in German."""
+    text = f"{x:,.0f}" if float(x).is_integer() else f"{x:,g}"
+    if i18n.current() == "de":
+        text = text.replace(",", "\0").replace(".", ",").replace("\0", ".")
+    return text
 
 
 def pill(text, kind=""):
@@ -325,8 +348,12 @@ def dots_drawer(share, text=""):
             f"{plate}</div>")
 
 
-def page(title, content, script="", color="mint"):
+THEMES = ("", "light", "dark")   # "" = like the device (System), see My account → Appearance
+
+
+def page(title, content, script="", color="mint", theme=""):
     # color: name from colors.COLORS. The class f-<name> on <html> swaps the shades of the page in style.css.
+    # theme: one of THEMES, as the class t-light, t-dark or t-auto (System: light or dark like the device).
     # Notice in case https did not work and the page runs unencrypted
     from .server import Website  # only here, because server.py imports this module itself
     if not Website.https:
@@ -342,7 +369,8 @@ def page(title, content, script="", color="mint"):
         logo = "logo"
     favicon = f"<link rel=icon href='/icon/{logo}.{'png' if logo in ICONS else 'svg'}'>"
     from ..i18n import current
-    return (f"<!doctype html><html lang={e(current())} class=f-{e(color)}><head><meta charset=utf-8>"
+    theme = theme if theme in THEMES and theme else "auto"
+    return (f"<!doctype html><html lang={e(current())} class='f-{e(color)} t-{theme}'><head><meta charset=utf-8>"
             f"<meta name=viewport content='width=device-width,initial-scale=1'><title>{title}</title>"
             f"{favicon}<link rel=stylesheet href='/style.css?v={style_file()[1]}'></head><body>{SPRITE}"
             # Background: quiet dot pattern at the edge and a soft glow in the page color (style.css, “Background,

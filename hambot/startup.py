@@ -37,10 +37,14 @@ def short(fingerprint):
 # Commands
 # ---------------------------------------------------------------------------------------------
 
-def reset_password(name=""):
-    """Writes a one-time code for the account into one_time_code.json (hash only) and shows it."""
+def reset_password(name="", settings=None):
+    """
+    Writes a one-time code for the account into one_time_code.json (hash only) and shows it. While the bot runs, it
+    uses the settings in memory: loading them a second time from the disk could save an old copy over them.
+    """
     from .web.accounts import generate_one_time_code
-    settings = load_settings()
+    if settings is None:
+        settings = load_settings()
     w = settings["website"]
     accounts = w.get("accounts") or []
     if not any(k.get("admin") for k in accounts):
@@ -52,7 +56,7 @@ def reset_password(name=""):
     if account is None:
         console(tr_bot("No account “{name}”. Existing accounts: {accounts}", name=name, accounts=', '.join(str(k.get('name')) for k in accounts)))
         return 1
-    code = generate_one_time_code(account["name"], "reset", RESET_MINUTES, groups=2)
+    code = generate_one_time_code(account["name"], "reset", RESET_MINUTES)
     address = dashboard_address(settings, None)
     console(DASH)
     console(tr_bot("  One-time code for “{name}”:  {code}", name=account['name'], code=code))
@@ -74,7 +78,8 @@ def ts_cert(folder="", new=False):
     cert, keyname = os.path.join(folder, "query.pem"), os.path.join(folder, "query-key.pem")
     os.makedirs(folder, exist_ok=True)
     if new or not (os.path.exists(cert) and os.path.exists(keyname)):
-        text_cert, text_key, _ = generate_cert(name=tr_bot("TeamSpeak Web Query"))
+        # Long valid on purpose: the bot pins its fingerprint, a new one would have to be confirmed again.
+        text_cert, text_key, _ = generate_cert(name=tr_bot("TeamSpeak Web Query"), days=3650)
         write(keyname, text_key, secret=True)
         write(cert, text_cert)
         # In Docker the TS server runs as another user and must be able to read the key. Only bot and TS server see the
@@ -100,13 +105,13 @@ def ts_cert(folder="", new=False):
     return 0
 
 
-def command(arguments):
+def command(arguments, settings=None):
     """Runs a command (from the command line or the console). None if it isn't one."""
     if not arguments:
         return None
     op, rest = arguments[0].lower(), arguments[1:]
     if op in ("reset-password", "password-reset"):
-        return reset_password(rest[0] if rest else "")
+        return reset_password(rest[0] if rest else "", settings)
     if op in ("ts-cert", "ts-certificate", "ts-zertifikat"):
         new = "--neu" in rest or "--new" in rest
         folder = next((r for r in rest if not r.startswith("--")), "")
@@ -119,13 +124,17 @@ def command(arguments):
     return 2
 
 
-def read_console():
+def read_console(settings):
     """Input in the console while the bot runs (Pterodactyl sends it via stdin)."""
     try:
         for line in sys.stdin:
             parts = line.split()
-            if parts:
-                command(parts)
+            if not parts:
+                continue
+            try:
+                command(parts, settings)
+            except Exception as err:   # one failed command must not end the console for good
+                log(tr_bot("Console command failed: {error}", error=err))
     except (OSError, ValueError):
         pass
 
@@ -144,8 +153,8 @@ def dashboard_address(settings, web):
     ip = os.environ.get("SERVER_IP") or ""
     if not ip or ip == "0.0.0.0":
         # In Docker the bot only knows its address in the internal network, not that of the server.
-        ip = "IP-deines-Servers" if os.path.exists("/.dockerenv") or os.environ.get("HAMBOT_DOCKER") else own_ip()
-    return f"https://{ip or 'IP-deines-Servers'}:{port}"
+        ip = tr_bot("your-server-IP") if os.path.exists("/.dockerenv") or os.environ.get("HAMBOT_DOCKER") else own_ip()
+    return f"https://{ip or tr_bot('your-server-IP')}:{port}"
 
 
 def apply_environment(settings):
@@ -254,18 +263,18 @@ def main():
             # A new code at every start without admin, the old one is no longer valid then.
             code = generate_one_time_code(w.get("admin_name") or "admin", "first_start", FIRST_START_MINUTES)
     start_block(settings, web, code)
-    threading.Thread(target=read_console, daemon=True).start()
+    threading.Thread(target=read_console, args=(settings,), daemon=True).start()
     if web and not web["error"]:
         log(tr_bot("Website is running (https, port {port}).", port=web['port']) if web["https"] else
             tr_bot("Website is running without https, only on this computer: http://127.0.0.1:{port}", port=web['port']))
     if not set_up:
         log(tr_bot("Waiting for the setup in the browser …"))
-    # Pterodactyl's generic Python egg only shows the server as “Running” when this text appears. Our own egg
-    # (HAMBOT_EGG) waits for “Bot läuft”.
+    # Pterodactyl's generic Python egg only shows the server as “Running” when “change this text 1” appears. Our own
+    # egg (HAMBOT_EGG) waits for “Bot running”. Fixed English texts, never translated.
     if os.environ.get("P_SERVER_UUID") and not os.environ.get("HAMBOT_EGG"):
-        log("Bot läuft. (Hinweis fürs Python-Egg: change this text 1)")   # fixed text, the egg waits for it
+        log("Bot running. (Note for the Python egg: change this text 1)")
     else:
-        log("Bot läuft.")   # fixed text, the egg waits for it
+        log("Bot running.")
     update.start(settings)   # check for new versions once a day (only a notice, downloads nothing)
     try:
         bot.run()

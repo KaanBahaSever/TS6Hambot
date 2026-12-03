@@ -11,7 +11,7 @@ from .common import (
     save_settings,
     SAVE_SECONDS, STATUS_SECONDS, WAIT_STATUS_SECONDS, SEARCH_SECONDS, WAIT_WITHOUT_SERVER
 )
-from .permissions import OWNER_GROUP, OWNER_PERMISSIONS, ALWAYS, ROOM_KICK_POWER, PROTECTION_ONLY_BOT
+from .permissions import OWNER_GROUP, OWNER_PERMISSIONS, ALWAYS, ROOM_KICK_POWER, PROTECTION_ONLY_BOT, grants_admin
 from .query import sender_ip, find_server, patient, new_groups_id, Query, QueryError
 from .games import Panel, Script, GAME_KINDS, GAMES
 from .helpers import (
@@ -20,7 +20,7 @@ from .helpers import (
 from .icons import ICONS
 from .trap import Bait
 from . import twitch
-from .i18n import tr_bot
+from .i18n import all_translations, tr_bot
 
 
 class Bot(Bait):
@@ -31,6 +31,8 @@ class Bot(Bait):
         self.groups_time = 0
         self.groups_fresh = False  # fetched once already since the bot connected?
         self.groups_state = None    # groups with members and server info, for the website
+        self.admin_groups = None    # sgids of groups that can change the server (None = not checked yet)
+        self.admin_groups_checked = (0, ())   # point in time and sgids of the last check
         self.snapshot = None            # last list of people and channels, for the website
         self.is_known = None         # clids already greeted or already present
         self.afk_moved = {}     # clid -> (previous channel, point in time)
@@ -105,7 +107,10 @@ class Bot(Bait):
         return bool(self.client_groups(client) & self.groups_ids([self.s["bot_group"]]))
 
     def is_music_bot(self, client):
-        # By name, because the music bot is not necessarily in the bot group.
+        """
+        By name, because the music bot is not necessarily in the bot group. Part of the name is enough (settings), so
+        anyone can look like the music bot: never use this for security decisions (see trap.py).
+        """
         name = str(self.s["music_bot"].get("name") or "").strip().lower()
         return bool(name) and name in client.get("client_nickname", "").lower()
 
@@ -149,10 +154,39 @@ class Bot(Bait):
             info = (self.q.cmd("serverinfo") or [{}])[0]
         except QueryError:
             info = {}
+        self.check_admin_groups(items)
         self.groups_state = {"items": items, "members": members,
                               "servername": info.get("virtualserver_name") or "TeamSpeak",
                               "slots": num(info, "virtualserver_maxclients"),
                               "default": str(info.get("virtualserver_default_server_group") or "")}
+
+    def check_admin_groups(self, items):
+        """
+        Which server groups can change the server (permissions.grants_admin). Fetched again every 30 minutes or when
+        groups were added or removed. If a group can't be checked, it counts as admin group: safe side.
+        """
+        sgids = tuple(sorted(g["sgid"] for g in items if g.get("type") == "1"))
+        last, known = self.admin_groups_checked
+        if self.admin_groups is not None and sgids == known and time.time() - last < 1800:
+            return
+        found = set()
+        for sgid in sgids:
+            try:
+                permissions = {p["permsid"]: p for p in self.q.cmd("servergrouppermlist", {"sgid": sgid},
+                                                                   flags=("-permsid",)) if p.get("permsid")}
+            except QueryError:
+                found.add(sgid)
+                continue
+            if grants_admin(permissions):
+                found.add(sgid)
+            self.guard_new_group(sgid, permissions)
+        self.admin_groups = found
+        self.admin_groups_checked = (time.time(), sgids)
+
+    def may_assign(self, sgid):
+        """Whether a friend account may give or take this group: not an admin group and already checked."""
+        return self.admin_groups is not None and str(sgid) not in self.admin_groups and \
+            str(sgid) in self.admin_groups_checked[1]
 
     def move(self, client, cid):
         try:
@@ -639,7 +673,7 @@ class Bot(Bait):
             if reason and self.move(client, afk_cid):
                 self.afk_moved[clid] = (client["cid"], now)
                 self.away_since.pop(clid, None)
-                event(f"AFK: {client['client_nickname']} ({reason}) in den AFK-Channel verschoben.")
+                event(tr_bot("AFK: {name} ({reason}) moved to the AFK channel.", name=client['client_nickname'], reason=reason))
                 self.message(client, a.get("message"))
 
     # --- 2. Music bot ---
@@ -647,7 +681,7 @@ class Bot(Bait):
     def music_bot(self, crowd, channels):
         m = self.s["music_bot"]
         name = str(m.get("name") or "").strip().lower()
-        bot = next((c for c in crowd if name and name in c.get("client_nickname", "").lower()), None)
+        bot = next((c for c in crowd if name and self.is_music_bot(c)), None)
         home = find_channel(channels, m.get("home_channel"))
         if not home:
             self.warn_once("music-home", tr_bot("Music bot: Channel \"{home_channel}\" not found.", home_channel=m.get('home_channel')))
@@ -696,7 +730,8 @@ class Bot(Bait):
         text = str(self.s["welcome"].get("text") or "")
         for clid in humans.keys() - self.is_known:
             client = humans[clid]
-            self.message(client, text.replace("{name}", client.get("client_nickname", ""))
+            # The nickname without [ ]: “[url=…]” in a nickname must not become a link in the bot's message.
+            self.message(client, text.replace("{name}", twitch.without_bbcode(client.get("client_nickname", ""), 40))
                                        .replace("{online}", str(len(humans))))
             log(tr_bot("Welcomed: {client_nickname}", client_nickname=client.get('client_nickname')))
         self.is_known = set(humans)
@@ -736,7 +771,7 @@ class Bot(Bait):
             persons[key] = (c.get("client_nickname", ""), counts or c["cid"] != afk)
 
         for key, (name, _) in persons.items():
-            record = self.today.setdefault(key, {"kam": now, "seconds": 0})
+            record = self.today.setdefault(key, {"came": now, "seconds": 0})
             record.update(name=name, last_seen=now)
             record["seconds"] += step
 
@@ -816,8 +851,11 @@ class Bot(Bait):
                         pass
                 return False
 
-            # On the same Kinetic machine the public IP is often not reachable: then search internally.
-            if not try_hosts(info["host"], host) and time.time() - info["searched"] > SEARCH_SECONDS:
+            # On the same Kinetic machine the public IP is often not reachable: then search internally. Only when
+            # switched on for this server: on shared hosts the neighbours are other customers, the bot could show
+            # their server.
+            if not try_hosts(info["host"], host) and srv.get("scan_lan") \
+                    and time.time() - info["searched"] > SEARCH_SECONDS:
                 info["searched"] = time.time()
                 found = search(int(port))
                 if found and try_hosts(found):
@@ -847,8 +885,8 @@ class Bot(Bait):
     def status_text(self, srv, info):
         templates = {
             "online": srv.get("text") or "{name}: {online}/{max}",
-            "starts": srv.get("starts_text") or "{name}: startet …",
-            "stops": "{name}: stoppt …",
+            "starts": srv.get("starts_text") or tr_bot("{name}: starting …"),
+            "stops": tr_bot("{name}: stopping …"),
             "offline": srv.get("offline_text") or "{name}: offline",
         }
         text = str(templates[info["condition"]])
@@ -866,7 +904,11 @@ class Bot(Bait):
         online = {c["clid"]: c for c in crowd}
         for srv in self.s["game_servers"]:
             name = str(srv.get("name") or "Server")
-            info = self.query(srv)
+            try:
+                info = self.query(srv)
+            except Exception as e:   # one server answering nonsense must not stop the status of all the others
+                self.warn_once(f"status-{name}", tr_bot("{name}: status check failed ({error}).", name=name, error=e))
+                continue
 
             cid = channel_ref(channels, srv.get("status_channel_id"))
             channel = next((c for c in channels if c["cid"] == cid), None)
@@ -979,7 +1021,7 @@ class Bot(Bait):
         self.lock[name] = now
         word = {"start": tr_bot("started"), "restart": tr_bot("restarted"), "stop": tr_bot("stopped")}[action]
         who = client.get("client_nickname") if client is not None else tr_bot("{by} via the website", by=source or tr_bot("someone"))
-        event(f"{name} wird {word} (durch {who}).")
+        event(tr_bot("{name} is being {word} (by {who}).", name=name, word=word, who=who))
         if client is not None and action != "stop":
             self.wait[name] = (client["clid"], client.get("client_nickname"), now)
         self.status_time = 0  # show the new condition right away
@@ -1097,7 +1139,7 @@ class Bot(Bait):
                 if r.get("announce") and r.get("text"):
                     rank, hours = str(levels[level].get("name", "")), str(int(record["seconds"] // 3600))
                     # {rang} and {stunden}: placeholders from before 1.0.1, still in saved texts
-                    self.announce(c, str(r["text"]).replace("{name}", name).replace("{rank}", rank)
+                    self.announce(c, str(r["text"]).replace("{name}", twitch.without_bbcode(name, 40)).replace("{rank}", rank)
                                   .replace("{hours}", hours).replace("{rang}", rank).replace("{stunden}", hours))
             record["rank"] = level
 
@@ -1114,7 +1156,7 @@ class Bot(Bait):
             return
         levels = self.s["ranks"]["levels"]
         done = 0
-        self.rank_job = {"snapshot": "Anfang"}
+        self.rank_job = {"snapshot": tr_bot("Beginning")}
         try:
             info = (q.cmd("serverinfo") or [{}])[0]
             guest = str(info.get("virtualserver_default_server_group") or "")
@@ -1239,7 +1281,7 @@ class Bot(Bait):
         it.
         """
         nick = client.get("client_nickname", "")
-        template = str(self.s["rooms"].get("name") or "{name}s Raum")
+        template = str(self.s["rooms"].get("name") or tr_bot("{name}'s room"))
         if nick[-1:].lower() in ("s", "ß", "x", "z"):
             template = template.replace("{name}s", "{name}'")  # “Jonas' room” instead of “Jonas's room”
         title = template.replace("{name}", nick).strip()[:40] or nick[:40]  # TeamSpeak doesn't allow longer
@@ -1286,7 +1328,8 @@ class Bot(Bait):
             return None
         st = self.s["ranks"]["levels"][level]
         missing = max(0.0, minutes(st.get("hours")) * 3600 - seconds)
-        rest = f"{math.ceil(missing / 60)} Minuten" if missing < 3600 else f"{math.ceil(missing / 3600)} h"
+        rest = (tr_bot("{n} minutes", n=math.ceil(missing / 60)) if missing < 3600 else
+                f"{math.ceil(missing / 3600)} h")
         return (tr_bot("Your own channel starts at rank {name}{alternative}. You still need {remaining} online, then "
                        "you're in. See you soon! 🙂", name=st.get('name'), alternative=or_text, remaining=rest))
 
@@ -1343,7 +1386,7 @@ class Bot(Bait):
             try:
                 self.q.cmd("setclientchannelgroup", {"cgid": cgid, "cid": cid, "cldbid": cldbid})
             except QueryError as e:
-                log(tr_bot("Own rooms: Could not make {name} the {owner_group}: {error}", name=name, owner_group=OWNER_GROUP, error=e))
+                log(tr_bot("Own rooms: Could not make {name} the {owner_group}: {error}", name=name, owner_group=tr_bot(OWNER_GROUP), error=e))
         # Take the bot's “needed” permissions out again, otherwise the owner may change nothing. Plus the room gets the
         # icon of the button channel (e.g. the voice icon), otherwise it looks so empty in the tree. Only admins may
         # upload there, that's what the upload channel is for.
@@ -1377,14 +1420,14 @@ class Bot(Bait):
             present = {g["cgid"]: g.get("name", "") for g in q.cmd("channelgrouplist") if g.get("type") == "1"}
             cgid = str(r.get("owner_cgid") or "")
             if cgid not in present:
-                cgid = next((c for c, n in present.items() if n == OWNER_GROUP), "")
+                cgid = next((c for c, n in present.items() if n in all_translations(OWNER_GROUP)), "")
             if not cgid:
                 time.sleep(1)
-                answer = q.cmd("channelgroupadd", {"name": OWNER_GROUP, "type": 1})
-                cgid = new_groups_id(q, "channel", answer, OWNER_GROUP)
+                answer = q.cmd("channelgroupadd", {"name": tr_bot(OWNER_GROUP), "type": 1})
+                cgid = new_groups_id(q, "channel", answer, tr_bot(OWNER_GROUP))
                 if not cgid:
                     raise ValueError(tr_bot("the TS server returned no group ID ({response})", response=answer))
-                event(f"Channelgruppe „{OWNER_GROUP}“ angelegt.")
+                event(tr_bot("Channel group “{name}” created.", name=tr_bot(OWNER_GROUP)))
             r["owner_cgid"] = int(cgid)
             save_settings(self.s)
             time.sleep(1)
@@ -1409,7 +1452,7 @@ class Bot(Bait):
                         else:
                             g["permissions"].pop(values["permsid"], None)
         except QueryError as e:
-            log(tr_bot("Own rooms: Setting up the group “{owner_group}” failed: {error}", owner_group=OWNER_GROUP, error=e))
+            log(tr_bot("Own rooms: Setting up the group “{owner_group}” failed: {error}", owner_group=tr_bot(OWNER_GROUP), error=e))
         except (OSError, ValueError) as e:
             log(tr_bot("Own rooms: Group setup aborted ({error}).", error=e))
 
@@ -1427,7 +1470,7 @@ class Bot(Bait):
             # “channel” are the permissions of a channel itself (Channels page), otherwise those of a server or channel
             # group.
             kind, field = {"Server": ("servergroup", "sgid"), "Channel": ("channelgroup", "cgid"),
-                         "Kanal": ("channel", "cid")}[group["kind"]]
+                         "ChannelItself": ("channel", "cid")}[group["kind"]]
             old = group["permissions"].get(perm) or {}
             if isinstance(value, dict):  # password or maximum of a channel: not a permission, but channeledit
                 commands.append((group, perm, "channeledit", dict(value, cid=group["id"])))

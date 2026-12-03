@@ -15,19 +15,20 @@ import urllib.parse
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from ..common import DATA_FOLDER, event, log, save_settings
+from ..common import DATA_FOLDER, event, log, save_settings, VERSION
 from ..query import QueryError
 from ..helpers import find_channel, is_spacer
-from ..icons import ICONS
+from ..icons import ICONS, image_type
 from ..certificate import fingerprint_from_file, write, generate_cert
 from .accounts import (
     ACTION_PERMISSION, BLIND_HASH, redeem_one_time_code, one_time_code_open, FAILED_ATTEMPTS, password_hash, check_password,
+    address_key, reserve_attempt, attempt_succeeded, needs_new_hash, printable,
     looks_like_code, SESSION_HOURS, SESSIONS, LOCK
 )
 from .layout import (
     e, GROUPS_ICONS, icon, icon_for, in_menu, li, MENU, menu_group, MONTHS, dots_drawer, FONT_FILES, page, PAGES,
     PAGES_PATHS, SCRIPT, style_file, SVG_ICONS, ts_icon, time_of_day,
-    WEEKDAYS
+    WEEKDAYS, WEEKDAYS_SHORT
 )
 from .overview import OverviewPages
 from .channels import ChannelPages
@@ -37,6 +38,7 @@ from .settings import SettingsPages
 from .ranks import RanksPages
 from .group_wizard import GroupsWizard
 from .colors import ColorPages, logo
+from .changelog_page import ChangelogPages
 from .security import SecurityPages
 from .components import ComponentsPages
 from .features import FeaturesPages
@@ -65,8 +67,30 @@ OLD_ADDRESSES = {"/statistik": "/statistics", "/aktivitaet": "/activity", "/grup
                  "/einstellungen": "/settings"}
 
 
+DEADLINE = 120   # seconds for one whole request, icon uploads included
+
+
 class WebServer(ThreadingHTTPServer):
     daemon_threads = True
+    # At most this many requests at once, each its own thread. More connections are closed right away, so many slow
+    # or hanging connections can't use up memory and threads of the container.
+    slots = threading.BoundedSemaphore(64)
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
     # On Windows SO_REUSEADDR would silently let a second bot onto the same port, then the wrong one answers.
     allow_reuse_address = os.name != "nt"
 
@@ -75,7 +99,7 @@ class WebServer(ThreadingHTTPServer):
 
 
 class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesDrawer, OverviewPages, ChannelPages, GamesPages, GroupsPages, GroupsWizard, SettingsPages,
-               RanksPages, ColorPages, SecurityPages, ComponentsPages, BaseHTTPRequestHandler):
+               RanksPages, ColorPages, ChangelogPages, SecurityPages, ComponentsPages, BaseHTTPRequestHandler):
     bot = None
     https = False
     timeout = 30    # close slow or hanging connections after 30 seconds
@@ -84,8 +108,14 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
     def log_message(self, *args):
         pass  # don't write requests to the console
 
-    def version_string(self):
-        return "TS-Verwaltung"  # instead of “BaseHTTP/0.6 Python/3.x”: no version numbers for attackers
+    def send_response(self, code, message=None):
+        """
+        Like the standard, but without the “Server” header: it would name the software (“BaseHTTP/0.6 Python/3.x”).
+        Nothing on the page or in the headers says which bot runs here.
+        """
+        self.log_request(code)
+        self.send_response_only(code, message)
+        self.send_header("Date", self.date_time_string())
 
     def visitors_ip(self):
         """Address of the visitor. Via Cloudflare the real one, not Cloudflare's (many share those)."""
@@ -136,16 +166,14 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         The own password for sensitive changes (password, TS server, panels, resetting ranks). Failed attempts count per
         account as with signing in: after 10 within 15 minutes nothing works for 15 minutes, not even the right one.
         """
-        from .accounts import check_password
-        keyname = "konto:" + str(self.account.get("name", "")).lower()
+        # An own counter, not the one of the sign-in: otherwise anyone on the internet could lock out an admin who is
+        # signed in already, just by guessing wrong passwords for that name on the sign-in page.
+        keyname = "confirm:" + str(self.account.get("name", "")).lower()
         now = time.time()
-        with LOCK:
-            attempts = [t for t in FAILED_ATTEMPTS.get(keyname, []) if now - t < 900]
-            FAILED_ATTEMPTS[keyname] = attempts
-        if len(attempts) < 10 and check_password(password, self.account.get("hash")):
-            return True
-        with LOCK:
-            FAILED_ATTEMPTS.setdefault(keyname, []).append(now)
+        if reserve_attempt(FAILED_ATTEMPTS, {keyname: 10}, now) is None:
+            if check_password(password, self.account.get("hash")):
+                attempt_succeeded(FAILED_ATTEMPTS, [keyname], now, forget=[keyname])
+                return True
         log(tr_bot("Website: {name} entered a wrong password when confirming.", name=self.account.get("name")))
         time.sleep(1)
         return False
@@ -159,8 +187,9 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin")
-        if self.https:
-            # For a year the browser remembers: open this page only with https, never unencrypted again.
+        if self.https and self.bot is not None and self.bot.s["website"].get("hsts"):
+            # For a year the browser remembers: open this page only with https, never unencrypted again. Only when
+            # switched on: with the bot's own certificate the browser would then refuse “continue anyway”.
             self.send_header("Strict-Transport-Security", "max-age=31536000")
         # Scripts and styles only as own files (/script.js, /style.css), nothing in the HTML itself: if someone does
         # smuggle code into the page, the browser does not run it.
@@ -217,13 +246,50 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         Forms may only come from this page itself. Protects against a foreign website secretly pressing buttons in the
         browser of someone signed in.
         """
+        # Browsers say themselves where a request comes from: anything but the same origin is out (also another
+        # subdomain or another port of the same host).
+        fetch_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if fetch_site and fetch_site != "same-origin":
+            return False
         origin = self.headers.get("Origin") or self.headers.get("Referer") or ""
-        return bool(origin) and urllib.parse.urlsplit(origin).netloc == self.headers.get("Host", "")
+        host = (self.headers.get("Host") or "").strip()
+        if not origin or not host:
+            return False
+        try:
+            o = urllib.parse.urlsplit(origin)
+            h = urllib.parse.urlsplit("//" + host)
+            origin_port, host_port = o.port, h.port
+        except ValueError:
+            return False
+        if o.scheme not in ("http", "https") or (self.https and o.scheme != "https"):
+            return False
+        default = 443 if o.scheme == "https" else 80
+        return ((o.hostname or "") == (h.hostname or "") and o.hostname is not None
+                and (origin_port or default) == (host_port or default))
 
     # --- Requests ---
 
     def handle(self):
-        """If an unencrypted request comes in on the https port, the page redirects to https."""
+        """
+        If an unencrypted request comes in on the https port, the page redirects to https. A whole request may take at
+        most DEADLINE seconds: the timeout alone only counts the pause between two pieces, so someone sending one byte
+        every 29 seconds could otherwise keep a connection forever.
+        """
+        timer = threading.Timer(DEADLINE, self.cut_off)
+        timer.daemon = True
+        timer.start()
+        try:
+            self.handle_in_time()
+        finally:
+            timer.cancel()
+
+    def cut_off(self):
+        try:
+            socket.socket.shutdown(self.request, socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def handle_in_time(self):
         if self.https and isinstance(self.request, ssl.SSLSocket):
             try:
                 first = socket.socket.recv(self.request, 1, socket.MSG_PEEK)   # peek without TLS
@@ -284,7 +350,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             return self.redirect(target=OLD_ADDRESSES[path] + (rest if re.fullmatch(r"\?[\w=&%.-]{0,200}", rest) else ""))
         if path.startswith("/icon/") and path.endswith(".png") and path[6:-4] in ICONS:
             return self.answer(200, ICONS[path[6:-4]], [("Cache-Control", "max-age=86400")],
-                                typ="image/png")
+                                typ=image_type(ICONS[path[6:-4]]))
         if path.startswith("/icon/") and path.endswith(".svg") and path[6:-4] in SVG_ICONS:
             return self.answer(200, SVG_ICONS[path[6:-4]], [("Cache-Control", "max-age=86400")], typ="image/svg+xml")
         if path == "/style.css":
@@ -314,9 +380,14 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             return self.answer(403, tr("Not allowed."), typ="text/plain; charset=utf-8")
         if self.path == "/icons":
             return self.icons_upload()  # files, bigger than the other forms
-        # Only accept numbers from 0 to 20000: with -1 read() would otherwise read until the end of the connection.
-        length_val = self.headers.get("Content-Length") or "0"
-        length_val = min(int(length_val), 20000) if length_val.isdigit() else 0
+        # Only plain digits (“²” would pass isdigit) and at most 20000: a bigger form is refused, not cut off and saved
+        # by halves.
+        length_val = (self.headers.get("Content-Length") or "0").strip()
+        if not (length_val.isascii() and length_val.isdigit()):
+            return self.answer(400, tr("Not allowed."), typ="text/plain; charset=utf-8")
+        length_val = int(length_val)
+        if length_val > 20000:
+            return self.answer(413, tr("Too much data."), typ="text/plain; charset=utf-8")
         raw = urllib.parse.parse_qs(self.rfile.read(length_val).decode("utf-8", "replace"), keep_blank_values=True)
         form = {k: v[0] for k, v in raw.items()}
         if self.path == "/login":
@@ -324,7 +395,14 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         if self.path == "/forgot":
             return self.forgot(form)
         token, data = self.session()
+        # The light/dark switch in the head saves in the background (bg=1, script.js): it gets a short JSON answer
+        # instead of a page, so the page can tell when it was not saved (signed out, own password first).
+        # The same for the changelog: opening it marks it as read in the background.
+        background = form.get("bg") == "1" and (self.path == "/changelog" or (self.path == "/color" and form.get("op") == "theme"))
         if not token:
+            if background:
+                return self.answer(401, json.dumps({"ok": False, "text": tr("Not saved: you are signed out. Please sign in again.")}),
+                                   typ="application/json; charset=utf-8")
             return self.redirect()
         if self.path == "/logout":
             with LOCK:
@@ -332,6 +410,9 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             safe = "; Secure" if self.https else ""
             return self.redirect([("Set-Cookie", f"session=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/{safe}")])
         if self.account.get("new_password") and self.path not in ("/account", "/setup"):
+            if background:
+                return self.answer(403, json.dumps({"ok": False, "text": tr("Set your own password first.")}),
+                                   typ="application/json; charset=utf-8")
             return self.redirect()  # with the start password the only thing possible at first: set an own password
         if self.path == "/setup" and self.is_admin():
             data["notice"] = self.change_setup(form, raw, data)
@@ -375,38 +456,42 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         elif self.path == "/account":
             data["notice"] = self.change_password(form, data)
         elif self.path == "/color":
-            data["notice"] = self.change_color(form)
+            notice = self.change_color(form)
+            if background:
+                return self.answer(200, json.dumps({"ok": not notice, "text": notice}, ensure_ascii=False),
+                                   typ="application/json; charset=utf-8")
+            data["notice"] = notice
+        elif self.path == "/changelog":
+            self.changelog_seen()
+            if background:
+                return self.answer(200, json.dumps({"ok": True}), typ="application/json; charset=utf-8")
         self.redirect(target=self.back())
 
     def login(self, form):
         ip = self.visitors_ip()
         name = form.get("name", "").strip()[:32]
-        # Failed attempts count per address and per account name, so distributed guessing is slowed down too.
-        keyname = (ip, "konto:" + name.lower())
+        # Failed attempts count per address and per account name, so distributed guessing is slowed down too. Counted
+        # before the password check, in one step: parallel requests can't all see “0 attempts”.
+        address, account_key = address_key(ip), "account:" + name.lower()
         now = time.time()
-        with LOCK:
-            if len(FAILED_ATTEMPTS) > 2000:
-                for old in [k for k, v in FAILED_ATTEMPTS.items() if not v or now - v[-1] > 900]:
-                    del FAILED_ATTEMPTS[old]
-            attempts = {k: [t for t in FAILED_ATTEMPTS.get(k, []) if now - t < 900] for k in keyname}
-            FAILED_ATTEMPTS.update(attempts)
-        if len(attempts[ip]) >= 5 or len(attempts[keyname[1]]) >= 10:
+        if reserve_attempt(FAILED_ATTEMPTS, {address: 5, account_key: 10}, now) is not None:
             return self.answer(429, self.login_page(tr("Too many failed attempts. Please try again in 15 minutes."), name))
         account = self.check_login(name, form.get("password", ""))
-        if account is None:
+        if account is not None:
+            attempt_succeeded(FAILED_ATTEMPTS, [address, account_key], now, forget=[account_key])
+        else:
             with LOCK:
-                for k in keyname:
-                    FAILED_ATTEMPTS.setdefault(k, []).append(now)
-                ip_close, account_close = len(FAILED_ATTEMPTS[ip]) == 5, len(FAILED_ATTEMPTS[keyname[1]]) == 10
+                ip_close = len(FAILED_ATTEMPTS.get(address, [])) == 5
+                account_close = len(FAILED_ATTEMPTS.get(account_key, [])) == 10
             # Failed attempts go to the console, so you notice when someone guesses passwords. The name comes from the
             # visitor: no control characters, otherwise they could fake lines in the console. After the lock nothing
             # more is added, so the console stays readable even with many attempts.
-            clean = re.sub(r"[\x00-\x1f\x7f-\x9f]", "", name) or "(leer)"
+            clean = printable(name, tr_bot("(empty)"))
             log(tr_bot("Website: Sign-in as “{name}” from {ip} failed.", name=clean, ip=ip))
             if ip_close or account_close:
                 # Also under Activity, which all accounts see. So the address only in the console.
-                who = f"Adresse {ip}" if ip_close else f"Konto „{clean}“"
-                log(tr_bot("Website: {who} locked for 15 minutes.", who=who))
+                log(tr_bot("Website: address {ip} locked for 15 minutes.", ip=address) if ip_close else
+                    tr_bot("Website: account “{name}” locked for 15 minutes.", name=clean))
                 event(tr_bot("Website: Too many wrong passwords when signing in as “{account}”, locked for 15 "
                                 "minutes.", account=clean), console=False)
             time.sleep(1)
@@ -427,14 +512,14 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         w = self.bot.s["website"]
         # One-time code from the console: first sign-in or forgotten password. Only input that looks like a code counts
         # as an attempt, otherwise a mistyped password would use up the code.
-        if looks_like_code(password) and one_time_code_open():
+        if looks_like_code(password) and one_time_code_open(name):
             ok, record = redeem_one_time_code(name, password)
             if ok:
                 first_start = record.get("purpose") == "first_start"
                 with LOCK:
                     account = self.find_account(record["name"])
                     if account is None and first_start:
-                        account = {"name": record["name"], "permissions": [], "snapshot": 0, "admin": True}
+                        account = {"name": record["name"], "permissions": [], "snapshot": 0, "admin": True, "seen_version": VERSION}
                         self.accounts().append(account)
                     if account is not None:
                         # A new snapshot signs out all other devices. A random hash until the own password is set.
@@ -454,7 +539,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             with LOCK:
                 account = self.find_account(admin_name)
                 if account is None:
-                    account = {"name": admin_name, "permissions": [], "snapshot": 0}
+                    account = {"name": admin_name, "permissions": [], "snapshot": 0, "seen_version": VERSION}
                     self.accounts().append(account)
                 # The start password was in the console: set an own one right after signing in (setup).
                 account.update(admin=True, hash=password_hash(password), snapshot=account.get("snapshot", 0) + 1,
@@ -466,6 +551,14 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         with LOCK:
             account = self.find_account(name)
         if account and check_password(password, account.get("hash")):
+            if needs_new_hash(account.get("hash")):
+                # Made by an older version with fewer rounds: now that the password is known, store it the new way.
+                with LOCK:
+                    account["hash"] = password_hash(password)
+                    try:
+                        save_settings(self.bot.s)
+                    except OSError:
+                        pass   # stays the old way until the next sign-in
             return account
         if not account:
             check_password(password, BLIND_HASH)
@@ -489,15 +582,17 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         q = self.bot.q
         if q is None:
             return tr("Not connected to the TS server.")
-        name = form.get("name", "")
         message = form.get("text", "").strip()
         ids = {k: form.get(k, "") for k in ("clid", "cid", "sgid", "cldbid")}
+        # The nickname as the TS server knows it, not the one from the form: that one could be anything and would end
+        # up in Activity and in the member list.
+        name = self.real_name(ids)
         group = self.bot.groups.get(ids["sgid"], ids["sgid"])
         snapshot = self.bot.snapshot or {}
         try:
             if op == "move" and ids["clid"].isdigit() and ids["cid"].isdigit():
                 q.cmd("clientmove", {"clid": ids["clid"], "cid": ids["cid"]})
-                text = f"{name} verschoben."
+                text = tr("{name} moved.", name=name)
                 # Show correctly right away, not only after the bot's next cycle.
                 for c in snapshot.get("clients", []):
                     if c["clid"] == ids["clid"]:
@@ -535,7 +630,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
                 return tr("Please type a message first.")
             elif op == "poke" and ids["clid"].isdigit():
                 q.cmd("clientpoke", {"clid": ids["clid"], "msg": message[:100]})  # TeamSpeak only allows 100 characters here
-                text = f"{name} angestupst."
+                text = tr("{name} poked.", name=name)
             elif op == "message" and ids["clid"].isdigit():
                 q.cmd("sendtextmessage", {"targetmode": 1, "target": ids["clid"], "msg": message[:1000]})
                 text = tr("Message sent to {name}.", name=name)
@@ -551,6 +646,20 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             return tr("TS server not reachable: {error}", error=err)
         event(tr_bot("Website ({name}): {content}", name=who, content=text))
         return text
+
+    def real_name(self, ids):
+        """Nickname for clid or cldbid from the last list of the TS server, otherwise “#ID”."""
+        clients = (self.bot.snapshot or {}).get("clients", [])
+        for c in clients:
+            if (ids.get("clid") and str(c.get("clid")) == ids["clid"]) or \
+                    (ids.get("cldbid") and str(c.get("client_database_id")) == ids["cldbid"]):
+                return str(c.get("client_nickname") or "")
+        if ids.get("cldbid"):
+            for items in ((self.bot.groups_state or {}).get("members") or {}).values():
+                for m in items:
+                    if str(m.get("cldbid")) == ids["cldbid"] and m.get("client_nickname"):
+                        return str(m["client_nickname"])
+        return "#" + str(ids.get("cldbid") or ids.get("clid") or "?")[:12]
 
     # --- Pages ---
 
@@ -609,7 +718,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             left = "".join(f"<a class='nav{' on' if p == path else ''}' href='{p}'{' aria-current=page' if p == path else ''}>"
                             f"{li(i)}<span>{tr(text)}</span></a>" for p, i, text, *_ in items)
             marke = "<span class=badge>Admin</span>" if admin_only else ""
-            groups.append(f"<details class='grp{' hat-aktiv' if active else ''}' data-grp='{e(group)}' open>"
+            groups.append(f"<details class='grp{' has-active' if active else ''}' data-grp='{e(group)}' open>"
                            f"<summary>{li(ic)}<span>{tr(group)}</span>{marke}{li('right', 'chev')}</summary>"
                            f"<div class=kids>{left}</div></details>")
         if data:
@@ -624,7 +733,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         return (f"<aside class=side id=side_drawer><a class=brand href=/>{icon(logo(self.color()))}<b>{tr('TS Admin')}</b></a>"
                 f"<div class=srv><span class=sq>{e(letter)}</span><div><b>{e(servername)}</b><small>{status}</small></div></div>"
                 f"<nav aria-label='{tr('Menu')}'>{''.join(groups)}</nav>"
-                f"<div class=side-end>"
+                f"<div class=side-end>{self.version_line()}"
                 f"<div class='me{' on' if path == '/account' else ''}'><a href=/account><span class='av white'>{e(me)}</span>"
                 f"<span><b>{e(name)}</b><small>{tr('My account')} · {'Admin' if admin else tr('Friend')}</small></span></a>"
                 f"<form method=post action=/logout><button class=ibtn title='{tr('Sign out')}' aria-label='{tr('Sign out')}'>{li('out')}"
@@ -656,20 +765,26 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             else:
                 content = parts[path](data)
         now = time.localtime()
-        date = tr("{day}, {month} {date}", day=tr(WEEKDAYS[now.tm_wday])[:2], date=now.tm_mday,
+        date = tr("{day}, {month} {date}", day=tr(WEEKDAYS_SHORT[now.tm_wday]), date=now.tm_mday,
                    month=tr(MONTHS[now.tm_mon - 1]))
         live = (f"<span class=live><span class='dot good'></span>{tr('connected')}</span>" if data else
                 f"<span class='live bad'><span class='dot bad'></span>{tr('not connected')}</span>")
-        head = (f"<header class=head><label for=menu class='ibtn mobile' aria-label='{tr('Open menu')}'>{li('menu')}</label>"
+        # Phone menu: the button works with script.js; without script (@media (scripting:none)) the link opens the
+        # side panel through #side_drawer (:target) instead.
+        head = (f"<header class=head><button type=button class='ibtn mobile' data-menu aria-controls=side_drawer aria-expanded=false "
+                f"aria-label='{tr('Open menu')}'>{li('menu')}</button>"
+                f"<a class='ibtn mobile menu-link' href=#side_drawer aria-label='{tr('Open menu')}'>{li('menu')}</a>"
                 f"<div class=title><span class=crumb>{e(group)}</span><h1>{e(title)}</h1></div>"
-                f"<div class=meta><span>{date}</span>{live}</div></header>")
+                f"<div class=meta><span>{date}</span>{live}{'' if setup else self.theme_switch()}</div></header>")
         toast = f"<div class=toast role=status>{e(notice)}</div>" if notice else ""
-        # On the phone the checkbox “menu” opens the side panel, without any script.
+        # On the phone the menu button opens the side panel (script.js), the dark layer behind it closes it again
+        # (without script as a link that leaves #side_drawer).
         return page(f"{title} · {tr('TS Admin')}",
-                     f"<input type=checkbox id=menu class=menu-on aria-hidden=true tabindex=-1>"
-                     f"<div class=app>{self.side_drawer(path, data)}<label for=menu class=menu-close aria-hidden=true></label>"
-                     f"<main>{self.connection_hint()}{self.update_band()}{head}{content}</main></div>{toast}", SCRIPT,
-                     color=self.color())
+                     f"<div class=app>{self.side_drawer(path, data)}<a class=menu-close href=# data-menu-close aria-hidden=true "
+                     f"tabindex=-1></a>"
+                     f"<main>{self.connection_hint()}{self.update_band()}{head}{content}</main></div>{toast}{self.changelog_dialog()}",
+                     SCRIPT,
+                     color=self.color(), theme=self.theme())
 
     def connection_hint(self):
         """After one minute without TS server a band at the top: maybe the internal address changed."""
@@ -743,7 +858,59 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         return self.rank_icons().get(sgid) or ts_icon(icon_id) or icon_for(name, GROUPS_ICONS, "guest")
 
 
-def https_kontext():
+# Names of the website certificate up to 1.0.1. Newer ones carry the address of the website instead of a name, so
+# nothing in the browser shows which software runs here.
+OLD_CERT_NAMES = ("TS Verwaltung", "TS6Hambot")
+
+
+def own_cert_file(path):
+    """File with the fingerprint of the certificate the bot made itself (next to web_cert.pem)."""
+    return os.path.splitext(path)[0] + ".own"
+
+
+def cert_is_own(path, info):
+    """Made by the bot: fingerprint remembered when creating it, or self-signed with a name of older versions."""
+    try:
+        with open(own_cert_file(path), encoding="ascii") as f:
+            if f.read().strip() == fingerprint_from_file(path):
+                return True
+    except (OSError, ValueError, IndexError):
+        pass
+    subject = dict(x[0] for x in info.get("subject", ()))
+    return info.get("subject") == info.get("issuer") and subject.get("commonName") in OLD_CERT_NAMES
+
+
+def cert_needs_renewal(path):
+    """
+    True for the bot's own website certificate if it runs out within 30 days or has no subjectAltName (made by versions
+    before 1.0.2, 10 years without SAN). A certificate the admin put there is never touched.
+    """
+    try:
+        info = ssl._ssl._test_decode_cert(path)
+    except (AttributeError, OSError, ValueError, ssl.SSLError):
+        return False
+    if not cert_is_own(path, info):
+        return False
+    try:
+        left = ssl.cert_time_to_seconds(info["notAfter"]) - time.time()
+    except (KeyError, ValueError):
+        return True
+    return left < 30 * 86400 or not info.get("subjectAltName")
+
+
+def cert_names(settings):
+    """
+    Names and addresses for the website certificate: the entered address first (it also becomes the certificate's
+    name), then localhost and this computer's IP.
+    """
+    from ..query import own_ip
+    address = str((settings or {}).get("website", {}).get("address") or os.environ.get("HAMBOT_ADDRESS") or "").strip()
+    host = urllib.parse.urlsplit(address if "//" in address else "//" + address).hostname if address else ""
+    names = [host or "", "localhost", "127.0.0.1", "::1", own_ip() or ""]
+    return [n for n in dict.fromkeys(names) if n]
+
+
+def https_kontext(settings=None):
     """
     Own certificate for https. At the first start the bot creates it itself (hambot/certificate.py, without openssl) and
     puts it in the data folder. It is self-signed: the browser warns once at the first visit, it is encrypted anyway.
@@ -752,11 +919,16 @@ def https_kontext():
     cert = os.path.join(DATA_FOLDER, "web_cert.pem")
     keyname = os.path.join(DATA_FOLDER, "web_key.pem")
     try:
-        if not (os.path.exists(cert) and os.path.exists(keyname)):
-            text_cert, text_key, _ = generate_cert()
+        renew = os.path.exists(cert) and cert_needs_renewal(cert)
+        if renew or not (os.path.exists(cert) and os.path.exists(keyname)):
+            names = cert_names(settings)
+            # Named after the address of the website (otherwise localhost), not after the bot.
+            text_cert, text_key, own = generate_cert(name=names[0], alt_names=names)
             write(keyname, text_key, secret=True)
             write(cert, text_cert)
-            log(tr_bot("Certificate for https created (web_cert.pem and web_key.pem)."))
+            write(own_cert_file(cert), own + "\n")
+            log(tr_bot("Certificate for https renewed: the browser asks once more, compare the new fingerprint.")
+                if renew else tr_bot("Certificate for https created (web_cert.pem and web_key.pem)."))
         kontext = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         kontext.minimum_version = ssl.TLSVersion.TLSv1_2
         kontext.load_cert_chain(cert, keyname)
@@ -781,7 +953,7 @@ def start_website(bot, settings):
     port = web_port(settings)
     Website.bot = bot
     if settings["website"].get("https"):
-        kontext, fingerprint = https_kontext()
+        kontext, fingerprint = https_kontext(settings)
         if kontext is None:
             # No website without https: passwords and the API key must never travel unencrypted through the network.
             return {"port": port, "https": True, "fingerprint": "",

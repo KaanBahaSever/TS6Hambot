@@ -34,12 +34,30 @@ def read_varint(f):
     raise ValueError(tr_bot("invalid answer"))
 
 
+# The status answer of a Minecraft server is a few KB (player list, icon). More is broken or meant to hurt: a server
+# could announce 2 GB and the bot would try to keep them in memory.
+MINECRAFT_MAX = 256 * 1024
+
+
+def split_address(address, default_port=None):
+    """“host:port” → (host, port). Raises ValueError for a missing host or a port outside 1–65535."""
+    address = str(address or "").strip()
+    host, _, port = address.rpartition(":")
+    if ":" not in address:
+        host, port = address, default_port
+    host = host.strip("[]")
+    try:
+        port = int(port)
+    except (TypeError, ValueError):
+        raise ValueError(tr_bot("invalid address")) from None
+    if not host or not 1 <= port <= 65535:
+        raise ValueError(tr_bot("invalid address"))
+    return host, port
+
+
 def minecraft_status(address):
-    """Returns (online, max), or raises OSError/ValueError if the server does not answer."""
-    host, _, port = address.strip().rpartition(":")
-    if not host:
-        host, port = port, "25565"
-    port = int(port)
+    """Returns (online, max), or raises OSError/ValueError if the server does not answer properly."""
+    host, port = split_address(address, 25565)
     name = host.encode()
     data = varint(0) + varint(-1) + varint(len(name)) + name + port.to_bytes(2, "big") + varint(1)
     with socket.create_connection((host, port), timeout=5) as s:
@@ -48,9 +66,18 @@ def minecraft_status(address):
         f = s.makefile("rb")
         read_varint(f)  # length of the packet
         read_varint(f)  # packet ID
-        text = f.read(read_varint(f))
-    players = json.loads(text.decode("utf-8")).get("players") or {}
-    return int(players.get("online", 0)), int(players.get("max", 0))
+        length = read_varint(f)
+        if not 0 < length <= MINECRAFT_MAX:
+            raise ValueError(tr_bot("invalid answer"))
+        text = f.read(length)
+        if len(text) != length:
+            raise OSError(tr_bot("Connection closed"))
+    try:
+        answer = json.loads(text.decode("utf-8"))
+        players = answer.get("players") or {}
+        return int(players.get("online", 0)), int(players.get("max", 0))
+    except (AttributeError, TypeError, OverflowError, UnicodeDecodeError) as err:
+        raise ValueError(tr_bot("invalid answer")) from err
 
 
 # ---------------------------------------------------------------------------------------------
@@ -61,29 +88,46 @@ A2S_INFO = b"\xFF\xFF\xFF\xFFTSource Engine Query\x00"
 
 
 def steam_status(address):
-    """Returns (online, max), or raises OSError/ValueError if the server does not answer."""
-    host, _, port = address.strip().rpartition(":")
+    """Returns (online, max), or raises OSError/ValueError if the server does not answer properly."""
+    host, port = split_address(address)
+    target = (socket.gethostbyname(host), port)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.settimeout(3)
-        s.sendto(A2S_INFO, (host, int(port)))
-        data = s.recv(4096)
-        if data[4:5] == b"A":  # The server wants the request once more with its challenge value
-            s.sendto(A2S_INFO + data[5:9], (host, int(port)))
-            data = s.recv(4096)
+        s.sendto(A2S_INFO, target)
+        data = _answer_from(s, target)
+        if data[4:5] == b"A" and len(data) >= 9:  # The server wants the request once more with its challenge value
+            s.sendto(A2S_INFO + data[5:9], target)
+            data = _answer_from(s, target)
     if data[4:5] != b"I":
-        raise ValueError("keine A2S-Antwort")
-    pos = 6  # 4 byte header, "I", protocol version
-    for _ in range(4):  # name, map, folder, game
-        pos = data.index(b"\x00", pos) + 1
-    pos += 2  # Steam app ID
-    return data[pos], data[pos + 1]
+        raise ValueError(tr_bot("no A2S answer"))
+    try:
+        pos = 6  # 4 byte header, "I", protocol version
+        for _ in range(4):  # name, map, folder, game
+            pos = data.index(b"\x00", pos) + 1
+        pos += 2  # Steam app ID
+        if pos + 2 > len(data):
+            raise ValueError(tr_bot("invalid answer"))
+        return data[pos], data[pos + 1]
+    except IndexError as err:
+        raise ValueError(tr_bot("invalid answer")) from err
+
+
+def _answer_from(s, target):
+    """Next UDP answer from exactly this server. Packets from other addresses are ignored (could be forged)."""
+    end = time.time() + 3
+    while time.time() < end:
+        data, sender = s.recvfrom(4096)
+        if sender[:2] == target:
+            return data
+    raise socket.timeout(tr_bot("no A2S answer"))
 
 
 def scan_steam(port):
     """Sends an A2S request to all addresses in the internal network and returns the first one that answers."""
+    candidates = list(internal_net())
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.settimeout(0.3)
-        for candidate in internal_net():
+        for candidate in candidates:
             try:
                 s.sendto(A2S_INFO, (candidate, port))
             except OSError:
@@ -94,7 +138,7 @@ def scan_steam(port):
                 data, addr = s.recvfrom(4096)
             except OSError:  # timeout or "unreachable" from another address
                 continue
-            if data[4:5] in (b"I", b"A"):
+            if data[4:5] in (b"I", b"A") and addr[0] in candidates:   # only answers from the asked addresses
                 return addr[0]
     return None
 
@@ -144,7 +188,10 @@ def send_request(url, key, method="GET", data=None, size=1_000_000):
                  "Content-Type": "application/json", "User-Agent": "ts6-manage-bot"})
     with OPENER.open(req, timeout=15) as resp:
         body = resp.read(size)
-    return json.loads(body) if body.strip() else {}
+    answer = json.loads(body) if body.strip() else {}
+    if not isinstance(answer, dict):   # all panel and script answers are JSON objects; anything else is broken
+        raise ValueError(tr_bot("unknown answer from the panel: {data}", data=str(answer)[:200]))
+    return answer
 
 
 def address_ok(text):
@@ -202,7 +249,9 @@ class Panel:
                 items.append({"id": sid, "name": re.sub(r"[\x00-\x1f]", "", str(a.get("name") or sid))[:60],
                               "ip": ip if address_ok(ip) else "",
                               "port": port if isinstance(port, int) and 0 < port < 65536 else 0})
-            pages = ((data.get("meta") or {}).get("pagination") or {}).get("total_pages") or 1
+            meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+            pagination = meta.get("pagination") if isinstance(meta.get("pagination"), dict) else {}
+            pages = pagination.get("total_pages") or 1
             if not isinstance(pages, int) or page >= pages:
                 break
             page += 1

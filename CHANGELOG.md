@@ -1,0 +1,59 @@
+# Changelog
+
+What changed in each version, newest first. The dashboard shows these entries too: click the version number at the
+bottom of the menu.
+
+## 1.1.0 (Beta) · 2026-12-03
+
+### New
+- Light mode: under My account → Appearance choose System, Light or Dark, per account.
+- Sun/moon button at the top right of every page: switches between light and dark with one click.
+- Version number at the bottom of the menu, with a “New” chip after an update and this changelog.
+
+### Improved
+- Phone menu: a real button for screen readers, Esc closes it, it also works without JavaScript.
+- Quick pick buttons wrap on small screens, wide tables scroll inside their card.
+- “Online today” chart: room for the “now” label and a cleaner axis.
+- Side panels lie above a dark layer on medium-wide screens instead of squeezing the cards.
+- The + between ranks stays visible on touch screens.
+- Number fields with arrows accept 0.5 and 0,5, whole-number fields stay whole.
+- One broken game server no longer stops the status of all others.
+- The rest of the German texts in the code can now be translated.
+
+### Security
+- Passwords: 12 to 256 characters, easy-to-guess ones are refused, stored with PBKDF2 (600,000 rounds). Older
+  passwords are renewed at the next sign-in.
+- Failed sign-ins are limited per address and per account; one-time codes are salted and work only once.
+- Deleting an account or changing a password signs it out everywhere. Start passwords must be changed first.
+- Friend accounts can’t assign server groups that can change the server.
+- Forms only count from the dashboard itself (Origin and Sec-Fetch-Site checked); oversized forms are refused.
+- manage.json and data.json are saved safely in one step, so a crash can’t leave half a file.
+- Saved API keys only stay with the same server address.
+- Game servers: the search in the internal network only runs when it is switched on for that server.
+- Unencrypted Web Query connections only go into the own network.
+- Trap: a nickname can’t blame someone else any more, a music-bot-like nickname no longer escapes it, groups created
+  later are protected, and switching it off takes back the assign power.
+- Answers of the TS server, Twitch, GitHub and game servers are size-limited and checked.
+- No Server header and no details for visitors on errors. HSTS only when switched on.
+- Pterodactyl egg: automatic updates off by default, safer update script.
+
+### Thanks
+- To [Kaan Baha Sever](https://github.com/KaanBahaSever), maker of the music bot
+  [Panda](https://github.com/KaanBahaSever/panda), for the security and UI review most of this version is based on.
+
+## 1.0.1 (Beta) · 2026-11-30
+
+### Improved
+- Code, settings and data use English names now; German is a translation (languages/de.json). Older settings are
+  renamed automatically at the start, after a backup.
+- README with screenshots and a demo of the dashboard on GitHub Pages.
+- English dashboard texts throughout, German leftovers translated.
+
+### Fixed
+- Fonts, links that open side panels without JavaScript and a few texts that stayed German.
+
+## 1.0.0 (Beta) · 2026-11-29
+
+### New
+- First public version: dashboard with overview, statistics, activity, channels, groups, game servers, music bot,
+  features (AFK, welcome, own rooms), ranks, Twitch, trap and accounts for friends.

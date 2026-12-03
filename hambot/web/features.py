@@ -40,7 +40,7 @@ class FeaturesPages:
         button = (f"<a class=btn href='{link}'>{tr('Open')}{li('right')}</a>" if link else
                  drawer_link("/features", sid, tr("Settings")))
         toggle = self.toggle_form(part, title, on) if not link else ""
-        return (f"<article class='panel fkarte{' an' if on else ''}' data-drawer-card='{sid or ''}'>"
+        return (f"<article class='panel fkarte{' on' if on else ''}' data-drawer-card='{sid or ''}'>"
                 f"<div class=fk-head><span class=fico>{li(ic)}</span><b>{title}</b>{toggle}</div><p>{text}</p>"
                 f"<div class=fk-footer>{pill(tr('On'), 'ok') if on else pill(tr('Off'))}<span class=fk-state>{snapshot}</span>{button}</div></article>")
 
@@ -57,7 +57,8 @@ class FeaturesPages:
                 tr("after {n} min silent", n=f"{minutes(a.get('minutes')):g}") if minutes(a.get("minutes")) else "",
                 tr("away after {n} min", n=f"{minutes(a.get('away_minutes')):g}") if minutes(a.get("away_minutes")) else "") if x)
         text = str(b.get("text") or "").strip()
-        greeting_state = f"„{e(text[:28])}{'…' if len(text) > 28 else ''}“" if text else tr("no text yet")
+        greeting_state = (tr("“{text}”", text=e(text[:28]) + ('…' if len(text) > 28 else '')) if text else
+                          tr("no text yet"))
         rooms_open = len(self.bot.data["rooms"])
         cards = [
             self.fkarte("afk", "moon", tr("AFK mover"), a.get("active"),
@@ -70,7 +71,7 @@ class FeaturesPages:
             self.fkarte("new_channels", "folder", tr("New channels"), nc.get("active"),
                         tr("Sets up new channels once the way you want."),
                         tr("Join: {join} · Upload: {upload}", join=tr("admins only") if nc.get("join") == "admins" else tr("everyone"),
-                           upload=tr("everyone") if nc.get("upload") == "alle" else tr("admins only")), "sl-new"),
+                           upload=tr("everyone") if nc.get("upload") in ("everyone", "alle") else tr("admins only")), "sl-new"),
             self.fkarte("music_bot", "music", tr("Music bot rules"), m.get("active"),
                         tr("Brings it back when it is alone or plays nothing."),
                         tr("Home: {place}", place=e(m.get("home_channel") or tr("not chosen yet"))), link="/music-bot"),
@@ -121,10 +122,10 @@ class FeaturesPages:
         example = str(b.get("text") or "").replace("{name}", "Lea").replace("{online}", "7")
         content = ("<div class=entries>"
                   + nested(tr("Text"), tr("Sent as a private message as soon as someone joins the server."),
-                          f"<textarea name=text maxlength=1000 data-preview=greeting-preview>{e(b.get('text') or '')}</textarea>"
+                          f"<textarea id=welcome-text name=text maxlength=1000 data-preview=greeting-preview>{e(b.get('text') or '')}</textarea>"
                           f"<div class=insert-row><span class=dim>{tr('Insert:')}</span>"
-                          "<button type=button class=insert data-insert='{name}'>{name}</button>"
-                          "<button type=button class=insert data-insert='{online}'>{online}</button></div>"
+                          "<button type=button class=insert data-insert='{name}' data-target=welcome-text>{name}</button>"
+                          "<button type=button class=insert data-insert='{online}' data-target=welcome-text>{online}</button></div>"
                           f"<div class=chat><span class=dim>{tr('This is how it looks in the chat')}</span><div class=z><b>Bot:</b> "
                           f"<span id=greeting-preview data-name=Lea data-online=7>{e(example)}</span></div></div>")
                   + "</div>")
@@ -165,7 +166,7 @@ class FeaturesPages:
                           f"<input type=text name=name maxlength=40 value='{e(rm.get('name') or '')}'>")
                   + entry(tr("Delete when empty for"), tr("Minutes, at least 1."),
                           stepper("empty_minutes", minutes(rm.get("empty_minutes")), tr("Minutes until deletion"), "1"))
-                  + nested(tr("The owner may do this in their room"), tr("They get the channel group “{name}” there.", name=OWNER_GROUP), owner)
+                  + nested(tr("The owner may do this in their room"), tr("They get the channel group “{name}” there.", name=tr(OWNER_GROUP)), owner)
                   + nested(tr("Who may create a room"), tr("Nothing picked and no rank means: everyone."),
                           chips("allowed_groups", groups, rm.get("allowed_groups")))
                   + entry(tr("Or from rank"), tr("Applies to this and all higher ranks."), dd("min_rank", rank_opt, min_rank, tr("From rank")))
@@ -236,7 +237,7 @@ class FeaturesPages:
         rules.append((bool(afk.get("music_bot_exempt") or not afk.get("active")), tr("The AFK mover always leaves it alone")))
         song = str(m.get("song_channel_id") or "0")
         rules.append((song != "0", tr("A channel shows the current song")))
-        lines = "".join(f"<div class=entry><span class='rule{' an' if ok else ''}'>{li('tick' if ok else 'x')}</span>"
+        lines = "".join(f"<div class=entry><span class='rule{' on' if ok else ''}'>{li('tick' if ok else 'x')}</span>"
                          f"<div class=txt>{t}</div></div>" for ok, t in rules)
         admin = self.is_admin() and d
         head_switch = self.toggle_form("music_bot", tr("Music bot rules"), on) if admin else (pill(tr("on"), "ok") if on else pill(tr("off")))
@@ -253,7 +254,7 @@ class FeaturesPages:
         paths = self.paths(channels)
         options, current = self.channel_options(channels, m.get("home_channel"))
         song = str(m.get("song_channel_id") or "0")
-        song_opt = [("0", "Keiner")] + [(c, p) for c, p in paths.items()]
+        song_opt = [("0", tr("None"))] + [(c, p) for c, p in paths.items()]
         content = ("<div class=entries>"
                   + nested(tr("Name of the music bot"), tr("Part of the name is enough."),
                           f"<input type=text name=name maxlength=100 value='{e(m.get('name') or '')}'>")

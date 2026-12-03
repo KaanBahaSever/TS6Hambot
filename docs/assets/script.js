@@ -9,37 +9,12 @@ if(f.tagName=='SELECT'){var d=0;[].forEach.call(f.options,function(o,i){if(o.def
 return f.value!==f.defaultValue}
 // Reload, but not while a menu or a setting is open or someone is typing. Loading cards (data-reload) ask more often,
 // the side panel (details.grp) does not count as an open menu, an open dialog (wizard) does.
-function calm(){return !document.querySelector('details[open]:not(.grp),select:focus,input:focus,textarea:focus,.dialog,.question,dialog[open],.dd-k.opened,.tray:not([hidden])')&&
-![].some.call(document.querySelectorAll('input:not(.menu-on),select,textarea'),changed)}
+function calm(){return !document.querySelector('details[open]:not(.grp),select:focus,input:focus,textarea:focus,.dialog,.question,dialog[open],.dd-k.opened,.tray:not([hidden]),.menu-open')&&
+![].some.call(document.querySelectorAll('input,select,textarea'),changed)}
 setInterval(function(){if(calm())location.reload()},30000);
 (function(){var l=document.querySelector('[data-reload]');if(!l)return;
 setInterval(function(){if(calm())location.reload()},Math.max(2,+l.dataset.reload||3)*1000)})();
 document.addEventListener('click',function(ev){document.querySelectorAll('details.menu[open],details.dropdown[open]').forEach(function(d){if(!d.contains(ev.target))d.removeAttribute('open')})});
-document.querySelectorAll('.permissions-line[data-others]').forEach(function(z){
-var others=JSON.parse(z.dataset.others),boxes=[].slice.call(z.querySelectorAll('input'));
-function part(a,b){return a.every(function(x){return b.indexOf(x)>=0})}
-function in_gone(s){for(var i=0;i<others.length;i++){var o=others[i][1];if(!part(s,o)&&!part(o,s))return others[i][0]}return null}
-function check(){var s=boxes.filter(function(b){return b.checked}).map(function(b){return b.value});
-boxes.forEach(function(b){var t=b.checked?s.filter(function(v){return v!==b.value}):s.concat([b.value]),w=in_gone(t);
-b.parentNode.classList.toggle('locked',!!w);
-b.parentNode.title=w?TR('Doesn\'t work together with “{name}”: TeamSpeak works with levels. Change it there first or set other ticks.',{name:w}):''})}
-boxes.forEach(function(b){b.addEventListener('click',function(ev){if(b.parentNode.classList.contains('locked'))ev.preventDefault()});
-b.addEventListener('change',check)});check()});
-document.querySelectorAll('.ladder[data-amounts]').forEach(function(z){
-var amounts=JSON.parse(z.dataset.amounts),boxes=[].slice.call(z.querySelectorAll('input:not([disabled])'));
-function amount(b,on){return on?amounts[b.value].concat(['*']):amounts[b.value]}
-function part(a,b){return a.every(function(x){return b.indexOf(x)>=0})}
-function check(){boxes.forEach(function(b){var s=amount(b,!b.checked),w=null;
-boxes.forEach(function(o){var t=amount(o,o.checked);if(o!==b&&!w&&!part(s,t)&&!part(t,s))w=o.dataset.name});
-b.parentNode.classList.toggle('locked',!!w);
-b.parentNode.title=w?TR('Doesn\'t work together with “{name}”: TeamSpeak works with levels. Of two groups one has to be allowed everywhere the other one is.',{name:w}):''})}
-boxes.forEach(function(b){b.addEventListener('click',function(ev){if(b.parentNode.classList.contains('locked'))ev.preventDefault()});
-b.addEventListener('change',check)});z.check=check;check()});
-document.querySelectorAll('[data-template]').forEach(function(k){k.addEventListener('click',function(){
-var v=JSON.parse(k.dataset.template),f=k.closest('form'),s=f.querySelector('input[name=silent]');
-f.querySelectorAll('.ladder').forEach(function(z){var w=v[z.dataset.key];
-z.querySelectorAll('input:not([disabled])').forEach(function(b){b.checked=w=='everyone'||w=='without_guest'&&!b.dataset.guest});z.check()});
-if(s)s.checked=!!v.silent})});
 // Switching group or channel without saving: the page saves the changes by itself and moves on afterwards.
 document.querySelectorAll('.roles-grid').forEach(function(r){var f=r.querySelector('form.once input[name=op][value=save]');
 if(!f)return;f=f.form;r.querySelectorAll('.roles a').forEach(function(a){a.addEventListener('click',function(ev){
@@ -329,8 +304,8 @@ function popOpen(){gpop={such:'',active:0};
   +'<div class="gp-list" id="gp-list" role="listbox" aria-label="'+TR('Groups')+'"></div></div>';
   drawPop();popSituation();var p=$('.gchip-plus');p&&p.setAttribute('aria-expanded','true');$('#gp-such').focus()}
 function popSituation(){var button=$('.gchip-plus'),pop=$('#gpop');if(!button||!pop)return;
-  var r=button.getBoundingClientRect(),b=pop.offsetWidth,dlg=($('.dialog.wz')||document.body).getBoundingClientRect(),border=8,head=pop.querySelector('.search').offsetHeight+10,voll=head+264;
-  var bottom=Math.min(dlg.bottom,innerHeight)-border-(r.bottom+4),top=r.top-4-(Math.max(dlg.top,0)+border),toBottom=bottom>=voll||bottom>=top;
+  var r=button.getBoundingClientRect(),b=pop.offsetWidth,dlg=($('.dialog.wz')||document.body).getBoundingClientRect(),border=8,head=pop.querySelector('.search').offsetHeight+10,needed=head+264;
+  var bottom=Math.min(dlg.bottom,innerHeight)-border-(r.bottom+4),top=r.top-4-(Math.max(dlg.top,0)+border),toBottom=bottom>=needed||bottom>=top;
   pop.querySelector('.gp-list').style.maxHeight=Math.max(96,Math.min(264,(toBottom?bottom:top)-head))+'px';
   pop.style.top=toBottom?(r.bottom+4)+'px':'auto';pop.style.bottom=toBottom?'auto':(innerHeight-r.top+4)+'px';
   pop.style.left=Math.max(dlg.left+border,Math.min(r.left,dlg.right-b-border))+'px'}
@@ -361,7 +336,7 @@ document.addEventListener('click',function(ev){var t=ev.target;
   else if(op==='create'||op==='save')submit();
   else if(op==='gr-plus')gpop?popClose(true):popOpen();
   else if(op==='check'){var addr=w.address.trim();if(!ADDR.test(addr)){w.checkResult={ok:false,text:TR('Please write it as IP:port, e.g. 203.0.113.10:15637')};draw();return}
-    el.classList.add('working');bot({op:'address',game:w.game,address:addr}).then(function(r){if(!w)return;w.checkResult={ok:r.ok,text:r.text,address:addr};draw()})}
+    el.classList.add('working');bot({op:'address',game:w.game,address:addr}).then(function(r){if(!w)return;if(r.address){w.address=r.address;addr=r.address}w.checkResult={ok:r.ok,text:r.text,address:addr};draw()})}
   else if(op==='sk-test'){el.classList.add('working');bot({op:'script',script_url:w.script.url.trim(),script_key:w.script.key,old:w.old,name:w.name}).then(function(r){if(!w)return;w.scriptTest=r;draw()})}
   else if(op==='np-connect'){var np=w.newPanel;el.classList.add('working');
     bot({op:'panel_new',name:w.host==='kinetic'?'Kinetic':np.name,api_url:np.url,api_key:np.key}).then(function(r){if(!w)return;
@@ -425,7 +400,7 @@ function unfold(k){document.querySelectorAll('.dd-k.opened').forEach(function(x)
 function choose(k,i){var s=k.querySelector('select');s.selectedIndex=+i;k.querySelector('.dd-button span').textContent=text(s);
   s.dispatchEvent(new Event('change',{bubbles:true}));fold(k,true)}
 function enhance(s){if(s.closest('.dd-k'))return;var k=document.createElement('span');
-  k.className='dd-k'+(s.classList.contains('s')?' s':'')+(s.classList.contains('l')?' l':'')+(s.classList.contains('voll')?' voll':'');
+  k.className='dd-k'+(s.classList.contains('s')?' s':'')+(s.classList.contains('l')?' l':'')+(s.classList.contains('full')?' full':'');
   s.parentNode.insertBefore(k,s);k.appendChild(s);s.tabIndex=-1;s.setAttribute('aria-hidden','true');
   var b=document.createElement('button');b.type='button';b.className='dd-button';b.setAttribute('aria-haspopup','listbox');
   b.setAttribute('aria-expanded','false');b.setAttribute('aria-label',s.getAttribute('aria-label')||'');
@@ -458,10 +433,67 @@ document.addEventListener('click',function(ev){var chip=ev.target.closest('.lchi
     var wanted=i===lowest?j<i:j<=i;if(x.checked!==wanted){x.checked=wanted;x.dispatchEvent(new Event('change',{bubbles:true}))}})});
 })();
 
-// Stepper: − and + on a number field, empty means ∞.
+// Stepper: − and + on a number field, empty means ∞. Takes decimals with a point or a comma (0,5) and keeps the comma;
+// fields for whole numbers only (inputmode=numeric, e.g. Max. people) get whole numbers.
 document.addEventListener('click',function(ev){var b=ev.target.closest('.stepper button');if(!b)return;ev.preventDefault();
-  var f=b.parentNode.querySelector('input'),n=(parseInt(f.value,10)||0)+(+b.dataset.step||0);
-  f.value=n<=0?'':String(n);f.dispatchEvent(new Event('input',{bubbles:true}))});
+  var f=b.parentNode.querySelector('input'),comma=f.value.indexOf(',')>=0,whole=f.inputMode==='numeric',
+      n=Math.round(((parseFloat(f.value.replace(',','.'))||0)+(+b.dataset.step||0))*100)/100;if(whole)n=Math.round(n);
+  f.value=n<=0?'':(comma?String(n).replace('.',','):String(n));f.dispatchEvent(new Event('input',{bubbles:true}))});
+
+// My account → Appearance: light or dark shows right away as a preview, “Save” keeps it for the account.
+document.addEventListener('change',function(ev){var i=ev.target;if(i.name!=='theme'||i.type!=='radio'||!/^(light|dark|)$/.test(i.value))return;
+  var r=document.documentElement;r.classList.remove('t-auto','t-light','t-dark');r.classList.add('t-'+(i.value||'auto'))});
+
+// Switch light/dark in the head: changes right away and saves for the account in the background (without script the
+// form does it). The focus moves to the other button, which is the visible one now. Fast clicks are sent one after the
+// other, so the last one is what stays saved; keepalive lets it finish when the page changes right after. If it could
+// not be saved (signed out, no connection), the page goes back to how it was and says so.
+var themeSaving=Promise.resolve();
+function themeNow(){var r=document.documentElement;return r.classList.contains('t-light')?'light':r.classList.contains('t-dark')?'dark':'auto'}
+function themeShow(t){var r=document.documentElement;r.classList.remove('t-auto','t-light','t-dark');r.classList.add('t-'+t);
+  var v=t==='auto'?'':t;document.querySelectorAll('input[name=theme][type=radio]').forEach(function(i){i.checked=i.defaultChecked=i.value===v})}
+function toast(text){var old=document.querySelector('.toast');if(old)old.remove();var d=document.createElement('div');
+  d.className='toast';d.setAttribute('role','status');d.textContent=text;document.body.appendChild(d)}
+document.addEventListener('click',function(ev){var b=ev.target.closest('.theme-switch button');if(!b)return;
+  var t=b.value;if(t!=='light'&&t!=='dark')return;ev.preventDefault();var f=b.form,before=themeNow();themeShow(t);
+  var o=f.querySelector('button:not([value='+t+'])');if(o)o.focus({preventScroll:true});
+  function back(text){if(themeNow()===t)themeShow(before);toast(text||TR('Not saved.'))}
+  themeSaving=themeSaving.then(function(){return fetch(f.action,{method:'POST',body:new URLSearchParams({op:'theme',theme:t,bg:'1'}),
+    credentials:'same-origin',keepalive:true})}).then(function(a){return a.json()}).then(function(a){if(!a||!a.ok)back(a&&a.text)},
+    function(){back()})});
+
+// What's new: the version at the bottom of the menu opens the changelog in the middle (Esc, the dark layer or Close
+// shut it, the focus goes back to the version). Opening marks it as read in the background, the chip “New” goes away.
+// Without script the link #changelog shows it and Close sends the form.
+(function(){var d=document.getElementById('changelog');if(!d||!d.showModal)return;var from=null;
+function seen(){var c=document.querySelectorAll('.new-chip');if(!c.length)return;c.forEach(function(x){x.remove()});
+  fetch('/changelog',{method:'POST',body:new URLSearchParams({op:'seen',bg:'1'}),credentials:'same-origin',keepalive:true})
+    .catch(function(){})}
+function open(a){from=a;if(!d.open)d.showModal();var s=d.querySelector('.cl-choice:checked')||d.querySelector('[data-changelog-close]');
+  if(s)s.focus({preventScroll:true});seen()}
+document.addEventListener('click',function(ev){var a=ev.target.closest('[data-changelog]');
+  if(a){ev.preventDefault();open(a);return}
+  if(!d.open)return;
+  if(ev.target===d||ev.target.closest('[data-changelog-close]')){ev.preventDefault();d.close()}});
+d.addEventListener('close',function(){if(from&&document.contains(from))from.focus({preventScroll:true})});
+function fromLink(){if(location.hash!=='#changelog')return;history.replaceState(null,'',location.pathname+location.search);
+  open(document.querySelector('[data-changelog]'))}
+fromLink();addEventListener('hashchange',fromLink);
+})();
+
+// Phone: the menu button opens the side panel, the dark layer behind it, Esc or a wider window close it again.
+// aria-expanded tells screen readers whether it is open; the focus moves into the panel and back to the button. While
+// it is open the page behind is inert, so Tab stays in the panel.
+(function(){var b=document.querySelector('[data-menu]'),side=document.getElementById('side_drawer'),root=document.documentElement,
+  main=document.querySelector('main');
+if(!b||!side)return;
+function set(on,back){root.classList.toggle('menu-open',on);b.setAttribute('aria-expanded',on?'true':'false');if(main)main.inert=on;
+  if(on){var f=side.querySelector('a,button,summary');if(f)f.focus({preventScroll:true})}else if(back)b.focus({preventScroll:true})}
+b.addEventListener('click',function(){set(!root.classList.contains('menu-open'),false)});
+document.addEventListener('click',function(ev){if(ev.target.closest('[data-menu-close]')){ev.preventDefault();set(false,true)}});
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&root.classList.contains('menu-open'))set(false,true)});
+var wide=matchMedia('(min-width:901px)');if(wide.addEventListener)wide.addEventListener('change',function(m){if(m.matches)set(false,false)});
+})();
 
 // Save bar for forms with data-draft: counts the changed fields (by name, not by clicks).
 (function(){
@@ -543,13 +575,13 @@ function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&am
 function and_text(n){return n.length>1?n.slice(0,-1).join(', ')+' '+TR('and')+' '+n[n.length-1]:(n[0]||TR('nobody'))}
 function sentence(){var p=f.querySelector('[data-sentence]');if(!p)return;
   var r=chips('join'),ra=r.filter(function(c){return c.checked}),h=chips('upload'),ha=h.filter(function(c){return c.checked});
-  var t=ra.length===r.length?TR('Everyone may join'):TR('Only <b>{rein}</b> may join',{join:esc(and_text(ra.map(function(c){return c.dataset.name})))});
+  var t=ra.length===r.length?TR('Everyone may join'):TR('Only <b>{join}</b> may join',{join:esc(and_text(ra.map(function(c){return c.dataset.name})))});
   var pw=f.querySelector('input[name=password]'),gone=f.querySelector('input[name=password_gone]'),pl=f.querySelector('input[name=places]');
   var withPw=(pw&&pw.value)||(f.dataset.pw==='1'&&!(gone&&gone.checked)),extra=[];
   if(withPw)extra.push(TR('with password'));if(pl&&parseInt(pl.value,10)>0)extra.push(TR('at most {slots} people',{slots:parseInt(pl.value,10)}));
   if(extra.length)t+=' ('+extra.join(', ')+')';
   t+=talk()?TR(', everyone may talk.')+' ':TR(', nobody may talk.')+' ';
-  t+=ha.length===h.length?TR('Everyone may upload files.'):TR('Uploading files: {hoch}',{up:esc(and_text(ha.map(function(c){return c.dataset.name})))})+'.';
+  t+=ha.length===h.length?TR('Everyone may upload files.'):TR('Uploading files: {up}',{up:esc(and_text(ha.map(function(c){return c.dataset.name})))})+'.';
   p.innerHTML=t}
 function choice(){var sw=f.querySelector('[data-quick_pick]');if(!sw)return;var now={join:snapshot('join'),upload:snapshot('upload'),silent:!talk()},hits=null;
   sw.querySelectorAll('button').forEach(function(b){var v=JSON.parse(b.dataset.fast);b.removeAttribute('aria-current');
@@ -625,7 +657,7 @@ sort();
 
 // ---- Side drawer on the right (building block for all pages) ----
 // For editing something existing. It floats as a card, starts at the height of the first card (data-anchor or the first
-// area with data-flip) and is as tall as its content. From 1000 px on the page moves aside instead of being covered,
+// area with data-flip) and is as tall as its content. From 1320 px on the page moves aside instead of being covered,
 // the cards glide to their new place (FLIP); a card that has to go to another row fades in there instead of flying
 // across. Open: data-drawer="ID" on a link (without script it leads to the page with the drawer open), close:
 // data-drawer-close.
@@ -664,6 +696,11 @@ document.addEventListener('click',function(ev){var a=ev.target.closest('[data-dr
 document.addEventListener('keydown',function(ev){if(ev.key!=='Escape')return;var s=openOnes();
   if(!s||s.id==='rank-tray'||document.querySelector('.dd-k.opened,dialog[open]'))return;
   drawer(s,false);document.querySelectorAll('[data-drawer-card].on').forEach(function(k){k.classList.remove('on')})});
+// Below 1320 px the drawer lies above the page: a dark layer behind it, a click there closes it like Cancel. The layer
+// sits right before the drawers (same stacking context, main), otherwise it would cover them.
+var first=document.querySelector('.tray');if(first){var scrim=document.createElement('div');scrim.className='tray-scrim';
+  first.parentNode.insertBefore(scrim,first);
+  scrim.addEventListener('click',function(){var s=openOnes(),c=s&&s.querySelector('[data-drawer-close],[data-tray=fold]');if(c)c.click()})}
 addEventListener('scroll',function(){if(openOnes())put()},{passive:true});
 addEventListener('resize',put);
 // If the page came with the drawer already open (link without script or after an error), it moves aside right away.

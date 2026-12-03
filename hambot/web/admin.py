@@ -4,6 +4,7 @@ the side drawer, Create and Confirm a dialog in the middle. Saved via the existi
 /game-servers, /account, /color).
 """
 
+import hashlib
 import time
 
 from ..query import fingerprint_normal
@@ -54,7 +55,7 @@ class AdminPages:
         tiles = (tile(tr("Trap"), trap[0], trap[1], light=bool(k.get("active") and k.get("sgid")))
                    + tile(tr("Caught"), str(month), tr("in the last 30 days"))
                    + tile(tr("Protected groups"), str(len(protected)), tr("only via this website"))
-                   + tile(tr("Failed attempts"), str(sum(n for kind, _, n, _ in fail if kind == "Adresse")),
+                   + tile(tr("Failed attempts"), str(sum(n for kind, _, n, _ in fail if kind == "address")),
                             pill(tr("{n} locked", n=locked), "bad") if locked else tr("in the last 15 minutes")))
         return (f"<div class='kpis u-n4'>{tiles}</div><div class=two-one data-flip>{self.bait_form()}"
                 f"<div class=stack>{self.forgot_card()}{self.protected_card(protected, d)}{self.ip_card()}{self.failed_attempts_card(fail)}"
@@ -147,7 +148,8 @@ class AdminPages:
             else:
                 permissions = ("".join(f"<span class='lchip fixed'>{e(text_map[r])}</span>" for r, _ in PERMISSIONS if r in (k.get("permissions") or []))
                           or f"<span class=dim>{tr('View only')}</span>")
-                sid = f"sl-k-{abs(hash(name)) % 10**8}"
+                # Same ID after every restart (hash() changes with each Python start): open links keep working.
+                sid = f"sl-k-{hashlib.sha256(name.lower().encode()).hexdigest()[:8]}"
                 button = drawer_link("/accounts", sid, tr("Edit"))
                 drawers.append(self.account_drawer(sid, k, is_open == sid))
             cards.append(f"<article class='panel gcard' data-drawer-card='{'' if k.get('admin') else sid}'><div class=gkopf>"
@@ -327,7 +329,7 @@ class AdminPages:
                           else tr("Leave empty: when saving, the page shows which one the server presents, to "
                                   "compare."),
                           "<input type=text name=fingerprint maxlength=200 autocomplete=off spellcheck=false placeholder='AB:12:…'>")
-                  + nested(tr("API key"), tr("Leave empty to keep the current one.") if has_key else tr("Secret, don't show it in chats or "
+                  + nested(tr("API key"), tr("Leave empty to keep the current one (only with the same address).") if has_key else tr("Secret, don't show it in chats or "
                                                                                                           "screenshots."),
                           f"<input type=password name=api_key maxlength=300 autocomplete=off"
                           f"{' placeholder=' + chr(39) + tr('unchanged') + chr(39) if has_key else ' required'}>")
@@ -400,7 +402,7 @@ class AdminPages:
             sid = f"sl-p{i}"
             content = ("<div class=entries>"
                       + nested(tr("Address"), "", f"<input type=text name=api_url maxlength=200 value='{e(p.get('api_url') or '')}'>")
-                      + nested(tr("New key"), tr("Leave empty to keep it. The page never shows it again."),
+                      + nested(tr("New key"), tr("Leave empty to keep it (only with the same address). The page never shows it again."),
                               "<input type=password name=api_key maxlength=300 autocomplete=off placeholder='ptlc_…'>")
                       + nested(tr("Your password"), "", "<input type=password name=password required autocomplete=current-password>")
                       + "</div>")
@@ -433,9 +435,9 @@ class AdminPages:
         pw = (f"<form method=post action=/account class='panel flat card-sp'><div class=ph><h2>{tr('Change password')}</h2></div>"
               "<div class=entries>"
               + nested(tr("Current password"), "", "<input type=password name=old autocomplete=current-password required>")
-              + nested(tr("New password"), tr("At least 10 characters. After that all other devices are signed out."),
-                      "<input type=password name=new autocomplete=new-password minlength=10 required>")
-              + nested(tr("New password again"), "", "<input type=password name=new2 autocomplete=new-password minlength=10 required>")
+              + nested(tr("New password"), tr("At least 12 characters. After that all other devices are signed out."),
+                      "<input type=password name=new autocomplete=new-password minlength=12 maxlength=256 required>")
+              + nested(tr("New password again"), "", "<input type=password name=new2 autocomplete=new-password minlength=12 maxlength=256 required>")
               + "</div><div class='fk-footer u-p-footer u-mt-auto u-jc-end'>"
                 f"<button class='btn primary'>{tr('Change password')}</button></div></form>")
         return f"<div class=same2>{who}{pw}</div>{self.color_form()}{self.ts_dialoge()}"
@@ -494,7 +496,7 @@ class AdminPages:
         crowd = self.ts_people_online()
         if crowd:
             options = "".join(f"<option value={e(c)}>{e(n)}{' · ' + e(ch) if ch else ''}</option>" for c, n, ch in crowd)
-            field = (f"<div class=field><span>{tr('This is me')}</span><select class='dd voll' name=clid aria-label='{tr('This is me')}'>"
+            field = (f"<div class=field><span>{tr('This is me')}</span><select class='dd full' name=clid aria-label='{tr('This is me')}'>"
                     f"{options}</select><small>{tr('Not listed? Connect in TeamSpeak first.')}</small></div>")
         else:
             field = f"<p class=muted>{tr('Nobody is online right now. Connect in TeamSpeak first.')}</p>"

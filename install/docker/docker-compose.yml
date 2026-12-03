@@ -20,6 +20,8 @@ services:
     restart: "no"
 
   teamspeak:
+    # “latest” gets TeamSpeak's security updates with every “docker compose pull”. For a setup that must stay exactly
+    # the same, put a fixed version here instead (tags: hub.docker.com/r/teamspeaksystems/teamspeak6-server/tags).
     image: teamspeaksystems/teamspeak6-server:latest
     restart: unless-stopped
     depends_on:
