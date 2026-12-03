@@ -15,7 +15,7 @@ from .i18n import mark, tr_bot
 from .migrate import DATA_USER_KEYED, migrate
 
 
-VERSION = "1.1.1 (Beta)"
+VERSION = "1.1.2 (Beta)"
 
 # Earlier German names of the environment variables still work.
 for _old, _new in (("HAMBOT_DATEN", "HAMBOT_DATA"), ("HAMBOT_TS_ADRESSE", "HAMBOT_TS_ADDRESS"),

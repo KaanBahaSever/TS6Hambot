@@ -1,12 +1,14 @@
 """Status of the game servers (Steam/A2S and Minecraft) and starting via a panel or an own script."""
 
+import http.client
 import ipaddress
 import json
 import re
 import socket
+import ssl
 import time
+import urllib.error
 import urllib.parse
-import urllib.request
 
 from .query import internal_net, scan_tcp
 from .i18n import mark, tr_bot
@@ -168,72 +170,121 @@ CONDITIONS = ("running", "starting", "stopping", "offline")
 # Control: panel (Kinetic, Pterodactyl, Pelican) or own script
 # ---------------------------------------------------------------------------------------------
 
-class _WithoutRedirect(urllib.request.HTTPRedirectHandler):
-    """
-    Don't follow redirects: otherwise the key in the Authorization header would go along to the new address, and that
-    could be a completely different one. A redirect ends as an error this way (HTTPError 30x).
-    """
-    def redirect_request(self, *args, **kwargs):
-        return None
+class SetupError(ValueError):
+    """The address or server ID in the settings can't be used: a mistake in the setup, not a network problem."""
 
 
-OPENER = urllib.request.build_opener(_WithoutRedirect)
+# Cloud metadata outside 169.254.x (that one is link-local anyway): Alibaba, Azure, AWS over IPv6.
+_METADATA = {ipaddress.ip_address(x) for x in ("100.100.100.200", "168.63.129.16", "fd00:ec2::254")}
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+_COMPATIBLE = ipaddress.ip_network("::/96")
 
 
 def _protected(text):
-    """True for an address the key must never go to: this machine, link-local / cloud metadata, 0.x, multicast."""
+    """
+    True for an address a key must never go to: link-local / cloud metadata, 0.x, multicast. This machine (127.x, ::1)
+    is allowed on purpose: panels often run on the same machine, and there the certificate check already protects.
+    """
     try:
         ip = ipaddress.ip_address(str(text).split("%")[0])
     except ValueError:
         return True
     inner = [ip]
-    if ip.version == 6:   # IPv4 hidden in IPv6 (::ffff:127.0.0.1, 2002:7f00:1::) counts like the IPv4 address
-        inner += [x for x in (ip.ipv4_mapped, ip.sixtofour) if x is not None]
-    return any(x.is_loopback or x.is_link_local or x.is_unspecified or x.is_multicast
+    if ip.version == 6:   # IPv4 hidden in IPv6 (::ffff:a.b.c.d, 6to4, Teredo, NAT64, ::a.b.c.d) counts like the IPv4 address
+        inner += [x for x in (ip.ipv4_mapped, ip.sixtofour, *(ip.teredo or ())) if x is not None]
+        if ip in _NAT64 or (ip in _COMPATIBLE and int(ip) > 1):
+            inner.append(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF))
+    return any(x in _METADATA or x.is_link_local or x.is_unspecified or x.is_multicast
                or (x.version == 4 and x.packed[0] == 0) for x in inner)
 
 
-def url_problem(url):
+def _resolve(url):
     """
-    Why the bot must not send a key to this address, or "" if it may (review S9, SSRF). Only https with a host name,
-    no user:password@, and no address that leads back to this machine or to cloud metadata: loopback (127.x, ::1),
-    link-local (169.254.x, fe80::), 0.x and multicast. Private LAN addresses stay allowed, panels often run there.
-    A name that can't be resolved is no problem here: then no connection comes about at all. The text is only marked,
-    show it with tr() or tr_bot().
+    (parts, ips, "") with the checked IPs the connection has to use, or (None, None, problem) (review S9, SSRF).
+    Only https with a host name, no user:password@, and no link-local / cloud metadata, 0.x or multicast address among
+    the answers of the name. LAN and this machine stay allowed. The problem text is only marked: tr() or tr_bot().
     """
     try:
         parts = urllib.parse.urlsplit(str(url or "").strip())
         port = parts.port
     except ValueError:
-        return mark("The address is not valid.")
+        return None, None, mark("The address is not valid.")
     if parts.scheme.lower() != "https":
-        return mark("https addresses only")
+        return None, None, mark("https addresses only")
     if "@" in parts.netloc:
-        return mark("The address must not contain a user name or password (user:password@).")
+        return None, None, mark("The address must not contain a user name or password (user:password@).")
     if not parts.hostname:
-        return mark("The address is not valid.")
+        return None, None, mark("The address is not valid.")
     try:
         found = socket.getaddrinfo(parts.hostname, port or 443, type=socket.SOCK_STREAM)
     except (OSError, UnicodeError):
-        return ""
-    if any(_protected(sockaddr[0]) for *_, sockaddr in found):
-        return mark("The address leads to this machine or to a protected network (e.g. 127.0.0.1 or 169.254.x.x). "
-                    "Please use the normal address of the panel or script.")
-    return ""
+        return None, None, mark("The address can't be found (no answer from DNS).")
+    ips = [sockaddr[0] for *_, sockaddr in found]
+    if not ips:
+        return None, None, mark("The address can't be found (no answer from DNS).")
+    if any(_protected(ip) for ip in ips):
+        return None, None, mark("The address leads to a protected network (e.g. 169.254.x.x or cloud metadata). "
+                                "Please use the normal address of the panel or script.")
+    return parts, list(dict.fromkeys(ips)), ""
+
+
+def url_problem(url):
+    """Why the bot must not send a key to this address, or "" if it may. See _resolve()."""
+    return _resolve(url)[2]
+
+
+def _tls():
+    """Certificate and host name are checked (tests swap this for a context that trusts their own certificate)."""
+    return ssl.create_default_context()
+
+
+class _CheckedIP(http.client.HTTPSConnection):
+    """
+    Connects only to the IPs that _resolve() checked, one after the other like a normal connection (e.g. ::1, then
+    127.0.0.1), but without a second DNS lookup that could answer differently (DNS rebinding). TLS (SNI, certificate)
+    and the Host header stay with the name.
+    """
+    def __init__(self, host, ips, port, timeout):
+        super().__init__(host, port, timeout=timeout, context=_tls())
+        self.checked_ips = ips
+
+    def connect(self):
+        error = OSError("no address")
+        for ip in self.checked_ips:
+            try:
+                sock = socket.create_connection((ip, self.port), self.timeout)
+                break
+            except OSError as err:
+                error = err
+        else:
+            raise error
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
 
 
 def send_request(url, key, method="GET", data=None, size=1_000_000):
-    """Send JSON to an https address (key as bearer token) and return the answer as JSON."""
-    # Checked here as well, not only in the form: a hand-edited manage.json must not get around it.
-    problem = url_problem(url)
+    """
+    Send JSON to an https address (key as bearer token) and return the answer as JSON. Redirects are not followed:
+    otherwise the key would go along to the new address. They end as an error (HTTPError 30x), like every answer from
+    300 on.
+    """
+    # Checked here, not only in the form: a hand-edited manage.json must not get around it.
+    parts, ips, problem = _resolve(url)
     if problem:
-        raise ValueError(tr_bot(problem))
-    req = urllib.request.Request(
-        url, method=method, data=json.dumps(data).encode() if data is not None else None,
-        headers={"Authorization": f"Bearer {key}", "Accept": "application/json",
-                 "Content-Type": "application/json", "User-Agent": "ts6-manage-bot"})
-    with OPENER.open(req, timeout=15) as resp:
+        raise SetupError(tr_bot(problem))
+    path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+    conn = _CheckedIP(parts.hostname, ips, parts.port or 443, 15)
+    try:
+        conn.request(method, path, body=json.dumps(data).encode() if data is not None else None,
+                     headers={"Authorization": f"Bearer {key}", "Accept": "application/json",
+                              "Content-Type": "application/json", "User-Agent": "ts6-manage-bot"})
+        resp = conn.getresponse()
+        if resp.status >= 300:
+            raise urllib.error.HTTPError(url, resp.status, resp.reason, resp.headers, None)
         body = resp.read(size)
+    except http.client.HTTPException as err:   # broken answer (e.g. no HTTP at all): same as any other bad answer
+        raise ValueError(tr_bot("unknown answer from the panel: {data}", data=type(err).__name__)) from None
+    finally:
+        conn.close()
     answer = json.loads(body) if body.strip() else {}
     if not isinstance(answer, dict):   # all panel and script answers are JSON objects; anything else is broken
         raise ValueError(tr_bot("unknown answer from the panel: {data}", data=str(answer)[:200]))
@@ -262,7 +313,7 @@ class Panel:
         """The server ID goes into the path: letters, digits, _ and - only (also against hand-edited manage.json)."""
         sid = str(server_id or "")
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", sid):
-            raise ValueError(tr_bot("invalid server ID"))
+            raise SetupError(tr_bot("invalid server ID"))
         return sid
 
     def condition(self, server_id):

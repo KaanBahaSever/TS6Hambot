@@ -11,10 +11,13 @@ must read it. The volume is only mounted into the three containers of this setup
 `hambot` read only), never published. Outside Docker the key stays 0600. A shared group ID for both containers would
 allow 0640, but depends on the user the TeamSpeak image runs as.
 
-**Panel and script addresses are not checked against internal networks.** Game panels (Pterodactyl, Pelican, Kinetic)
-and start scripts often run on the same machine or in the same network, so blocking internal addresses would break the
-usual setup. Only the admin account may enter or change these addresses (checked on the server), and a saved API key
-is only sent to a new address if it is entered again.
+**Panel and script addresses may be in the own network or on this machine.** Game panels (Pterodactyl, Pelican,
+Kinetic) and start scripts often run on the same machine or in the same network, so blocking these addresses would
+break the usual setup. What is refused (since 1.1.2, `hambot/games.py`, `_resolve`): `user:password@`, link-local and
+cloud metadata addresses, `0.x` and multicast, also hidden in IPv6. The bot connects to exactly the checked address (no
+DNS rebinding), only over https with the certificate checked, so a key can't reach a local service under a foreign
+name. Only the admin account may enter or change these addresses (checked on the server), and a saved API key is only
+sent to a new address if it is entered again.
 
 **Music bot recognised by part of its name.** Convenient (settings: “Part of the name is enough”), but anyone can call
 themselves like the music bot. That's why the name is never used for security decisions: the trap ignores it, only

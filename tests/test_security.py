@@ -167,13 +167,13 @@ class TsKeyStaysWithItsServer(unittest.TestCase):
 
 
 class KeyOnlyToSafeAddresses(unittest.TestCase):
-    """Review S9: API keys never go to this machine, cloud metadata or addresses with user:password@."""
+    """Review S9: API keys never go to link-local / cloud metadata, 0.x, multicast or addresses with user:password@."""
 
     def test_protected_addresses_are_refused(self):
-        for url in ("https://127.0.0.1/api", "https://127.8.9.1:8443", "https://localhost/api", "https://[::1]/",
-                    "https://169.254.169.254/latest/meta-data", "https://[fe80::1]/", "https://0.0.0.0/",
-                    "https://0.1.2.3/", "https://224.0.0.1/", "https://[::ffff:127.0.0.1]/",
-                    "https://[2002:7f00:1::]/"):
+        for url in ("https://169.254.169.254/latest/meta-data", "https://[fe80::1]/", "https://0.0.0.0/",
+                    "https://0.1.2.3/", "https://224.0.0.1/", "https://100.100.100.200/", "https://168.63.129.16/",
+                    "https://[fd00:ec2::254]/", "https://[::ffff:169.254.169.254]/", "https://[::169.254.169.254]/",
+                    "https://[64:ff9b::a9fe:a9fe]/", "https://[2002:a9fe:a9fe::]/"):
             self.assertTrue(games.url_problem(url), msg=url)
 
     def test_wrong_form_is_refused(self):
@@ -181,43 +181,156 @@ class KeyOnlyToSafeAddresses(unittest.TestCase):
                     "https://", "https://panel.example.org:99999", "ftp://panel.example.org", ""):
             self.assertTrue(games.url_problem(url), msg=url)
 
-    def test_lan_and_public_addresses_stay_allowed(self):
-        for url in ("https://192.168.1.20/api", "https://10.0.0.5:8443", "https://172.18.0.3",
-                    "https://100.64.1.2", "https://[fd00::1]/", "https://203.0.113.7/"):
+    def test_lan_this_machine_and_public_addresses_stay_allowed(self):
+        # This machine on purpose: panels often run there, and the certificate check protects anyway.
+        for url in ("https://192.168.1.20/api", "https://10.0.0.5:8443", "https://172.18.0.3", "https://100.64.1.2",
+                    "https://[fd00::1]/", "https://203.0.113.7/", "https://127.0.0.1/", "https://127.0.1.1/",
+                    "https://[::1]/", "https://localhost:8443/"):
             self.assertEqual(games.url_problem(url), "", msg=url)
 
-    def test_name_that_resolves_to_loopback_is_refused(self):
-        answer = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))]
+    def test_name_that_resolves_to_metadata_is_refused(self):
+        answer = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 443))]
         with mock.patch.object(games.socket, "getaddrinfo", return_value=answer):
             self.assertTrue(games.url_problem("https://panel.example.org"))
 
-    def test_name_without_dns_answer_is_left_to_the_connection(self):
+    def test_name_without_dns_answer_is_refused(self):
         with mock.patch.object(games.socket, "getaddrinfo", side_effect=socket.gaierror("no such name")):
-            self.assertEqual(games.url_problem("https://panel.example.org"), "")
+            self.assertTrue(games.url_problem("https://panel.example.org"))
 
-    def test_send_request_never_opens_a_protected_address(self):
-        with mock.patch.object(games.OPENER, "open") as opened:
-            with self.assertRaises(ValueError):
+    def test_send_request_never_connects_to_a_protected_address(self):
+        with mock.patch.object(games.socket, "create_connection") as connected:
+            with self.assertRaises(games.SetupError):
                 games.send_request("https://169.254.169.254/latest", "ptlc_SECRET")
-            opened.assert_not_called()
+            connected.assert_not_called()
+
+    def test_connects_to_exactly_the_checked_ip(self):
+        """No second DNS lookup that could answer differently (DNS rebinding)."""
+        answer = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("203.0.113.7", 8443))]
+        with mock.patch.object(games.socket, "getaddrinfo", return_value=answer) as looked_up, \
+                mock.patch.object(games.socket, "create_connection", side_effect=OSError("stop")) as connected:
+            with self.assertRaises(OSError):
+                games.send_request("https://panel.example.org:8443/api/client", "ptlc_SECRET")
+        self.assertEqual(looked_up.call_count, 1)
+        self.assertEqual(connected.call_args[0][0], ("203.0.113.7", 8443))
 
     def test_panel_refuses_a_strange_server_id(self):
         panel = games.Panel("https://panel.example.org", "ptlc_SECRET")
         with mock.patch.object(games, "send_request") as sent:
             for sid in ("../../admin", "a/b", "x?y=1", "", "a" * 41):
-                with self.assertRaises(ValueError, msg=sid):
+                with self.assertRaises(games.SetupError, msg=sid):
                     panel.condition(sid)
-                with self.assertRaises(ValueError, msg=sid):
+                with self.assertRaises(games.SetupError, msg=sid):
                     panel.power(sid, "start")
             sent.assert_not_called()
 
-    def test_panel_form_refuses_loopback_before_sending_the_key(self):
+    def test_panel_form_refuses_metadata_before_sending_the_key(self):
         with mock.patch.object(games, "send_request") as sent:
             p, error = game_servers.GamesPages.check_panel(
-                mock.Mock(bot=mock.Mock(s={"panels": []})), "Local", "https://127.0.0.1", "ptlc_12345678")
+                mock.Mock(bot=mock.Mock(s={"panels": []})), "Cloud", "https://169.254.169.254", "ptlc_12345678")
         self.assertIsNone(p)
         self.assertTrue(error)
         sent.assert_not_called()
+
+
+class PanelOverTLS(unittest.TestCase):
+    """A real https server on this machine: the request, the certificate check and redirects."""
+
+    @classmethod
+    def setUpClass(cls):
+        import http.server
+        import ssl
+        from hambot.certificate import generate_cert
+        cert, key, _ = generate_cert("localhost", alt_names=("localhost",))
+        folder = tempfile.mkdtemp(prefix="hambot-tls-")
+        cls.cert = os.path.join(folder, "cert.pem")
+        with open(cls.cert, "w") as f:
+            f.write(cert)
+        with open(os.path.join(folder, "key.pem"), "w") as f:
+            f.write(key)
+        seen = cls.seen = []
+        answers = cls.answers = {}
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                seen.append((self.path, self.headers.get("Host"), self.headers.get("Authorization")))
+                status, body = answers.get(self.path.split("?")[0], (200, b'{"data": []}'))
+                self.send_response(status)
+                if status == 302:
+                    self.send_header("Location", "https://other.example.org/steal")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(cls.cert, os.path.join(folder, "key.pem"))
+        cls.server.socket = context.wrap_socket(cls.server.socket, server_side=True)
+        cls.port = cls.server.server_address[1]
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+
+    def trusted(self):
+        import ssl
+        return mock.patch.object(games, "_tls", lambda: ssl.create_default_context(cafile=self.cert))
+
+    def setUp(self):
+        self.seen.clear()
+        self.answers.clear()
+
+    def test_request_reaches_the_panel_with_name_and_key(self):
+        with self.trusted():
+            answer = games.send_request(f"https://localhost:{self.port}/api/client?page=1", "ptlc_SECRET")
+        self.assertEqual(answer, {"data": []})
+        self.assertEqual(self.seen, [("/api/client?page=1", f"localhost:{self.port}", "Bearer ptlc_SECRET")])
+
+    def test_unknown_certificate_is_refused(self):
+        with self.assertRaises(OSError):
+            games.send_request(f"https://localhost:{self.port}/api/client", "ptlc_SECRET")
+        self.assertEqual(self.seen, [])
+
+    def test_redirect_is_not_followed(self):
+        self.answers["/api/client"] = (302, b"")
+        with self.trusted(), self.assertRaises(OSError) as caught:
+            games.send_request(f"https://localhost:{self.port}/api/client", "ptlc_SECRET")
+        self.assertEqual(caught.exception.code, 302)
+        self.assertEqual(len(self.seen), 1)
+
+    def test_answer_that_is_no_object_is_refused(self):
+        self.answers["/api/client"] = (200, b"[1, 2, 3]")
+        with self.trusted(), self.assertRaises(ValueError):
+            games.send_request(f"https://localhost:{self.port}/api/client", "ptlc_x")
+
+
+class MusicBotSetup(unittest.TestCase):
+    """Without a music bot only the setup card shows; admins never get the "an admin can" text."""
+
+    def page(self, admin):
+        from hambot.web.features import FeaturesPages
+
+        class Page(FeaturesPages):
+            path = "/music-bot"
+            bot = mock.Mock(s={"music_bot": {"name": ""}, "afk": {}}, music=None)
+            is_admin = staticmethod(lambda: admin)
+            may = staticmethod(lambda p: admin)
+            paths = staticmethod(lambda ch: {})
+        return Page()
+
+    def test_admin_without_connection_gets_no_viewer_text(self):
+        html = self.page(True).music_bot_page(None)
+        self.assertNotIn("An admin can set it up here.", html)
+        self.assertIn("connected to the TS server", html)
+        self.assertNotIn("same2", html)
+
+    def test_viewer_gets_no_setup_steps(self):
+        html = self.page(False).music_bot_page(None)
+        self.assertIn("An admin can set it up here.", html)
+        self.assertNotIn("rule num", html)
 
 
 class MinecraftAnswers(unittest.TestCase):
@@ -526,22 +639,6 @@ class NoSoftwareName(unittest.TestCase):
         Website.send_response(page, 200)
         page.send_header.assert_called_once()
         self.assertEqual(page.send_header.call_args[0][0], "Date")
-
-
-class PanelAnswers(unittest.TestCase):
-    def test_answer_that_is_no_object_is_refused(self):
-        class Answer:
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *a):
-                return False
-
-            def read(self, size):
-                return b"[1, 2, 3]"
-        with mock.patch.object(games.OPENER, "open", lambda req, timeout: Answer()):
-            with self.assertRaises(ValueError):
-                games.send_request("https://panel.example.org/api/client", "ptlc_x")
 
 
 class Passwords(unittest.TestCase):

@@ -3,6 +3,29 @@
 What changed in each version, newest first. The dashboard shows these entries too: click the version number at the
 bottom of the menu.
 
+## 1.1.2 (Beta) · 2026-12-03
+
+### New
+- Music bot page: says that TS6Hambot brings no music bot of its own and only looks after the one on your server.
+  Without a music bot there is one setup card instead of empty status cards.
+- Recommended music bot: [Panda](https://github.com/KaanBahaSever/panda) by Kaan Baha Sever, with the steps to set it
+  up. TS6Hambot only links to Panda and never controls it, the music stays in Panda.
+
+### Security
+- Panel and script keys only go to checked addresses: https with a host name, no `user:password@`, no link-local or
+  cloud metadata addresses (`169.254.x`, `fe80::`, Alibaba, Azure, AWS IPv6), no `0.x` and no multicast, also when
+  hidden in an IPv6 address. Your own network and this machine stay allowed, panels often run there.
+- The bot connects to exactly the address it checked, so the name can't point elsewhere a second later (DNS
+  rebinding). A name that can't be found is now an error instead of being tried anyway.
+- Panel server IDs are checked before they go into the address. Such setup mistakes now say what is wrong instead of
+  “did not answer”.
+
+### Fixed
+- Music bot page: an admin saw “An admin can set it up here.” while the bot was not connected to the TS server.
+
+### Thanks
+- To [Kaan Baha Sever](https://github.com/KaanBahaSever) for the permission to recommend Panda here.
+
 ## 1.1.1 (Beta) · 2026-12-03
 
 ### Fixed

@@ -13,7 +13,7 @@ from .common import (
 )
 from .permissions import OWNER_GROUP, OWNER_PERMISSIONS, ALWAYS, ROOM_KICK_POWER, PROTECTION_ONLY_BOT, grants_admin
 from .query import sender_ip, find_server, patient, new_groups_id, Query, QueryError
-from .games import Panel, Script, GAME_KINDS, GAMES
+from .games import Panel, Script, SetupError, GAME_KINDS, GAMES
 from .helpers import (
     afk_channel, channel_path, channel_ref, BLOCK_CHANNEL, find_channel, icon_value, is_spacer, num, rank_group_name
 )
@@ -1014,6 +1014,9 @@ class Bot(Bait):
                 panel.power(sid, action)
             else:
                 panel.send(action, name)
+        except SetupError as e:   # address or server ID in the settings: trying again won't help
+            log(tr_bot("{name}: {who} can't be used: {error}", name=name, who=who, error=e))
+            return tr_bot("{who} can't be used: {error}", who=who, error=e)
         except (OSError, ValueError) as e:
             log(tr_bot("{name}: {who} is not answering: {error}", name=name, who=who, error=e))
             return tr_bot("{who} did not answer. Please try again later.", who=who)

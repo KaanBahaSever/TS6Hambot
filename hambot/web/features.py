@@ -254,15 +254,16 @@ class FeaturesPages:
         if not str(m.get("name") or "").strip():
             # Not set up yet: no empty status cards that look as if a music bot existed, only the way to set one up.
             # data-flip: script.js starts the drawer at the height of this area (otherwise it would hang at the top).
-            return f"<div data-flip>{self.panda_card(admin, setup=True)}</div>{drawer}"
+            return f"<div data-flip>{self.panda_card(self.is_admin(), setup=True, connected=bool(d))}</div>{drawer}"
         # Panda always below: the drawer opens next to the rule card, so that card has to stay at the top.
-        return f"{intro}<div class=same2 data-flip>{now}{rule_card}</div>{self.panda_card(admin)}{drawer}"
+        return f"{intro}<div class=same2 data-flip>{now}{rule_card}</div>{self.panda_card(self.is_admin(), connected=bool(d))}{drawer}"
 
-    def panda_card(self, admin, setup=False):
+    def panda_card(self, admin, setup=False, connected=True):
         """
         Panda (Kaan Baha Sever's music bot) as the recommended music bot. Only a hint and a link: the bot never
         controls Panda, the music stays in Panda's own interface. With setup=True it is the whole page as long as no
-        music bot is set up (then the drawer opens next to it).
+        music bot is set up (then the drawer opens next to it). The settings drawer only exists while the bot is
+        connected (it needs the channels), so without a connection admins get the steps but no button for it.
         """
         github = (f"<a class=btn href='{PANDA_URL}' target=_blank rel='noopener noreferrer'>{tr('Panda on GitHub')}"
                   f"{li('up')}</a>")
@@ -275,7 +276,7 @@ class FeaturesPages:
                    "address of Panda's interface."),
                 tr("Panda has its own AFK mover too. Turn on only one of the two, otherwise they get in each other's way."),
             ]
-            button = (drawer_link("/music-bot", "sl-music", tr("Set up"), "btn primary") if setup
+            button = ("" if not connected else drawer_link("/music-bot", "sl-music", tr("Set up"), "btn primary") if setup
                       else drawer_link("/music-bot", "sl-music", tr("Settings")))
             steps = ("<div class=entries>"
                      + "".join(f"<div class=entry><span class='rule num'>{n}</span><div class=txt>{t}</div></div>"
@@ -290,6 +291,8 @@ class FeaturesPages:
                       "best: free, open source and made for TeamSpeak 6.")
             if not admin:
                 text += " " + tr("An admin can set it up here.")
+            elif not connected:
+                text += " " + tr("Setting it up works as soon as the bot is connected to the TS server.")
             foot = tr("Another music bot works too, the bot only needs its name. Panda is its own project: TS6Hambot "
                       "only links to it and never controls it.")
         else:
