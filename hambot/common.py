@@ -157,7 +157,9 @@ DEFAULT_SETTINGS = {
         "active": True,
         "https": True,
         "port": 8443,        # HAMBOT_PORT or SERVER_PORT (Pterodactyl) come first
-        "address": "",       # domain of the dashboard, e.g. bot.example.org (only for the display in the console)
+        "address": "",       # domain of the dashboard, e.g. bot.example.org (console display and certificate)
+        "hsts": False,       # only with a real certificate (e.g. Let's Encrypt): with the bot's own one a browser would
+                             # lock you out for a year after a certificate change
         "admin_name": "admin",
         "password": "",
         "accounts": [],
@@ -358,7 +360,8 @@ def settings_broken(err):
     manage.json can't be read. Never start as a new installation over it (accounts and keys would be gone), and never
     take a backup by itself (an old password would be valid again). Stop and say what to do.
     """
-    backups = sorted(d for d in os.listdir(BACKUPS) if os.path.isfile(os.path.join(BACKUPS, d, "manage.json")))         if os.path.isdir(BACKUPS) else []
+    backups = sorted(d for d in os.listdir(BACKUPS) if os.path.isfile(os.path.join(BACKUPS, d, "manage.json"))) \
+        if os.path.isdir(BACKUPS) else []
     log(tr_bot("manage.json can't be read ({error}). The bot does not start, so nothing gets overwritten.", error=err))
     if backups:
         log(tr_bot("Newest backup: {path} — copy it over manage.json if nothing newer is needed, then start again.",
@@ -441,6 +444,11 @@ def migrate_games(settings):
             changed = True
         if "start_all" not in srv:
             srv["start_all"] = not srv.get("allowed_groups")
+            changed = True
+        if "scan_lan" not in srv:
+            # Before 1.0.2 the bot always searched the internal network: stays on for existing servers (switch in the
+            # drawer). New servers start without it.
+            srv["scan_lan"] = True
             changed = True
     if changed:
         save_settings(settings)

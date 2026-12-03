@@ -361,7 +361,7 @@ document.addEventListener('click',function(ev){var t=ev.target;
   else if(op==='create'||op==='save')submit();
   else if(op==='gr-plus')gpop?popClose(true):popOpen();
   else if(op==='check'){var addr=w.address.trim();if(!ADDR.test(addr)){w.checkResult={ok:false,text:TR('Please write it as IP:port, e.g. 203.0.113.10:15637')};draw();return}
-    el.classList.add('working');bot({op:'address',game:w.game,address:addr}).then(function(r){if(!w)return;w.checkResult={ok:r.ok,text:r.text,address:addr};draw()})}
+    el.classList.add('working');bot({op:'address',game:w.game,address:addr}).then(function(r){if(!w)return;if(r.address){w.address=r.address;addr=r.address}w.checkResult={ok:r.ok,text:r.text,address:addr};draw()})}
   else if(op==='sk-test'){el.classList.add('working');bot({op:'script',script_url:w.script.url.trim(),script_key:w.script.key,old:w.old,name:w.name}).then(function(r){if(!w)return;w.scriptTest=r;draw()})}
   else if(op==='np-connect'){var np=w.newPanel;el.classList.add('working');
     bot({op:'panel_new',name:w.host==='kinetic'?'Kinetic':np.name,api_url:np.url,api_key:np.key}).then(function(r){if(!w)return;

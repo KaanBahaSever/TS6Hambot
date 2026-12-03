@@ -71,6 +71,28 @@ TARGET_PERMISSIONS = [
 ]
 ASSIGN_PERMISSIONS = ("i_group_needed_member_add_power", "i_group_needed_member_remove_power")
 
+# Server groups with one of these rights can change the server itself (permissions, groups, privilege keys, server
+# settings). The bot assigns groups as serveradmin, so TeamSpeak doesn't check any power then: only the admin account
+# may give or take such a group on the website, never a friend account.
+ADMIN_POWERS = ("i_permission_modify_power", "i_group_modify_power", "i_client_permission_modify_power",
+                "i_channel_permission_modify_power", "i_server_group_modify_power")
+ADMIN_RIGHTS = ("b_serverinstance_", "b_virtualserver_modify_", "b_virtualserver_token_", "b_virtualserver_servergroup_",
+                "b_virtualserver_channelgroup_", "b_virtualserver_permission_", "b_virtualserver_stop",
+                "b_virtualserver_delete")
+ADMIN_ADD_POWER = 75   # assigning groups from here on: as strong as the default Server Admin
+
+
+def grants_admin(permissions):
+    """True if a server group with these permissions ({permsid: {"permvalue": …}}) can change the server."""
+    def value(perm):
+        try:
+            return int((permissions.get(perm) or {}).get("permvalue") or 0)
+        except (TypeError, ValueError):
+            return 0
+    if any(value(p) > 0 for p in ADMIN_POWERS) or value("i_group_member_add_power") >= ADMIN_ADD_POWER:
+        return True
+    return any(p.startswith(ADMIN_RIGHTS) and value(p) > 0 for p in permissions)
+
 # Channel permissions (Channels page): who may enter which channel and where uploading is allowed. Here too TeamSpeak
 # only compares numbers, power of the group against needed power of the channel. The bot converts the ticks of all
 # channels into levels as above. Key, text, power, needed power, highest level when converting. For joining the levels

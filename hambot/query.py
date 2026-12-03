@@ -253,7 +253,7 @@ def find_server(settings):
     host = str(settings["ts_address"]).strip()
     if not host or not key:
         # Not set up yet: the start already says so, don't write it into the console every minute.
-        missing = tr_bot("Address and API key") if not host and not key else ("Adresse" if not host else "API-Key")
+        missing = tr_bot("Address and API key") if not host and not key else (tr_bot("Address") if not host else tr_bot("API key"))
         return None, tr_bot("Not set up yet: {missing} is missing (dashboard: Admin → Connection).", missing=missing)
     https = settings.get("webquery_https") is not False
     query = Query(host, port, key, sid, https, settings.get("webquery_fingerprint") or "")

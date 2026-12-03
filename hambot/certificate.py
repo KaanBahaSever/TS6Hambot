@@ -9,6 +9,7 @@ private key (PKCS#1) and the certificate (X.509 v3), both in PEM format.
 import base64
 import datetime
 import hashlib
+import ipaddress
 import math
 import os
 import secrets
@@ -110,7 +111,21 @@ def _name(cn):
 
 
 def _time(t):
-    return _tlv(0x17, t.strftime("%y%m%d%H%M%SZ").encode())   # UTCTime, valid until 2049
+    if t.year < 2050:
+        return _tlv(0x17, t.strftime("%y%m%d%H%M%SZ").encode())   # UTCTime
+    return _tlv(0x18, t.strftime("%Y%m%d%H%M%SZ").encode())       # GeneralizedTime from 2050 on
+
+
+def _alt_names(names):
+    """subjectAltName: DNS names and IP addresses the certificate is meant for (browsers ignore the CN)."""
+    items = []
+    for n in dict.fromkeys(str(x).strip().lower() for x in names if str(x or "").strip()):
+        try:
+            items.append(_tlv(0x87, ipaddress.ip_address(n.strip("[]")).packed))
+        except ValueError:
+            if all(part and len(part) < 64 for part in n.split(".")) and len(n) < 254 and n.isascii():
+                items.append(_tlv(0x82, n.encode("ascii")))
+    return _seq(*items)
 
 
 def _pem(kind, the):
@@ -119,8 +134,11 @@ def _pem(kind, the):
     return f"-----BEGIN {kind}-----\n{lines}\n-----END {kind}-----\n"
 
 
-def generate_cert(name="TS Verwaltung", days=3650):
-    """Returns (certificate as PEM, private key as PEM, SHA-256 fingerprint)."""
+def generate_cert(name="localhost", days=397, alt_names=()):
+    """
+    Returns (certificate as PEM, private key as PEM, SHA-256 fingerprint). 397 days: Apple devices and browsers refuse
+    server certificates that are valid much longer, and without subjectAltName.
+    """
     k = rsa_key()
     keyname = _seq(_int(0), *(_int(k[x]) for x in ("n", "e", "d", "p", "q", "dp", "dq", "qinv")))
     public = _seq(RSA, _tlv(0x03, b"\x00" + _seq(_int(k["n"]), _int(k["e"]))))
@@ -129,6 +147,7 @@ def generate_cert(name="TS Verwaltung", days=3650):
         _seq(_oid("2.5.29.19"), b"\x01\x01\xff", _tlv(0x04, _seq())),                # basicConstraints: no CA
         _seq(_oid("2.5.29.15"), b"\x01\x01\xff", _tlv(0x04, _tlv(0x03, b"\x05\xa0"))),  # keyUsage: signature, key
         _seq(_oid("2.5.29.37"), _tlv(0x04, _seq(_oid("1.3.6.1.5.5.7.3.1")))),          # extKeyUsage: server
+        *([_seq(_oid("2.5.29.17"), _tlv(0x04, _alt_names(alt_names)))] if alt_names else []),  # subjectAltName
     )
     tbs = _seq(
         _tlv(0xA0, _int(2)),                                    # version 3

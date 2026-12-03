@@ -5,6 +5,7 @@ data.json.broken
 *.new
 one_time_code.json
 *.pem
+web_cert.own
 backups/
 ts-cert/
 .env

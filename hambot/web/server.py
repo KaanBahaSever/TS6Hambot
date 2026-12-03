@@ -22,6 +22,7 @@ from ..icons import ICONS
 from ..certificate import fingerprint_from_file, write, generate_cert
 from .accounts import (
     ACTION_PERMISSION, BLIND_HASH, redeem_one_time_code, one_time_code_open, FAILED_ATTEMPTS, password_hash, check_password,
+    address_key, reserve_attempt, attempt_succeeded,
     looks_like_code, SESSION_HOURS, SESSIONS, LOCK
 )
 from .layout import (
@@ -65,8 +66,30 @@ OLD_ADDRESSES = {"/statistik": "/statistics", "/aktivitaet": "/activity", "/grup
                  "/einstellungen": "/settings"}
 
 
+DEADLINE = 120   # seconds for one whole request, icon uploads included
+
+
 class WebServer(ThreadingHTTPServer):
     daemon_threads = True
+    # At most this many requests at once, each its own thread. More connections are closed right away, so many slow
+    # or hanging connections can't use up memory and threads of the container.
+    slots = threading.BoundedSemaphore(64)
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
     # On Windows SO_REUSEADDR would silently let a second bot onto the same port, then the wrong one answers.
     allow_reuse_address = os.name != "nt"
 
@@ -84,8 +107,14 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
     def log_message(self, *args):
         pass  # don't write requests to the console
 
-    def version_string(self):
-        return "TS-Verwaltung"  # instead of “BaseHTTP/0.6 Python/3.x”: no version numbers for attackers
+    def send_response(self, code, message=None):
+        """
+        Like the standard, but without the “Server” header: it would name the software (“BaseHTTP/0.6 Python/3.x”).
+        Nothing on the page or in the headers says which bot runs here.
+        """
+        self.log_request(code)
+        self.send_response_only(code, message)
+        self.send_header("Date", self.date_time_string())
 
     def visitors_ip(self):
         """Address of the visitor. Via Cloudflare the real one, not Cloudflare's (many share those)."""
@@ -136,16 +165,14 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         The own password for sensitive changes (password, TS server, panels, resetting ranks). Failed attempts count per
         account as with signing in: after 10 within 15 minutes nothing works for 15 minutes, not even the right one.
         """
-        from .accounts import check_password
-        keyname = "konto:" + str(self.account.get("name", "")).lower()
+        # An own counter, not the one of the sign-in: otherwise anyone on the internet could lock out an admin who is
+        # signed in already, just by guessing wrong passwords for that name on the sign-in page.
+        keyname = "confirm:" + str(self.account.get("name", "")).lower()
         now = time.time()
-        with LOCK:
-            attempts = [t for t in FAILED_ATTEMPTS.get(keyname, []) if now - t < 900]
-            FAILED_ATTEMPTS[keyname] = attempts
-        if len(attempts) < 10 and check_password(password, self.account.get("hash")):
-            return True
-        with LOCK:
-            FAILED_ATTEMPTS.setdefault(keyname, []).append(now)
+        if reserve_attempt(FAILED_ATTEMPTS, {keyname: 10}, now) is None:
+            if check_password(password, self.account.get("hash")):
+                attempt_succeeded(FAILED_ATTEMPTS, [keyname], now, forget=[keyname])
+                return True
         log(tr_bot("Website: {name} entered a wrong password when confirming.", name=self.account.get("name")))
         time.sleep(1)
         return False
@@ -159,8 +186,9 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin")
-        if self.https:
-            # For a year the browser remembers: open this page only with https, never unencrypted again.
+        if self.https and self.bot is not None and self.bot.s["website"].get("hsts"):
+            # For a year the browser remembers: open this page only with https, never unencrypted again. Only when
+            # switched on: with the bot's own certificate the browser would then refuse “continue anyway”.
             self.send_header("Strict-Transport-Security", "max-age=31536000")
         # Scripts and styles only as own files (/script.js, /style.css), nothing in the HTML itself: if someone does
         # smuggle code into the page, the browser does not run it.
@@ -217,13 +245,50 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         Forms may only come from this page itself. Protects against a foreign website secretly pressing buttons in the
         browser of someone signed in.
         """
+        # Browsers say themselves where a request comes from: anything but the same origin is out (also another
+        # subdomain or another port of the same host).
+        fetch_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if fetch_site and fetch_site != "same-origin":
+            return False
         origin = self.headers.get("Origin") or self.headers.get("Referer") or ""
-        return bool(origin) and urllib.parse.urlsplit(origin).netloc == self.headers.get("Host", "")
+        host = (self.headers.get("Host") or "").strip()
+        if not origin or not host:
+            return False
+        try:
+            o = urllib.parse.urlsplit(origin)
+            h = urllib.parse.urlsplit("//" + host)
+            origin_port, host_port = o.port, h.port
+        except ValueError:
+            return False
+        if o.scheme not in ("http", "https") or (self.https and o.scheme != "https"):
+            return False
+        default = 443 if o.scheme == "https" else 80
+        return ((o.hostname or "") == (h.hostname or "") and o.hostname is not None
+                and (origin_port or default) == (host_port or default))
 
     # --- Requests ---
 
     def handle(self):
-        """If an unencrypted request comes in on the https port, the page redirects to https."""
+        """
+        If an unencrypted request comes in on the https port, the page redirects to https. A whole request may take at
+        most DEADLINE seconds: the timeout alone only counts the pause between two pieces, so someone sending one byte
+        every 29 seconds could otherwise keep a connection forever.
+        """
+        timer = threading.Timer(DEADLINE, self.cut_off)
+        timer.daemon = True
+        timer.start()
+        try:
+            self.handle_in_time()
+        finally:
+            timer.cancel()
+
+    def cut_off(self):
+        try:
+            socket.socket.shutdown(self.request, socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def handle_in_time(self):
         if self.https and isinstance(self.request, ssl.SSLSocket):
             try:
                 first = socket.socket.recv(self.request, 1, socket.MSG_PEEK)   # peek without TLS
@@ -314,9 +379,14 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             return self.answer(403, tr("Not allowed."), typ="text/plain; charset=utf-8")
         if self.path == "/icons":
             return self.icons_upload()  # files, bigger than the other forms
-        # Only accept numbers from 0 to 20000: with -1 read() would otherwise read until the end of the connection.
-        length_val = self.headers.get("Content-Length") or "0"
-        length_val = min(int(length_val), 20000) if length_val.isdigit() else 0
+        # Only plain digits (“²” would pass isdigit) and at most 20000: a bigger form is refused, not cut off and saved
+        # by halves.
+        length_val = (self.headers.get("Content-Length") or "0").strip()
+        if not (length_val.isascii() and length_val.isdigit()):
+            return self.answer(400, tr("Not allowed."), typ="text/plain; charset=utf-8")
+        length_val = int(length_val)
+        if length_val > 20000:
+            return self.answer(413, tr("Too much data."), typ="text/plain; charset=utf-8")
         raw = urllib.parse.parse_qs(self.rfile.read(length_val).decode("utf-8", "replace"), keep_blank_values=True)
         form = {k: v[0] for k, v in raw.items()}
         if self.path == "/login":
@@ -381,32 +451,28 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
     def login(self, form):
         ip = self.visitors_ip()
         name = form.get("name", "").strip()[:32]
-        # Failed attempts count per address and per account name, so distributed guessing is slowed down too.
-        keyname = (ip, "konto:" + name.lower())
+        # Failed attempts count per address and per account name, so distributed guessing is slowed down too. Counted
+        # before the password check, in one step: parallel requests can't all see “0 attempts”.
+        address, account_key = address_key(ip), "account:" + name.lower()
         now = time.time()
-        with LOCK:
-            if len(FAILED_ATTEMPTS) > 2000:
-                for old in [k for k, v in FAILED_ATTEMPTS.items() if not v or now - v[-1] > 900]:
-                    del FAILED_ATTEMPTS[old]
-            attempts = {k: [t for t in FAILED_ATTEMPTS.get(k, []) if now - t < 900] for k in keyname}
-            FAILED_ATTEMPTS.update(attempts)
-        if len(attempts[ip]) >= 5 or len(attempts[keyname[1]]) >= 10:
+        if reserve_attempt(FAILED_ATTEMPTS, {address: 5, account_key: 10}, now) is not None:
             return self.answer(429, self.login_page(tr("Too many failed attempts. Please try again in 15 minutes."), name))
         account = self.check_login(name, form.get("password", ""))
-        if account is None:
+        if account is not None:
+            attempt_succeeded(FAILED_ATTEMPTS, [address, account_key], now, forget=[account_key])
+        else:
             with LOCK:
-                for k in keyname:
-                    FAILED_ATTEMPTS.setdefault(k, []).append(now)
-                ip_close, account_close = len(FAILED_ATTEMPTS[ip]) == 5, len(FAILED_ATTEMPTS[keyname[1]]) == 10
+                ip_close = len(FAILED_ATTEMPTS.get(address, [])) == 5
+                account_close = len(FAILED_ATTEMPTS.get(account_key, [])) == 10
             # Failed attempts go to the console, so you notice when someone guesses passwords. The name comes from the
             # visitor: no control characters, otherwise they could fake lines in the console. After the lock nothing
             # more is added, so the console stays readable even with many attempts.
-            clean = re.sub(r"[\x00-\x1f\x7f-\x9f]", "", name) or "(leer)"
+            clean = re.sub(r"[\x00-\x1f\x7f-\x9f]", "", name) or tr_bot("(empty)")
             log(tr_bot("Website: Sign-in as “{name}” from {ip} failed.", name=clean, ip=ip))
             if ip_close or account_close:
                 # Also under Activity, which all accounts see. So the address only in the console.
-                who = f"Adresse {ip}" if ip_close else f"Konto „{clean}“"
-                log(tr_bot("Website: {who} locked for 15 minutes.", who=who))
+                log(tr_bot("Website: address {ip} locked for 15 minutes.", ip=address) if ip_close else
+                    tr_bot("Website: account “{name}” locked for 15 minutes.", name=clean))
                 event(tr_bot("Website: Too many wrong passwords when signing in as “{account}”, locked for 15 "
                                 "minutes.", account=clean), console=False)
             time.sleep(1)
@@ -427,7 +493,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         w = self.bot.s["website"]
         # One-time code from the console: first sign-in or forgotten password. Only input that looks like a code counts
         # as an attempt, otherwise a mistyped password would use up the code.
-        if looks_like_code(password) and one_time_code_open():
+        if looks_like_code(password) and one_time_code_open(name):
             ok, record = redeem_one_time_code(name, password)
             if ok:
                 first_start = record.get("purpose") == "first_start"
@@ -743,7 +809,59 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         return self.rank_icons().get(sgid) or ts_icon(icon_id) or icon_for(name, GROUPS_ICONS, "guest")
 
 
-def https_kontext():
+# Names of the website certificate up to 1.0.1. Newer ones carry the address of the website instead of a name, so
+# nothing in the browser shows which software runs here.
+OLD_CERT_NAMES = ("TS Verwaltung", "TS6Hambot")
+
+
+def own_cert_file(path):
+    """File with the fingerprint of the certificate the bot made itself (next to web_cert.pem)."""
+    return os.path.splitext(path)[0] + ".own"
+
+
+def cert_is_own(path, info):
+    """Made by the bot: fingerprint remembered when creating it, or self-signed with a name of older versions."""
+    try:
+        with open(own_cert_file(path), encoding="ascii") as f:
+            if f.read().strip() == fingerprint_from_file(path):
+                return True
+    except (OSError, ValueError, IndexError):
+        pass
+    subject = dict(x[0] for x in info.get("subject", ()))
+    return info.get("subject") == info.get("issuer") and subject.get("commonName") in OLD_CERT_NAMES
+
+
+def cert_needs_renewal(path):
+    """
+    True for the bot's own website certificate if it runs out within 30 days or has no subjectAltName (made by versions
+    before 1.0.2, 10 years without SAN). A certificate the admin put there is never touched.
+    """
+    try:
+        info = ssl._ssl._test_decode_cert(path)
+    except (AttributeError, OSError, ValueError, ssl.SSLError):
+        return False
+    if not cert_is_own(path, info):
+        return False
+    try:
+        left = ssl.cert_time_to_seconds(info["notAfter"]) - time.time()
+    except (KeyError, ValueError):
+        return True
+    return left < 30 * 86400 or not info.get("subjectAltName")
+
+
+def cert_names(settings):
+    """
+    Names and addresses for the website certificate: the entered address first (it also becomes the certificate's
+    name), then localhost and this computer's IP.
+    """
+    from ..query import own_ip
+    address = str((settings or {}).get("website", {}).get("address") or os.environ.get("HAMBOT_ADDRESS") or "").strip()
+    host = urllib.parse.urlsplit(address if "//" in address else "//" + address).hostname if address else ""
+    names = [host or "", "localhost", "127.0.0.1", "::1", own_ip() or ""]
+    return [n for n in dict.fromkeys(names) if n]
+
+
+def https_kontext(settings=None):
     """
     Own certificate for https. At the first start the bot creates it itself (hambot/certificate.py, without openssl) and
     puts it in the data folder. It is self-signed: the browser warns once at the first visit, it is encrypted anyway.
@@ -752,11 +870,16 @@ def https_kontext():
     cert = os.path.join(DATA_FOLDER, "web_cert.pem")
     keyname = os.path.join(DATA_FOLDER, "web_key.pem")
     try:
-        if not (os.path.exists(cert) and os.path.exists(keyname)):
-            text_cert, text_key, _ = generate_cert()
+        renew = os.path.exists(cert) and cert_needs_renewal(cert)
+        if renew or not (os.path.exists(cert) and os.path.exists(keyname)):
+            names = cert_names(settings)
+            # Named after the address of the website (otherwise localhost), not after the bot.
+            text_cert, text_key, own = generate_cert(name=names[0], alt_names=names)
             write(keyname, text_key, secret=True)
             write(cert, text_cert)
-            log(tr_bot("Certificate for https created (web_cert.pem and web_key.pem)."))
+            write(own_cert_file(cert), own + "\n")
+            log(tr_bot("Certificate for https renewed: the browser asks once more, compare the new fingerprint.")
+                if renew else tr_bot("Certificate for https created (web_cert.pem and web_key.pem)."))
         kontext = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         kontext.minimum_version = ssl.TLSVersion.TLSv1_2
         kontext.load_cert_chain(cert, keyname)
@@ -781,7 +904,7 @@ def start_website(bot, settings):
     port = web_port(settings)
     Website.bot = bot
     if settings["website"].get("https"):
-        kontext, fingerprint = https_kontext()
+        kontext, fingerprint = https_kontext(settings)
         if kontext is None:
             # No website without https: passwords and the API key must never travel unencrypted through the network.
             return {"port": port, "https": True, "fingerprint": "",

@@ -54,7 +54,7 @@ class AdminPages:
         tiles = (tile(tr("Trap"), trap[0], trap[1], light=bool(k.get("active") and k.get("sgid")))
                    + tile(tr("Caught"), str(month), tr("in the last 30 days"))
                    + tile(tr("Protected groups"), str(len(protected)), tr("only via this website"))
-                   + tile(tr("Failed attempts"), str(sum(n for kind, _, n, _ in fail if kind == "Adresse")),
+                   + tile(tr("Failed attempts"), str(sum(n for kind, _, n, _ in fail if kind == "address")),
                             pill(tr("{n} locked", n=locked), "bad") if locked else tr("in the last 15 minutes")))
         return (f"<div class='kpis u-n4'>{tiles}</div><div class=two-one data-flip>{self.bait_form()}"
                 f"<div class=stack>{self.forgot_card()}{self.protected_card(protected, d)}{self.ip_card()}{self.failed_attempts_card(fail)}"

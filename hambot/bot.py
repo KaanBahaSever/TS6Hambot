@@ -11,7 +11,7 @@ from .common import (
     save_settings,
     SAVE_SECONDS, STATUS_SECONDS, WAIT_STATUS_SECONDS, SEARCH_SECONDS, WAIT_WITHOUT_SERVER
 )
-from .permissions import OWNER_GROUP, OWNER_PERMISSIONS, ALWAYS, ROOM_KICK_POWER, PROTECTION_ONLY_BOT
+from .permissions import OWNER_GROUP, OWNER_PERMISSIONS, ALWAYS, ROOM_KICK_POWER, PROTECTION_ONLY_BOT, grants_admin
 from .query import sender_ip, find_server, patient, new_groups_id, Query, QueryError
 from .games import Panel, Script, GAME_KINDS, GAMES
 from .helpers import (
@@ -31,6 +31,8 @@ class Bot(Bait):
         self.groups_time = 0
         self.groups_fresh = False  # fetched once already since the bot connected?
         self.groups_state = None    # groups with members and server info, for the website
+        self.admin_groups = None    # sgids of groups that can change the server (None = not checked yet)
+        self.admin_groups_checked = (0, ())   # point in time and sgids of the last check
         self.snapshot = None            # last list of people and channels, for the website
         self.is_known = None         # clids already greeted or already present
         self.afk_moved = {}     # clid -> (previous channel, point in time)
@@ -149,10 +151,39 @@ class Bot(Bait):
             info = (self.q.cmd("serverinfo") or [{}])[0]
         except QueryError:
             info = {}
+        self.check_admin_groups(items)
         self.groups_state = {"items": items, "members": members,
                               "servername": info.get("virtualserver_name") or "TeamSpeak",
                               "slots": num(info, "virtualserver_maxclients"),
                               "default": str(info.get("virtualserver_default_server_group") or "")}
+
+    def check_admin_groups(self, items):
+        """
+        Which server groups can change the server (permissions.grants_admin). Fetched again every 30 minutes or when
+        groups were added or removed. If a group can't be checked, it counts as admin group: safe side.
+        """
+        sgids = tuple(sorted(g["sgid"] for g in items if g.get("type") == "1"))
+        last, known = self.admin_groups_checked
+        if self.admin_groups is not None and sgids == known and time.time() - last < 1800:
+            return
+        found = set()
+        for sgid in sgids:
+            try:
+                permissions = {p["permsid"]: p for p in self.q.cmd("servergrouppermlist", {"sgid": sgid},
+                                                                   flags=("-permsid",)) if p.get("permsid")}
+            except QueryError:
+                found.add(sgid)
+                continue
+            if grants_admin(permissions):
+                found.add(sgid)
+            self.guard_new_group(sgid, permissions)
+        self.admin_groups = found
+        self.admin_groups_checked = (time.time(), sgids)
+
+    def may_assign(self, sgid):
+        """Whether a friend account may give or take this group: not an admin group and already checked."""
+        return self.admin_groups is not None and str(sgid) not in self.admin_groups and \
+            str(sgid) in self.admin_groups_checked[1]
 
     def move(self, client, cid):
         try:
@@ -816,8 +847,11 @@ class Bot(Bait):
                         pass
                 return False
 
-            # On the same Kinetic machine the public IP is often not reachable: then search internally.
-            if not try_hosts(info["host"], host) and time.time() - info["searched"] > SEARCH_SECONDS:
+            # On the same Kinetic machine the public IP is often not reachable: then search internally. Only when
+            # switched on for this server: on shared hosts the neighbours are other customers, the bot could show
+            # their server.
+            if not try_hosts(info["host"], host) and srv.get("scan_lan") \
+                    and time.time() - info["searched"] > SEARCH_SECONDS:
                 info["searched"] = time.time()
                 found = search(int(port))
                 if found and try_hosts(found):
@@ -866,7 +900,11 @@ class Bot(Bait):
         online = {c["clid"]: c for c in crowd}
         for srv in self.s["game_servers"]:
             name = str(srv.get("name") or "Server")
-            info = self.query(srv)
+            try:
+                info = self.query(srv)
+            except Exception as e:   # one server answering nonsense must not stop the status of all the others
+                self.warn_once(f"status-{name}", tr_bot("{name}: status check failed ({error}).", name=name, error=e))
+                continue
 
             cid = channel_ref(channels, srv.get("status_channel_id"))
             channel = next((c for c in channels if c["cid"] == cid), None)

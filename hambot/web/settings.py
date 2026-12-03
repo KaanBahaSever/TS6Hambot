@@ -15,7 +15,7 @@ from ..query import fingerprint_normal, Query, QueryError, server_fingerprint
 from ..helpers import afk_channel, find_channel
 from ..ts_icons import save_icons
 from .. import twitch, update
-from .accounts import ACCOUNT_NAME, password_hash, check_password, PASSWORD_CHARS, PERMISSIONS, LOCK
+from .accounts import ACCOUNT_NAME, password_hash, check_password, PASSWORD_CHARS, PERMISSIONS, LOCK, SESSIONS
 from .layout import e, hidden
 from .. import i18n
 from ..i18n import tr, tr_bot
@@ -66,9 +66,11 @@ class SettingsPages:
                     return tr("The name needs 3 to 32 characters: letters, digits, spaces, dot, dash.")
                 if account is not None:
                     return tr("An account “{name}” already exists.", name=name)
-                account = {"name": name, "admin": False, "permissions": permissions, "snapshot": 0}
+                # Random start value: sessions of a deleted account with the same name never fit the new one.
+                account = {"name": name, "admin": False, "permissions": permissions,
+                           "snapshot": secrets.randbelow(2 ** 31)}
                 self.accounts().append(account)
-                text = f"Konto {name} angelegt."
+                text = tr("Account {name} created.", name=name)
             elif account is None or account.get("admin"):
                 return tr("This account can't be changed here.")
             elif op == "permissions":
@@ -80,6 +82,9 @@ class SettingsPages:
                 text = tr("Link of {name} with TeamSpeak removed.", name=name)
             elif op == "delete":
                 self.accounts().remove(account)
+                # Its sessions end right away (they would end anyway at the next page, this also frees them).
+                for token in [t for t, d in SESSIONS.items() if str(d.get("name", "")).lower() == name.lower()]:
+                    del SESSIONS[token]
                 text = tr("Account {name} deleted.", name=name)
             elif op != "password_new":
                 return tr("Unknown action.")
@@ -88,7 +93,8 @@ class SettingsPages:
             if op in ("create", "password_new"):
                 # Random start password, shown exactly once. Changing it signs out all sessions.
                 new = "".join(secrets.choice(PASSWORD_CHARS) for _ in range(14))
-                account.update(hash=password_hash(new), snapshot=account.get("snapshot", 0) + 1)
+                # The admin knows this password: the friend sets an own one right after signing in.
+                account.update(hash=password_hash(new), snapshot=account.get("snapshot", 0) + 1, new_password=True)
                 data["once"] = (account["name"], new)
             try:
                 save_settings(self.bot.s)

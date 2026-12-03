@@ -56,7 +56,7 @@ def reset_password(name="", settings=None):
     if account is None:
         console(tr_bot("No account “{name}”. Existing accounts: {accounts}", name=name, accounts=', '.join(str(k.get('name')) for k in accounts)))
         return 1
-    code = generate_one_time_code(account["name"], "reset", RESET_MINUTES, groups=2)
+    code = generate_one_time_code(account["name"], "reset", RESET_MINUTES)
     address = dashboard_address(settings, None)
     console(DASH)
     console(tr_bot("  One-time code for “{name}”:  {code}", name=account['name'], code=code))
@@ -78,7 +78,8 @@ def ts_cert(folder="", new=False):
     cert, keyname = os.path.join(folder, "query.pem"), os.path.join(folder, "query-key.pem")
     os.makedirs(folder, exist_ok=True)
     if new or not (os.path.exists(cert) and os.path.exists(keyname)):
-        text_cert, text_key, _ = generate_cert(name=tr_bot("TeamSpeak Web Query"))
+        # Long valid on purpose: the bot pins its fingerprint, a new one would have to be confirmed again.
+        text_cert, text_key, _ = generate_cert(name=tr_bot("TeamSpeak Web Query"), days=3650)
         write(keyname, text_key, secret=True)
         write(cert, text_cert)
         # In Docker the TS server runs as another user and must be able to read the key. Only bot and TS server see the

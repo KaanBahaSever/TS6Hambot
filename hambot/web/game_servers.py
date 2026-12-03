@@ -173,7 +173,7 @@ class GamesPages:
                 "script_url": str(srv.get("script_url") or ""), "script_key": bool(srv.get("script_key")),
                 "ch": ch, "parent": parent, "start_all": bool(srv.get("start_all", not srv.get("allowed_groups"))),
                 "groups": [str(g) for g in srv.get("allowed_groups") or []],
-                "pause": minutes(srv.get("lock_minutes", 5)),
+                "pause": minutes(srv.get("lock_minutes", 5)), "scan_lan": bool(srv.get("scan_lan")),
                 "title": status.get("channel_name", "") if status else ""})
         return {"panels": [panel_short(p) for p in bot.s["panels"]], "server": server, "groups": groups,
                 "ranks": rank_groups, "channels": [[cid, p] for cid, p in paths.items()], "spacer": bool(spacer),
@@ -298,7 +298,9 @@ class GamesPages:
         lock = minutes(field("lock_minutes").replace(",", "."))
         new.update(name=name, game=game, address=address, control=control, start_all=field("start_all") == "1",
                    allowed_groups=[] if field("start_all") == "1" else groups,
-                   lock_minutes=int(lock) if lock.is_integer() else lock)
+                   lock_minutes=int(lock) if lock.is_integer() else lock,
+                   # Search the internal network: only the drawer has the switch, the wizard keeps what was set.
+                   scan_lan=field("scan_lan") == "1" if field("scan_lan_shown") else bool((previous or {}).get("scan_lan")))
         return new, ""
 
     # --- Panels (Admin → Connection and the wizard) ---
@@ -426,15 +428,19 @@ class GamesPages:
         start = time.time()
         try:
             online, maximum = query_res(address)
-            return {"ok": True, "text": f"Antwortet: {online} von {maximum} Spielern, {int((time.time() - start) * 1000)} ms"}
+            return {"ok": True, "text": tr("Answers: {online} of {max} players, {ms} ms", online=online, max=maximum,
+                                           ms=int((time.time() - start) * 1000))}
         except (OSError, ValueError):
             pass
         # Like the bot itself: on the same machine the public address is often not reachable, then search internally.
         port = int(address.rpartition(":")[2])
         found = search(port) if 0 < port < 65536 else None
         if found:
-            return {"ok": True, "text": tr("No answer at that address, but on the internal network at "
-                                           "{found}:{port}. The bot uses that then.", found=found, port=port)}
+            # Taken over only because the admin asked for this test: the wizard puts the internal address into the field.
+            return {"ok": True, "address": f"{found}:{port}",
+                    "text": tr("No answer at that address, but on the internal network at {found}:{port}. The field "
+                               "now has this address. On a shared host, check that it is really your server.",
+                               found=found, port=port)}
         return {"ok": False, "text": tr("No answer. Is the query port right? If the server is off right now, it "
                                         "doesn't answer either.")}
 

@@ -124,9 +124,10 @@ def _answer_from(s, target):
 
 def scan_steam(port):
     """Sends an A2S request to all addresses in the internal network and returns the first one that answers."""
+    candidates = list(internal_net())
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.settimeout(0.3)
-        for candidate in internal_net():
+        for candidate in candidates:
             try:
                 s.sendto(A2S_INFO, (candidate, port))
             except OSError:
@@ -137,7 +138,7 @@ def scan_steam(port):
                 data, addr = s.recvfrom(4096)
             except OSError:  # timeout or "unreachable" from another address
                 continue
-            if data[4:5] in (b"I", b"A"):
+            if data[4:5] in (b"I", b"A") and addr[0] in candidates:   # only answers from the asked addresses
                 return addr[0]
     return None
 
@@ -187,7 +188,10 @@ def send_request(url, key, method="GET", data=None, size=1_000_000):
                  "Content-Type": "application/json", "User-Agent": "ts6-manage-bot"})
     with OPENER.open(req, timeout=15) as resp:
         body = resp.read(size)
-    return json.loads(body) if body.strip() else {}
+    answer = json.loads(body) if body.strip() else {}
+    if not isinstance(answer, dict):   # all panel and script answers are JSON objects; anything else is broken
+        raise ValueError(tr_bot("unknown answer from the panel: {data}", data=str(answer)[:200]))
+    return answer
 
 
 def address_ok(text):
@@ -245,7 +249,9 @@ class Panel:
                 items.append({"id": sid, "name": re.sub(r"[\x00-\x1f]", "", str(a.get("name") or sid))[:60],
                               "ip": ip if address_ok(ip) else "",
                               "port": port if isinstance(port, int) and 0 < port < 65536 else 0})
-            pages = ((data.get("meta") or {}).get("pagination") or {}).get("total_pages") or 1
+            meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+            pagination = meta.get("pagination") if isinstance(meta.get("pagination"), dict) else {}
+            pages = pagination.get("total_pages") or 1
             if not isinstance(pages, int) or page >= pages:
                 break
             page += 1

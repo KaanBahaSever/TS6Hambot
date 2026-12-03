@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import re
@@ -16,8 +17,61 @@ from ..migrate import migrate
 
 SESSION_HOURS = 12
 SESSIONS = {}            # cookie -> {"until": point in time, "notice": text, "name": account, "snapshot": password generation}
-FAILED_ATTEMPTS = {}         # IP or "konto:name" -> [points in time]
+FAILED_ATTEMPTS = {}         # address, "account:name" or "confirm:name" -> [points in time]
 LOCK = threading.Lock()
+ATTEMPT_WINDOW = 900         # failed attempts count for 15 minutes
+ATTEMPT_KEYS_MAX = 5000      # at most this many addresses/names are remembered at once
+
+
+def address_key(ip):
+    """Key for counting attempts per address. IPv6 by /64: one connection usually gets a whole /64 network."""
+    try:
+        a = ipaddress.ip_address(str(ip).split("%")[0])
+    except ValueError:
+        return str(ip)
+    if a.version == 6 and a.ipv4_mapped:
+        return str(a.ipv4_mapped)
+    if a.version == 6:
+        return str(ipaddress.ip_network(f"{a}/64", strict=False))
+    return str(a)
+
+
+def _make_room(table, now):
+    """Old entries out first. If it is still too full: the keys with the fewest attempts, never the locked ones first."""
+    if len(table) <= ATTEMPT_KEYS_MAX:
+        return
+    for key in [k for k, v in table.items() if not v or now - v[-1] >= ATTEMPT_WINDOW]:
+        del table[key]
+    if len(table) > ATTEMPT_KEYS_MAX:
+        for key in sorted(table, key=lambda k: (len(table[k]), table[k][-1]))[:len(table) - ATTEMPT_KEYS_MAX]:
+            del table[key]
+
+
+def reserve_attempt(table, limits, now):
+    """
+    Checks and counts an attempt in one step under the lock: {key: allowed attempts}. Returns the key that is locked,
+    or None if the attempt may go ahead (it is counted already). Parallel requests can't slip through between checking
+    and counting, and a locked key gets nothing added, so the lock doesn't get longer.
+    """
+    with LOCK:
+        _make_room(table, now)
+        for key, limit in limits.items():
+            table[key] = [t for t in table.get(key, []) if now - t < ATTEMPT_WINDOW]
+            if len(table[key]) >= limit:
+                return key
+        for key in limits:
+            table[key].append(now)
+        return None
+
+
+def attempt_succeeded(table, keys, now, forget=()):
+    """A reserved attempt was right: it doesn't count. The keys in forget start from zero again."""
+    with LOCK:
+        for key in keys:
+            if key in forget:
+                table.pop(key, None)
+            elif now in table.get(key, []):
+                table[key].remove(now)
 
 
 # What friends may do, per account by tick. The admin may do everything, settings and accounts only they.
@@ -71,56 +125,92 @@ def code_file():
     return os.path.join(DATA_FOLDER, "one_time_code.json")
 
 
-def _code_hash(code):
+def _code_hash(code, salt=""):
+    """Hash of a code. With a random salt per code (HMAC); codes from before 1.0.2 have none."""
     clean = "".join(z for z in str(code).upper() if z.isalnum())
+    if salt:
+        return hmac.new(bytes.fromhex(salt), ("hambot-code:" + clean).encode(), hashlib.sha256).hexdigest()
     return hashlib.sha256(("hambot-einmal:" + clean).encode()).hexdigest()
 
 
+def _read_codes():
+    """All codes per account name (lower case). Call under LOCK. A file from before 1.0.2 had a single code."""
+    try:
+        with open(code_file(), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    if "codes" not in data:
+        migrate(data)   # code file from before 1.0.1 (German names)
+        return {str(data.get("name", "")).lower(): data} if data.get("hash") else {}
+    codes = data.get("codes")
+    return {k: v for k, v in codes.items() if isinstance(v, dict)} if isinstance(codes, dict) else {}
+
+
+def _valid(record, now):
+    return record.get("until", 0) >= now and record.get("error", 0) < CODE_ATTEMPTS
+
+
+def _write_codes(codes):
+    """Saves the valid codes (atomically, 0600). Call under LOCK. Without codes the file goes away."""
+    from ..common import write_json
+    now = time.time()
+    codes = {k: v for k, v in codes.items() if _valid(v, now)}
+    if codes:
+        write_json(code_file(), {"codes": codes})
+    else:
+        try:
+            os.remove(code_file())
+        except OSError:
+            pass
+
+
 def generate_one_time_code(name, purpose, minutes, groups=3):
-    """New code for the account name (replaces an old one). Returns the code, e.g. “7K4P-M2QX-9TRB”."""
-    from ..common import only_for_me
+    """
+    New code for the account name (replaces an older one of this account, codes of other accounts stay). Returns the
+    code, e.g. “7K4P-M2QX-9TRB”.
+    """
     code = "-".join("".join(secrets.choice(CODE_CHARS) for _ in range(4)) for _ in range(groups))
-    with LOCK, only_for_me(code_file()) as f:
-        json.dump({"name": str(name), "purpose": purpose, "hash": _code_hash(code), "until": time.time() + minutes * 60,
-                   "error": 0}, f)
+    salt = secrets.token_hex(16)
+    with LOCK:
+        codes = _read_codes()
+        codes[str(name).lower()] = {"name": str(name), "purpose": purpose, "salt": salt, "hash": _code_hash(code, salt),
+                                    "until": time.time() + minutes * 60, "error": 0}
+        _write_codes(codes)
     return code
 
 
-def one_time_code_open():
-    """The valid code record (without the code) or None."""
-    try:
-        with open(code_file(), encoding="utf-8") as f:
-            record = json.load(f)
-    except (OSError, ValueError):
-        return None
-    if not isinstance(record, dict):
-        return None
-    migrate(record)   # code file from before 1.0.1 (German names)
-    if record.get("until", 0) < time.time() or record.get("error", 0) >= CODE_ATTEMPTS:
-        return None
-    return record
+def one_time_code_open(name=None):
+    """The valid code record of this account (without the code), with name=None any valid one, otherwise None."""
+    now = time.time()
+    with LOCK:
+        codes = _read_codes()
+    if name is not None:
+        record = codes.get(str(name).strip().lower())
+        return record if record and _valid(record, now) else None
+    return next((r for r in codes.values() if _valid(r, now)), None)
 
 
 def redeem_one_time_code(name, code):
     """
     True if the code is right for this account. Then it is used up. A wrong code counts as a failed attempt, after
-    CODE_ATTEMPTS it is no longer valid. Returns (ok, record).
+    CODE_ATTEMPTS it is no longer valid. Reading, checking and counting happen in one step under the lock, so two
+    requests at the same time can't both use the same code or both get a guess for free. Returns (ok, record).
     """
-    from ..common import only_for_me
-    record = one_time_code_open()
-    if not record or str(record.get("name", "")).lower() != str(name).strip().lower():
-        return False, None
-    ok = hmac.compare_digest(record["hash"], _code_hash(code))
+    key = str(name).strip().lower()
     with LOCK:
+        codes = _read_codes()
+        record = codes.get(key)
+        if not record or not _valid(record, time.time()):
+            return False, None
+        ok = hmac.compare_digest(str(record.get("hash", "")), _code_hash(code, record.get("salt", "")))
         if ok:
-            try:
-                os.remove(code_file())
-            except OSError:
-                pass
+            codes.pop(key)
         else:
             record["error"] = record.get("error", 0) + 1
-            with only_for_me(code_file()) as f:
-                json.dump(record, f)
+        _write_codes(codes)
     return ok, record
 
 

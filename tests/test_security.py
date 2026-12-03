@@ -241,5 +241,252 @@ class SteamAnswers(unittest.TestCase):
             games.steam_status("127.0.0.1")
 
 
+class FriendCantAssignAdminGroups(unittest.TestCase):
+    """The bot assigns groups as serveradmin: a friend account must not hand out groups that can change the server."""
+
+    def test_which_groups_count_as_admin(self):
+        from hambot.permissions import grants_admin
+        self.assertFalse(grants_admin({"i_group_member_add_power": {"permvalue": "25"}}))
+        self.assertTrue(grants_admin({"i_group_member_add_power": {"permvalue": "75"}}))
+        self.assertTrue(grants_admin({"i_permission_modify_power": {"permvalue": "1"}}))
+        self.assertTrue(grants_admin({"b_virtualserver_modify_name": {"permvalue": "1"}}))
+        self.assertFalse(grants_admin({"b_virtualserver_modify_name": {"permvalue": "0"}}))
+
+    def bot(self, perms_by_sgid, failing=()):
+        from hambot.bot import Bot
+        from hambot.query import QueryError
+        b = mock.Mock()
+        b.admin_groups, b.admin_groups_checked = None, (0, ())
+
+        def cmd(name, args=None, flags=()):
+            if args["sgid"] in failing:
+                raise QueryError(1, "no")
+            return [{"permsid": k, "permvalue": v} for k, v in perms_by_sgid[args["sgid"]].items()]
+        b.q.cmd = cmd
+        items = [{"sgid": s, "type": "1"} for s in list(perms_by_sgid) + list(failing)]
+        Bot.check_admin_groups(b, items)
+        return lambda sgid: Bot.may_assign(b, sgid)
+
+    def test_admin_group_and_unchecked_group_are_refused(self):
+        may = self.bot({"6": {"i_permission_modify_power": "75"}, "7": {"i_group_member_add_power": "10"}},
+                       failing=("8",))
+        self.assertFalse(may("6"))
+        self.assertTrue(may("7"))
+        self.assertFalse(may("8"))    # couldn't be checked: safe side
+        self.assertFalse(may("99"))   # unknown group
+
+    def test_group_locked_for_friend_but_not_for_admin(self):
+        from hambot.web.security import SecurityPages
+        page = mock.Mock()
+        page.rank_icons.return_value = {}
+        page.bot.bait_sgid.return_value = None
+        page.bot.s = {"security": {}}
+        page.bot.may_assign = lambda sgid: sgid == "7"
+        page.is_admin.return_value = False
+        self.assertTrue(SecurityPages.group_locked(page, 6))
+        self.assertEqual(SecurityPages.group_locked(page, 7), "")
+        page.is_admin.return_value = True
+        self.assertEqual(SecurityPages.group_locked(page, 6), "")
+
+
+class CountingFailedAttempts(unittest.TestCase):
+    def test_parallel_attempts_get_exactly_the_limit(self):
+        from hambot.web.accounts import reserve_attempt
+        table, now, results = {}, time.time(), []
+        start = threading.Barrier(40)
+
+        def attempt():
+            start.wait()
+            results.append(reserve_attempt(table, {"1.2.3.4": 5, "account:admin": 10}, now))
+        threads = [threading.Thread(target=attempt) for _ in range(40)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(results.count(None), 5)
+        self.assertEqual(len(table["1.2.3.4"]), 5)   # a locked key gets nothing added
+
+    def test_full_table_keeps_the_locked_keys(self):
+        from hambot.web import accounts
+        now = time.time()
+        table = {"locked": [now] * 5}
+        with mock.patch.object(accounts, "ATTEMPT_KEYS_MAX", 50):
+            for i in range(200):
+                accounts.reserve_attempt(table, {f"10.0.{i}.1": 5}, now)
+            self.assertLessEqual(len(table), 51)
+            self.assertIsNotNone(accounts.reserve_attempt(table, {"locked": 5}, now))
+
+    def test_security_page_tells_addresses_and_accounts_apart(self):
+        from hambot.web import accounts
+        from hambot.web.security import SecurityPages
+        now = time.time()
+        with mock.patch.dict(accounts.FAILED_ATTEMPTS, {"10.0.0.1": [now] * 2, "account:nora": [now] * 2,
+                                                        "confirm:admin": [now]}, clear=True):
+            kinds = sorted((kind, who) for kind, who, _, _ in SecurityPages.failed_attempts(mock.Mock()))
+        self.assertEqual(kinds, [("account", "admin"), ("account", "nora"), ("address", "10.0.0.1")])
+
+    def test_ipv6_counts_per_network(self):
+        from hambot.web.accounts import address_key
+        self.assertEqual(address_key("2001:db8:1:2::5"), address_key("2001:db8:1:2:ffff::9"))
+        self.assertNotEqual(address_key("2001:db8:1:2::5"), address_key("2001:db8:1:3::5"))
+        self.assertEqual(address_key("::ffff:10.0.0.1"), "10.0.0.1")
+
+
+class OneTimeCodes(unittest.TestCase):
+    def setUp(self):
+        from hambot.web import accounts
+        self.a = accounts
+        try:
+            os.remove(accounts.code_file())
+        except OSError:
+            pass
+
+    def test_codes_of_two_accounts_both_stay_valid(self):
+        c1 = self.a.generate_one_time_code("admin", "reset", 10)
+        c2 = self.a.generate_one_time_code("Nora", "reset", 10)
+        self.assertTrue(self.a.redeem_one_time_code("admin", c1)[0])
+        self.assertTrue(self.a.redeem_one_time_code("nora", c2)[0])
+        self.assertIsNone(self.a.one_time_code_open("admin"))
+
+    def test_code_works_only_once_also_in_parallel(self):
+        code = self.a.generate_one_time_code("admin", "reset", 10)
+        results = []
+        start = threading.Barrier(10)
+
+        def redeem():
+            start.wait()
+            results.append(self.a.redeem_one_time_code("admin", code)[0])
+        threads = [threading.Thread(target=redeem) for _ in range(10)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(results.count(True), 1)
+
+    def test_code_file_of_an_older_version_still_works(self):
+        code = "7K4P-M2QX-9TRB"
+        with open(self.a.code_file(), "w", encoding="utf-8") as f:
+            json.dump({"name": "admin", "purpose": "reset", "hash": self.a._code_hash(code),
+                       "until": time.time() + 600, "error": 0}, f)
+        self.assertFalse(self.a.redeem_one_time_code("other", code)[0])
+        self.assertTrue(self.a.redeem_one_time_code("admin", code)[0])
+
+
+class DeletedAccount(unittest.TestCase):
+    def test_sessions_end_when_the_account_is_deleted(self):
+        from hambot.web.accounts import SESSIONS
+        s = {"website": {"accounts": [{"name": "admin", "admin": True}, {"name": "Nora", "snapshot": 1}]}}
+        page = FakePage(s)
+        page.find_account = lambda n: next((a for a in s["website"]["accounts"] if a["name"].lower() == n.lower()), None)
+        page.accounts = lambda: s["website"]["accounts"]
+        SESSIONS["t-nora"] = {"name": "Nora", "until": time.time() + 60}
+        SESSIONS["t-admin"] = {"name": "admin", "until": time.time() + 60}
+        settings_page.SettingsPages.change_accounts(page, {"op": ["delete"], "name": ["nora"]}, {})
+        self.assertNotIn("t-nora", SESSIONS)
+        self.assertIn("t-admin", SESSIONS)
+
+    def test_new_account_with_the_same_name_gets_another_snapshot(self):
+        s = {"website": {"accounts": [{"name": "admin", "admin": True}]}}
+        page = FakePage(s)
+        page.find_account = lambda n: None
+        page.accounts = lambda: s["website"]["accounts"]
+        settings_page.SettingsPages.change_accounts(page, {"op": ["create"], "name": ["Nora"]}, {})
+        self.assertNotEqual(s["website"]["accounts"][1]["snapshot"], 1)   # old sessions had snapshot 1 at most
+
+
+class TrapLog(unittest.TestCase):
+    def test_nickname_cant_put_another_id_in_front(self):
+        from hambot.trap import ASSIGNMENT
+        line = ("client 'Victim'(id:5) was added to servergroup 'Bait'(id:30) by client "
+                "'x'(id:42) by client 'y'(id:7)")
+        m = ASSIGNMENT.search(line)
+        self.assertEqual((m.group(1), m.group(2), m.group(3)), ("5", "30", "7"))
+
+
+class FormsOnlyFromThisPage(unittest.TestCase):
+    def check(self, headers, https=True):
+        from hambot.web.server import Website
+        page = mock.Mock()
+        page.headers, page.https = headers, https
+        return Website.same_origin(page)
+
+    def test_origins(self):
+        self.assertTrue(self.check({"Origin": "https://bot.example.org", "Host": "bot.example.org:443"}))
+        self.assertTrue(self.check({"Origin": "https://bot.example.org:8443", "Host": "bot.example.org:8443"}))
+        self.assertFalse(self.check({"Origin": "https://bot.example.org:9999", "Host": "bot.example.org:8443"}))
+        self.assertFalse(self.check({"Origin": "http://bot.example.org:8443", "Host": "bot.example.org:8443"}))
+        self.assertFalse(self.check({"Origin": "https://evil.example.org", "Host": "bot.example.org"}))
+        self.assertFalse(self.check({"Origin": "https://bot.example.org", "Host": "bot.example.org",
+                                     "Sec-Fetch-Site": "same-site"}))
+        self.assertFalse(self.check({"Host": "bot.example.org"}))
+
+
+class WebsiteCertificate(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.mkdtemp(dir=DATA)
+        self.settings = {"website": {"https": True, "address": "https://bot.example.org:8443"}}
+
+    def test_new_certificate_carries_the_address_not_the_bot(self):
+        import ssl
+        from hambot.web import server
+        with mock.patch.object(server, "DATA_FOLDER", self.folder):
+            context, fp = server.https_kontext(self.settings)
+        path = os.path.join(self.folder, "web_cert.pem")
+        info = ssl._ssl._test_decode_cert(path)
+        self.assertEqual(info["subject"], ((("commonName", "bot.example.org"),),))
+        self.assertIn(("DNS", "bot.example.org"), info["subjectAltName"])
+        self.assertIn(("DNS", "localhost"), info["subjectAltName"])
+        days = (ssl.cert_time_to_seconds(info["notAfter"]) - time.time()) / 86400
+        self.assertLess(days, 400)
+        self.assertFalse(server.cert_needs_renewal(path))   # fresh and own: stays
+
+    def write(self, text):
+        path = os.path.join(self.folder, "web_cert.pem")
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+    def test_old_own_certificate_gets_renewed_foreign_one_never(self):
+        from hambot import certificate
+        from hambot.web.server import cert_needs_renewal
+        old, _, _ = certificate.generate_cert(name="TS Verwaltung", days=3650)   # as before 1.0.2: no SAN
+        self.assertTrue(cert_needs_renewal(self.write(old)))
+        other, _, _ = certificate.generate_cert(name="Someone else", days=3650)  # put there by the admin
+        self.assertFalse(cert_needs_renewal(self.write(other)))
+        short, _, fp = certificate.generate_cert(name="bot.example.org", days=10, alt_names=("bot.example.org",))
+        path = self.write(short)
+        self.assertFalse(cert_needs_renewal(path))                # not marked as ours: never touched
+        with open(os.path.join(self.folder, "web_cert.own"), "w") as f:
+            f.write(fp + "\n")
+        self.assertTrue(cert_needs_renewal(path))                 # ours and runs out soon
+
+
+class NoSoftwareName(unittest.TestCase):
+    def test_answers_have_no_server_header(self):
+        from hambot.web.server import Website
+        page = mock.Mock()
+        page.request_version = "HTTP/1.1"
+        page._headers_buffer = []
+        Website.send_response(page, 200)
+        page.send_header.assert_called_once()
+        self.assertEqual(page.send_header.call_args[0][0], "Date")
+
+
+class PanelAnswers(unittest.TestCase):
+    def test_answer_that_is_no_object_is_refused(self):
+        class Answer:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self, size):
+                return b"[1, 2, 3]"
+        with mock.patch.object(games.OPENER, "open", lambda req, timeout: Answer()):
+            with self.assertRaises(ValueError):
+                games.send_request("https://panel.example.org/api/client", "ptlc_x")
+
+
 if __name__ == "__main__":
     unittest.main()

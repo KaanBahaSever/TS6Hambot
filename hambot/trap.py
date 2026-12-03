@@ -26,7 +26,10 @@ NEW_SECONDS = 60
 KICK_LENGTH = 40
 # This is how a group assignment shows in the log of the TS server (TS3 format). If it doesn't fit with TS6, only the
 # one who received the bait gets kicked.
-ASSIGNMENT = re.compile(r"\(id:(\d+)\) was added to servergroup '.*?'\(id:(\d+)\) by client '.*?'\(id:(\d+)\)")
+# The one who assigned is the last “(id:N)” at the end of the line: greedy and anchored, so a nickname like
+# “x'(id:42) by client 'y” can't push another person's ID in. The group name is set by admins: lazy, so such a
+# nickname can't shift the group ID either.
+ASSIGNMENT = re.compile(r"\(id:(\d+)\) was added to servergroup '.*?'\(id:(\d+)\) by client '.*'\(id:(\d+)\)\s*$")
 
 
 class Bait:
@@ -179,7 +182,10 @@ class Bait:
             self.bait_job = None
 
     def remove_bait(self, sgid):
-        """Deletes the bait group. The power 1 of the other groups stays, it then hits nothing anymore."""
+        """
+        Deletes the bait group and takes back the power 1 for assigning that the trap gave all groups. Otherwise a group
+        created later with a low needed power could be assigned by everyone.
+        """
         q = self.q
         if q is None or not sgid:
             return
@@ -187,6 +193,13 @@ class Bait:
         try:
             q.cmd("servergroupdel", {"sgid": sgid, "force": 1})
             event(tr_bot("Trap: Bait group deleted."))
+            for g in [g for g in q.cmd("servergrouplist") if g.get("type") == "1"]:
+                time.sleep(1)
+                permissions = {p["permsid"]: p for p in q.cmd("servergrouppermlist", {"sgid": g["sgid"]},
+                                                              flags=("-permsid",)) if p.get("permsid")}
+                if value_from(permissions, "i_group_member_add_power") == BAIT_POWER:
+                    time.sleep(1)
+                    q.cmd("servergroupdelperm", {"sgid": g["sgid"], "permsid": "i_group_member_add_power"})
         except QueryError as e:
             log(tr_bot("Trap: Could not delete the bait group: {error}", error=e))
         except (OSError, ValueError) as e:
@@ -233,6 +246,22 @@ class Bait:
                 pass   # connection gone, the main loop reports that
             finally:
                 self.bait_seen[cldbid] = time.time()   # count from the end, snapping itself takes a moment
+
+    def guard_new_group(self, sgid, permissions):
+        """
+        While the trap is armed, every group needs at least OTHER_MIN to be assigned, also groups created later.
+        Otherwise everyone could assign such a group with the power 1 the trap gives out. Called by check_admin_groups.
+        """
+        if not self.bait_sgid() or str(sgid) == self.bait_sgid():
+            return
+        if value_from(permissions, "i_group_needed_member_add_power") < OTHER_MIN:
+            try:
+                self.bait_permission(self.q, sgid, "i_group_needed_member_add_power", OTHER_MIN)
+                log(tr_bot("Trap: protected the new group {sgid} (needed power to assign it is now {n}).",
+                           sgid=sgid, n=OTHER_MIN))
+            except QueryError as e:
+                self.warn_once(f"bait-guard-{sgid}", tr_bot("Trap: could not protect group {sgid} ({error}).",
+                                                            sgid=sgid, error=e))
 
     def is_real_admin(self, client):
         """In a group that is assigned only via the website (Groups → “Only via this website”)."""
@@ -282,7 +311,7 @@ class Bait:
             who = culprit[0].get("client_nickname", "")
             text = (tr_bot("{who} gave themselves “{group}” and gets kicked from the server.", who=who, group=group) if itself else
                     tr_bot("{who} gave {name} “{group}” and gets kicked from the server. {name} only lost it again.", who=who, name=name, group=group))
-        event(f"Falle: {text}")
+        event(tr_bot("Trap: {text}", text=text))
         # For debugging, in case it takes long again: how long the commands took and with which gap.
         log(tr_bot("Trap: done in {seconds} s (gap between commands {gap} s).", seconds=format(time.monotonic() - start, '.1f'), gap=format(Query.GAP, 'g')))
         catch = self.data.setdefault("bait", [])
