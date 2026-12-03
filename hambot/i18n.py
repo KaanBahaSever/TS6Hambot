@@ -1,13 +1,15 @@
 """
-Translations. The code contains the English texts, they are also the key. For every other language there is a file in
-the folder languages/ next to start.py, e.g. languages/de.json. The texts are grouped by where they appear:
+Translations. The code contains the English texts, they are also the key. For every other language there is a text file
+in the folder languages/ next to start.py, e.g. languages/de.txt: a short guide in // comments, then the texts grouped by
+page, the English on the left, the translation in quotes on the right, all = in one column:
 
-    {"_name": "Deutsch", "_how_to": ["…"],
-     "Menu, page frame and sign-in": {"_about": "…", "Sign in": "Anmelden", "Connected to {address}": "Verbunden mit {address}"}}
+    Language name                                     = "Deutsch"
+    Sign in                                           = "Anmelden"
+    Connected to {address}                            = "Verbunden mit {address}"
 
-Keys starting with _ are notes for translators (only "_name" is used: the name in the language menu). An old flat file
-without groups works too. A new language: python tools/languages.py fr, translate, restart the bot. If a text is missing,
-it shows in English. So does a translation whose {placeholders} or HTML tags differ from the English text.
+A text too long for the column stands alone, its = "…" line follows. A new language: python tools/languages.py fr,
+translate, restart the bot. If a text is missing, it shows in English. So does a translation whose {placeholders} or
+HTML tags differ from the English text. Old .json files ({"English": "translation"}) still work.
 
 Language files count as code: they may contain HTML like <b> and come only from the repo or from the server's admin.
 """
@@ -19,6 +21,7 @@ import threading
 
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "languages")
 DEFAULT = "en"
+LANGUAGE_NAME = "Language name"
 _texts = {}
 _names = {"en": "English"}
 _local = threading.local()
@@ -35,6 +38,9 @@ class _Rest(dict):
 
 _PLACEHOLDER = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*\}")
 _TAG = re.compile(r"</?[A-Za-z]+[^<>]*>")
+_LINE = re.compile(r'^(.*?)\s+=\s+"(.*)"\s*$')
+_NEXT = re.compile(r'^\s*=\s+"(.*)"\s*$')
+CODE = re.compile(r"[a-z]{2}(-[a-z]{2})?")
 
 
 def fits(english, translated):
@@ -42,8 +48,61 @@ def fits(english, translated):
     return all(sorted(p.findall(english)) == sorted(p.findall(translated)) for p in (_PLACEHOLDER, _TAG))
 
 
+def escape(text):
+    """A text for one line of a language file: backslash and line break written as \\\\ and \\n."""
+    return text.replace("\\", "\\\\").replace("\n", "\\n")
+
+
+def _unescape(text):
+    return re.sub(r"\\([\\n])", lambda m: "\n" if m.group(1) == "n" else "\\", text)
+
+
+def _key(text):
+    """English text from the left side: in quotes when it starts or ends with spaces."""
+    if len(text) >= 2 and text[0] == text[-1] == '"':
+        text = text[1:-1]
+    text = _unescape(text)
+    return "_name" if text == LANGUAGE_NAME else text
+
+
+def read_text(source):
+    """{English: translation} and [(line number, problem)] from a language file in the text layout."""
+    found, problems, pending = {}, [], None
+
+    def unread():
+        problems.append((pending[0], "line not understood: is a quote or the = missing?"))
+
+    for number, line in enumerate(source.splitlines(), 1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("//"):
+            if pending:
+                unread()
+                pending = None
+            continue
+        following = _NEXT.match(line)
+        if following and pending:
+            key, value = _key(pending[1]), following.group(1)
+            pending = None
+        else:
+            if pending:
+                unread()
+                pending = None
+            whole = _LINE.match(line)
+            if not whole:
+                pending = (number, stripped)
+                continue
+            key, value = _key(whole.group(1).strip()), whole.group(2)
+        if key in found:
+            problems.append((number, "this text appears twice, the last one counts"))
+        if value:
+            found[key] = _unescape(value)
+    if pending:
+        unread()
+    return found, problems
+
+
 def flatten(data):
-    """{English: translation} from a language file, with or without groups. Notes (keys with _) stay out, except _name."""
+    """{English: translation} from an old .json language file, with or without groups. Notes (keys with _) stay out."""
     found = {}
     for key, value in data.items():
         if isinstance(value, dict):
@@ -53,31 +112,48 @@ def flatten(data):
     return found
 
 
+def read_file(path):
+    """{English: translation} and problems of a .txt or old .json language file. Raises OSError/ValueError."""
+    with open(path, encoding="utf-8-sig") as f:
+        source = f.read()
+    if path.endswith(".json"):
+        data = json.loads(source)
+        return (flatten(data), []) if isinstance(data, dict) else ({}, [(1, "not a JSON object")])
+    return read_text(source)
+
+
+def files():
+    """{code: path} of all language files, .txt before an old .json of the same language."""
+    found = {}
+    if os.path.isdir(FOLDER):
+        for file in sorted(os.listdir(FOLDER)):
+            code, ending = os.path.splitext(file)
+            code = code.lower()
+            if ending in (".txt", ".json") and CODE.fullmatch(code) and code != "en":
+                if ending == ".txt" or code not in found:
+                    found[code] = os.path.join(FOLDER, file)
+    return found
+
+
 def load():
     """Reads all language files. The bot skips broken files and texts and says so in the console."""
     _texts.clear()
     _heads.clear()
-    if not os.path.isdir(FOLDER):
-        return
-    for file in sorted(os.listdir(FOLDER)):
-        code = file[:-5].lower()
-        if not file.endswith(".json") or not re.fullmatch(r"[a-z]{2}(-[a-z]{2})?", code) or code == "en":
-            continue
+    _names.clear()
+    _names["en"] = "English"
+    for code, path in files().items():
+        file = os.path.basename(path)
         try:
-            with open(os.path.join(FOLDER, file), encoding="utf-8") as f:
-                data = json.load(f)
+            texts, problems = read_file(path)
         except (OSError, ValueError) as err:
             print(f"Language file {file} skipped: {err}", flush=True)
             continue
-        if not isinstance(data, dict):
-            continue
-        texts = flatten(data)
         wrong = [k for k, v in texts.items() if k != "_name" and not fits(k, v)]
         for k in wrong:
             del texts[k]
-        if wrong:
-            print(f"Language file {file}: {len(wrong)} texts shown in English, their {{placeholders}} or tags differ. "
-                  f"python tools/languages.py lists them.", flush=True)
+        if wrong or problems:
+            print(f"Language file {file}: {len(wrong) + len(problems)} texts shown in English (line not understood or "
+                  f"{{placeholders}}/tags differ). python tools/languages.py {code} lists them.", flush=True)
         _texts[code] = texts
         _names[code] = texts.get("_name") or code
 

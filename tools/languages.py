@@ -1,15 +1,15 @@
 """
 Collects all translatable texts from the code (tr("…") in Python, TR("…") in script.js) and syncs the language files in
-languages/: new texts are added empty, unused ones are removed, translations stay. The texts are grouped by where they
-appear in the dashboard (menu order), in each group in the order of the code, and every file starts with a short guide.
+languages/: new texts are added empty, unused ones are removed, translations stay. A language file is plain text: a short
+guide in // comments, then the texts grouped by page (menu order) and in the order of the code, English on the left,
+the translation in quotes on the right, all = in one column. Old .json files are converted to .txt.
 
     python tools/languages.py          sync all language files, count missing translations, list broken ones
-    python tools/languages.py fr       create or sync languages/fr.json (template to translate)
+    python tools/languages.py fr       create or sync languages/fr.txt (template to translate)
 """
 
 import ast
 import glob
-import json
 import os
 import re
 import sys
@@ -18,25 +18,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = os.path.join(ROOT, "languages")
 sys.path.insert(0, ROOT)
 
-from hambot.i18n import fits, flatten  # noqa: E402
+from hambot.i18n import CODE, LANGUAGE_NAME, escape, fits, read_file  # noqa: E402
 
-HOW_TO = [
-    "How to translate: leave the left side (English) as it is and write your translation on the right, between the "
-    "quotes.",
-    "An empty right side shows the English text, so you can translate bit by bit.",
-    "Keep everything in {curly braces} exactly as it is, e.g. {name} or {count}: the bot puts names and numbers there. "
-    "You may move it to another place in the sentence.",
-    "Keep HTML like <b>…</b> or <a href='…'>…</a> as well and translate only the words between the tags.",
-    "Don't type a plain quotation mark inside a text, use typographic quotes like “ ” or „ “ instead.",
-    "Fill in _name with the name of your language, written in your language (e.g. Français). It shows in the "
-    "language menu.",
-    "The texts are grouped by where they appear, _about says where. Keys starting with _ are notes: don't translate "
-    "them (except _name).",
-    "Check your file with: python tools/languages.py. It counts what is missing and lists texts whose {placeholders} "
-    "or tags differ from the English. The bot shows those in English until they are fixed.",
-    "Restart the bot. Everyone picks their language under My account (bottom left), admins set the bot's language "
-    "for the console and TeamSpeak there too.",
-]
+COLUMN = 50  # the = of every line stands here; longer English texts get a line of their own
+RULE = "// " + "=" * 76
+HOW_TO = """// TS6Hambot language file
+//
+// How to translate:
+//   Write your translation between the quotes on the right. The English on the left stays as it is.
+//   Keep {{placeholders}} like {{name}} and HTML like <b>…</b>. They may move within the sentence.
+//   Empty quotes "" show the English text, so you can translate bit by bit.
+//   Long texts stand alone on a line, their translation follows on the next line.
+//
+// Check:   python tools/languages.py {code}    (counts what is missing, finds broken lines)
+// Use:     restart the bot, then pick the language under My account.
+"""
 
 # Groups in the order of the dashboard menu: (name, where the texts appear, files). Files missing here go to "Other".
 GROUPS = [
@@ -140,39 +136,76 @@ def grouped():
     return groups
 
 
-def sync(code, folder=FOLDER, quiet=False):
-    """Writes languages/<code>.json in the grouped layout and returns (missing, broken) as lists of English texts."""
-    path = os.path.join(folder, f"{code}.json")
-    old = {}
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            old = flatten(json.load(f))
-    new = {"_name": old.get("_name", code), "_how_to": HOW_TO}
-    missing, broken, used = [], [], set()
-    for name, about, texts in grouped():
-        group = {"_about": about}
+def _left(text):
+    """The English text as the left side: in quotes when it would be misread otherwise (spaces at the ends, …)."""
+    left = escape(text)
+    if left != left.strip() or left.startswith(('"', "//", "=")) or re.search(r"\s=\s", left):
+        left = f'"{left}"'
+    return left
+
+
+def line(text, translation):
+    left, right = _left(text), f'= "{escape(translation)}"'
+    if len(left) < COLUMN - 1:
+        return left.ljust(COLUMN) + right
+    return left + "\n" + " " * COLUMN + right
+
+
+def write(path, code, name, groups, old):
+    lines = [HOW_TO.format(code=code), line(LANGUAGE_NAME, name)]
+    for group, about, texts in groups:
+        while lines[-1] == "":
+            lines.pop()
+        lines += ["", "", RULE, f"// {group}", f"// {about}", RULE, ""]
         for text in texts:
-            group[text] = old.get(text, "")
-            used.add(text)
-            if not group[text]:
-                missing.append((name, text))
-            elif not fits(text, group[text]):
-                broken.append((name, text))
-        new[name] = group
-    os.makedirs(folder, exist_ok=True)
+            entry = line(text, old.get(text, ""))
+            if "\n" in entry:  # a long text with its own line: an empty line before and after it
+                lines += [""] * (lines[-1] != "") + [entry, ""]
+            else:
+                lines.append(entry)
+    while lines[-1] == "":
+        lines.pop()
     with open(path, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(new, f, ensure_ascii=False, indent=1)
-        f.write("\n")
+        f.write("\n".join(lines) + "\n")
+
+
+def sync(code, folder=FOLDER, quiet=False):
+    """
+    Writes languages/<code>.txt and returns (missing, broken) as lists of English texts. A file with lines that can't
+    be read stays as it is (so no translation gets lost): then the problems are listed and returned as broken.
+    """
+    path = os.path.join(folder, f"{code}.txt")
+    legacy = os.path.join(folder, f"{code}.json")
+    source = path if os.path.exists(path) else legacy if os.path.exists(legacy) else None
+    old, problems = read_file(source) if source else ({}, [])
+    if problems:
+        print(f"{os.path.basename(source)}: not saved, first fix these lines:")
+        for number, problem in problems:
+            print(f"  line {number}: {problem}")
+        return [], [f"line {number}" for number, _p in problems]
+    groups = grouped()
+    missing, broken, used = [], [], set()
+    for name, _about, texts in groups:
+        for text in texts:
+            used.add(text)
+            if not old.get(text):
+                missing.append((name, text))
+            elif not fits(text, old[text]):
+                broken.append((name, text))
+    os.makedirs(folder, exist_ok=True)
+    write(path, code, old.get("_name", code), groups, old)
+    if source == legacy:
+        os.remove(legacy)
     if not quiet:
         gone = [t for t in old if t != "_name" and t not in used]
-        print(f"{code}.json: {len(used)} texts, {len(missing)} without translation, "
+        converted = f" (converted from {code}.json)" if source == legacy else ""
+        print(f"{code}.txt{converted}: {len(used)} texts, {len(missing)} without translation, "
               f"{len(gone)} no longer used (removed).")
-        if missing:
-            counts = {}
-            for name, _text in missing:
-                counts[name] = counts.get(name, 0) + 1
-            for name, count in counts.items():
-                print(f"  {count:5} missing in “{name}”")
+        counts = {}
+        for name, _text in missing:
+            counts[name] = counts.get(name, 0) + 1
+        for name, count in counts.items():
+            print(f"  {count:5} missing in “{name}”")
         for name, text in broken:
             print(f"  Shown in English, {{placeholders}} or tags differ (“{name}”): {text}")
     return [t for _n, t in missing], [t for _n, t in broken]
@@ -181,9 +214,11 @@ def sync(code, folder=FOLDER, quiet=False):
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         code = sys.argv[1].lower()
-        if not re.fullmatch(r"[a-z]{2}(-[a-z]{2})?", code) or code == "en":
+        if not CODE.fullmatch(code) or code == "en":
             sys.exit("Give a language code like fr or pt-br (English is built into the code).")
         sync(code)
     else:
-        for file in sorted(glob.glob(os.path.join(FOLDER, "*.json"))):
-            sync(os.path.basename(file)[:-5])
+        codes = {os.path.splitext(os.path.basename(f))[0].lower()
+                 for f in glob.glob(os.path.join(FOLDER, "*.txt")) + glob.glob(os.path.join(FOLDER, "*.json"))}
+        for code in sorted(c for c in codes if CODE.fullmatch(c) and c != "en"):
+            sync(code)
