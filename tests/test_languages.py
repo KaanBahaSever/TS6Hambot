@@ -1,7 +1,8 @@
-"""Language files: plain text grouped by page, short guide on top, placeholder check."""
+"""Language files: JSON grouped by page, translations in one column, short guide on top, placeholder check."""
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -15,7 +16,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 from hambot import i18n  # noqa: E402
 import languages  # noqa: E402
 
-GERMAN = os.path.join(ROOT, "languages", "de.txt")
+GERMAN = os.path.join(ROOT, "languages", "de.json")
 
 
 def write(folder, name, text):
@@ -33,125 +34,111 @@ class LanguageFiles(unittest.TestCase):
         with open(GERMAN, encoding="utf-8") as f:
             committed = f.read()
         with tempfile.TemporaryDirectory() as folder:
-            write(folder, "de.txt", committed)
-            with mock.patch("builtins.print"):
-                missing, broken = languages.sync("de", folder, quiet=True)
-            self.assertEqual(read(folder, "de.txt"), committed, "run python tools/languages.py")
+            write(folder, "de.json", committed)
+            missing, broken = languages.sync("de", folder, quiet=True)
+            self.assertEqual(read(folder, "de.json"), committed, "run python tools/languages.py")
         self.assertEqual((missing, broken), ([], []))
 
     def test_layout_guide_groups_and_one_column(self):
         with open(GERMAN, encoding="utf-8") as f:
-            lines = f.read().splitlines()
-        self.assertTrue(lines[0].startswith("// TS6Hambot language file"))
-        self.assertIn('Language name                                     = "Deutsch"', lines)
-        self.assertIn('Save                                              = "Speichern"', lines)
-        headings = [lines[i + 1][3:] for i, x in enumerate(lines[:-1]) if x == languages.RULE and lines[i + 2] != ""
-                    and lines[i - 1] == ""]
-        self.assertEqual(headings, [name for name, _a, _f in languages.GROUPS])
-        for text in lines:
-            if text and not text.startswith("//") and " = \"" in text:
-                self.assertEqual(text.index("= \""), languages.COLUMN, text)
+            source = f.read()
+        data = json.loads(source)
+        self.assertEqual(list(data)[:2], ["_name", "_how_to"])
+        self.assertEqual(list(data)[2:], [name for name, _files in languages.GROUPS])
+        self.assertIn('    "Save":'.ljust(languages.COLUMN) + '"Speichern",', source.splitlines())
+        lines = source.splitlines()
+        start = lines.index('  "Menu, page frame and sign-in": {')
+        for number, line in enumerate(lines[start:], start):
+            if (line.startswith('  "') or line in ("", "  },", "  }", "}")
+                    or line.startswith(" " * languages.COLUMN + '"')):
+                continue  # heading, empty line, end of a group, translation of a long text (checked below)
+            if line.endswith('":'):  # a long English text standing alone, the translation follows
+                self.assertTrue(lines[number + 1].startswith(" " * languages.COLUMN + '"'), line)
+                continue
+            m = re.match(r'^ {4}".*?(?<!\\)": +"', line)  # the English text ends at the first quote without \
+            self.assertTrue(m, line)
+            self.assertEqual(m.end() - 1, languages.COLUMN, line)
 
     def test_long_text_on_its_own_line(self):
         long = "This page runs without https. Passwords travel unencrypted. The bot's console says what is wrong."
-        self.assertEqual(languages.line(long, "Ohne https."), long + "\n" + " " * languages.COLUMN + '= "Ohne https."')
-        self.assertEqual(languages.line("Save", ""), "Save".ljust(languages.COLUMN) + '= ""')
+        self.assertEqual(languages.entry(long, "Ohne https."),
+                         f'    "{long}":\n' + " " * languages.COLUMN + '"Ohne https.",')
+        self.assertEqual(languages.entry("Save", "", last=True), '    "Save":'.ljust(languages.COLUMN) + '""')
 
     def test_new_language_is_a_template(self):
         with tempfile.TemporaryDirectory() as folder:
             missing, broken = languages.sync("fr", folder, quiet=True)
-            texts, problems = i18n.read_file(os.path.join(folder, "fr.txt"))
-            self.assertIn("python tools/languages.py fr", read(folder, "fr.txt"))
-        self.assertEqual((texts, problems), ({"_name": "fr"}, []))
-        self.assertEqual(len(missing), sum(len(t) for _n, _a, t in languages.grouped()))
+            texts = i18n.read_file(os.path.join(folder, "fr.json"))
+            self.assertIn("python tools/languages.py fr", read(folder, "fr.json"))
+        self.assertEqual(texts, {"_name": "fr"})
+        self.assertEqual(len(missing), sum(len(t) for _n, t in languages.grouped()))
         self.assertEqual(broken, [])
 
-    def test_old_json_file_is_converted(self):
+    def test_old_flat_file_is_sorted_in(self):
         with tempfile.TemporaryDirectory() as folder:
-            with open(os.path.join(folder, "fr.json"), "w", encoding="utf-8") as f:
-                json.dump({"_name": "Français", "Save": "Enregistrer", "Not used any more": "x"}, f)
+            write(folder, "fr.json", json.dumps({"_name": "Français", "Save": "Enregistrer", "Not used any more": "x"}))
             languages.sync("fr", folder, quiet=True)
-            texts, _problems = i18n.read_file(os.path.join(folder, "fr.txt"))
-            self.assertFalse(os.path.exists(os.path.join(folder, "fr.json")))
+            texts = i18n.read_file(os.path.join(folder, "fr.json"))
         self.assertEqual(texts, {"_name": "Français", "Save": "Enregistrer"})
 
-    def test_file_with_broken_line_is_not_rewritten(self):
-        broken = 'Language name = "Français"\nSave          = "Enregistrer\nCancel        = "Annuler"\n'
+    def test_broken_file_is_not_rewritten(self):
+        broken = '{\n  "_name": "Français",\n  "Save": "Enregistrer"\n  "Cancel": "Annuler"\n}\n'
         with tempfile.TemporaryDirectory() as folder:
-            write(folder, "fr.txt", broken)
+            write(folder, "fr.json", broken)
             with mock.patch("builtins.print") as said:
                 _missing, problems = languages.sync("fr", folder)
-            self.assertEqual(read(folder, "fr.txt"), broken)
-        self.assertEqual(problems, ["line 2"])
-        self.assertIn("line 2", str(said.call_args_list))
+            self.assertEqual(read(folder, "fr.json"), broken)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("line 4", str(said.call_args_list))
+
+    def test_every_text_survives_writing_and_reading(self):
+        groups = languages.grouped()
+        old = {t: "x" + t for _n, texts in groups for t in texts}
+        with tempfile.TemporaryDirectory() as folder:
+            languages.write(os.path.join(folder, "xx.json"), "xx", "X", groups, old)
+            texts = i18n.read_file(os.path.join(folder, "xx.json"))
+        self.assertEqual(texts, {"_name": "X", **old})
 
     def test_refuses_odd_language_codes(self):
         for code in ("en", "../x", "french"):
             run = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "languages.py"), code],
                                  capture_output=True, text=True, cwd=ROOT)
             self.assertNotEqual(run.returncode, 0, code)
-        self.assertFalse(os.path.exists(os.path.join(ROOT, "x.txt")))
-
-
-class Reading(unittest.TestCase):
-    def test_text_layout(self):
-        texts, problems = i18n.read_text("\n".join([
-            "// comment",
-            'Language name      = "Français"',
-            'Save               = "Enregistrer"',
-            '"  Key: {key}"     = "  Clé : {key}"',
-            "A long text that stands alone",
-            '                   = "Un long texte avec des "guillemets""',
-            'Empty              = ""',
-            'Two\\nlines         = "Deux\\nlignes"',
-            'Path               = "C:\\\\bot"',
-        ]))
-        self.assertEqual(problems, [])
-        self.assertEqual(texts, {"_name": "Français", "Save": "Enregistrer", "  Key: {key}": "  Clé : {key}",
-                                 "A long text that stands alone": 'Un long texte avec des "guillemets"',
-                                 "Two\nlines": "Deux\nlignes", "Path": "C:\\bot"})
-
-    def test_problems_have_line_numbers(self):
-        _texts, problems = i18n.read_text('Save = "Enregistrer\n\nCancel = "Annuler"\nCancel = "Annuler"\n')
-        self.assertEqual([n for n, _p in problems], [1, 4])
-
-    def test_every_text_survives_writing_and_reading(self):
-        texts = {t: "x" + t for _n, _a, group in languages.grouped() for t in group}
-        source = "\n".join(languages.line(t, v) for t, v in texts.items())
-        read_back, problems = i18n.read_text(source)
-        self.assertEqual(problems, [])
-        self.assertEqual(read_back, texts)
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "x.json")))
 
 
 class Loading(unittest.TestCase):
     def load(self, files):
         with tempfile.TemporaryDirectory() as folder:
-            for name, text in files.items():
-                write(folder, name, text)
+            for name, data in files.items():
+                write(folder, name, data if isinstance(data, str) else json.dumps(data))
             with mock.patch.object(i18n, "FOLDER", folder), mock.patch("builtins.print") as said:
                 i18n.load()
         self.addCleanup(i18n.load)
         return said
 
-    def test_text_file_old_json_and_text_wins(self):
-        self.load({"fr.txt": 'Language name = "Français"\nLanguage = "Langue"\n',
-                   "fr.json": json.dumps({"_name": "Old", "Language": "Vieux"}),
-                   "it.json": json.dumps({"_name": "Italiano", "Language": "Lingua"})})
+    def test_grouped_and_flat_files(self):
+        self.load({"fr.json": {"_name": "Français", "_how_to": ["…"], "Menu": {"Language": "Langue"}},
+                   "it.json": {"_name": "Italiano", "Language": "Lingua"}})
         self.assertEqual(i18n.tr_in("fr", "Language"), "Langue")
         self.assertEqual(i18n.tr_in("it", "Language"), "Lingua")
         self.assertEqual(i18n.languages(), {"en": "English", "fr": "Français", "it": "Italiano"})
+        self.assertNotIn("_how_to", i18n._texts["fr"])
+
+    def test_broken_file_is_skipped_with_its_line(self):
+        said = self.load({"fr.json": '{"_name": "Français",\n "Save": "Enregistrer"\n "Cancel": "Annuler"}'})
+        self.assertNotIn("fr", i18n.languages())
+        self.assertIn("line 3", str(said.call_args))
 
     def test_translation_without_its_placeholders_shows_english(self):
-        said = self.load({"fr.txt": "\n".join([
-            'Hello {name}               = "Bonjour {nom}"',
-            'Welcome <b>{name}</b>      = "Bienvenue {name}"',
-            '{count} people, {name}     = "{name}, {count} personnes"',
-            'Broken line                = "oops',
-        ])})
+        said = self.load({"fr.json": {"_name": "Français", "Menu": {
+            "Hello {name}": "Bonjour {nom}",
+            "Welcome <b>{name}</b>": "Bienvenue {name}",
+            "{count} people, {name}": "{name}, {count} personnes"}}})
         self.assertEqual(i18n.tr_in("fr", "Hello {name}", name="Kim"), "Hello Kim")
         self.assertEqual(i18n.tr_in("fr", "Welcome <b>{name}</b>", name="Kim"), "Welcome <b>Kim</b>")
         self.assertEqual(i18n.tr_in("fr", "{count} people, {name}", count=3, name="Kim"), "Kim, 3 personnes")
-        self.assertIn("3 texts shown in English", str(said.call_args))
+        self.assertIn("2 texts shown in English", str(said.call_args))
 
     def test_fits(self):
         self.assertTrue(i18n.fits("Turn on {name}", "{name} einschalten"))

@@ -107,26 +107,25 @@ Import the Pterodactyl egg once more.
 
 ## Languages
 
-English is built into the code, German is in `languages/de.txt`. To add a language:
+English is built into the code, German is in `languages/de.json`. To add a language:
 
 ```sh
 python tools/languages.py fr
 ```
 
-This creates `languages/fr.txt`, a plain text file with a short guide at the top and all texts grouped by page
-(menu, channels, groups, game servers, …):
+This creates `languages/fr.json` with a short guide at the top and all texts grouped by page (menu, channels,
+groups, game servers, …), the translations lined up in one column:
 
-```
-// Menu, page frame and sign-in
-Language name                                     = "Français"
-Save                                              = "Enregistrer"
-Turn on {name}                                    = ""
+```json
+  "Menu, page frame and sign-in": {
+    "Save":                                             "Enregistrer",
+    "Turn on {name}":                                   "",
 ```
 
-Write the translation between the quotes on the right, the English on the left stays. Keep `{placeholders}` like
-`{name}` and HTML like `<b>…</b>`, you may move them within the sentence. Empty quotes show the English text, so you
-can translate bit by bit. Running the command again counts what is still missing per page and names lines it can't
-read. Restart the bot, then pick the language under *My account*. Pull requests welcome.
+Write the translation between the empty quotes on the right, the English on the left stays. Keep `{placeholders}`
+like `{name}` and HTML like `<b>…</b>`, you may move them within the sentence. Empty quotes show the English text, so
+you can translate bit by bit. Running the command again counts what is still missing per page and points to a missing
+comma or quote. Restart the bot, then pick the language under *My account*. Pull requests welcome.
 
 ## License
 
