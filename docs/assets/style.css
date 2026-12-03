@@ -1309,12 +1309,19 @@ display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:star
 dialog.changelog{width:min(680px,calc(100vw - 32px));height:min(760px,calc(100vh - 48px));padding:0;border:1px solid var(--line2);
   border-radius:var(--r);background:var(--card-solid);color:var(--text);box-shadow:0 24px 60px var(--shadow);overflow:hidden}
 dialog.changelog::backdrop{background:var(--scrim)}
-dialog.changelog[open],dialog.changelog:target{display:flex;flex-direction:column}
-dialog.changelog:target:not([open]){position:fixed;inset:0;margin:auto;z-index:60;box-shadow:0 0 0 100vmax var(--scrim)}
+/* While it is open the page behind it stays put: no scrolling along at the end of the list, the scrollbar keeps
+   its room so nothing jumps sideways */
+:root:has(dialog.changelog[open]){overflow:hidden;scrollbar-gutter:stable}
+dialog.changelog[open]{display:flex;flex-direction:column}
+/* Only without script: there the link #changelog shows it. With script it opens as a modal and the address loses
+   #changelog, but :target can stay until the next navigation, so these rules must not apply then. */
+@media (scripting:none){:root:has(dialog.changelog:target){overflow:hidden;scrollbar-gutter:stable}
+  dialog.changelog:target{display:flex;flex-direction:column;position:fixed;inset:0;margin:auto;z-index:60;
+    box-shadow:0 0 0 100vmax var(--scrim)}}
 .cl-box{display:flex;flex-direction:column;min-height:0;flex:1}
 .cl-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px 12px}
 .cl-head h2{font-size:18px}.cl-head form,.cl-foot form{margin:0}
-.cl-body{display:flex;flex-direction:column;gap:16px;padding:4px 22px 20px;overflow:auto;min-height:0;flex:1}
+.cl-body{display:flex;flex-direction:column;gap:16px;padding:4px 22px 20px;overflow:auto;min-height:0;flex:1;overscroll-behavior:contain}
 .cl-choice{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
 .cl-seg label{padding:4px 12px;border-radius:6px;color:var(--muted);font-size:13px;cursor:pointer;font-variant-numeric:tabular-nums}
 .cl-seg label:hover{color:var(--text)}
