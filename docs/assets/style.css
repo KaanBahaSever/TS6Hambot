@@ -1164,6 +1164,11 @@ main{container:main / inline-size;overflow-x:clip}
 .rule.on{background:rgba(var(--a),.14);color:var(--mint)}.rule svg.i{width:13px;height:13px}
 .panel.flat>.ph .state{margin:0}
 .entry:has(>.rule){flex-wrap:nowrap}.entry:has(>.rule)>.txt{min-width:0}
+/* Music bot: Panda as the recommended music bot, numbered steps instead of ticks */
+.panel.panda{display:flex;flex-direction:column}
+.panda-text{margin:0;padding:16px 20px;color:var(--muted);font-size:13px;max-width:80ch}
+.rule.num{font-size:12px;font-weight:500;color:var(--muted)}
+.panda .entries+.button_row2{padding-top:16px;border-top:1px solid var(--line)}
 
 /* Twitch: streamers as small cards, switch for the announcements above the cards */
 .kkarte.streamer{display:flex;align-items:center;gap:12px;padding:10px 8px 10px 12px}

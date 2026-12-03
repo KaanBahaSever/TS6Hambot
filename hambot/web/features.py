@@ -12,6 +12,8 @@ from .layout import e, li, pill, hidden
 from .widgets import chips, dd, drawer_link, open_param, entry, toggle_switch, tray, stepper, nested
 from ..i18n import tr
 
+PANDA_URL = "https://github.com/KaanBahaSever/panda"
+
 
 class FeaturesPages:
     """Part of the Website class (web/server.py). Replaces the expanding tiles."""
@@ -246,7 +248,58 @@ class FeaturesPages:
         rule_card = (f"<section class='panel flat card-sp' data-drawer-card=sl-music><div class=ph><h2>{tr('What the bot does with it')}</h2>"
                        f"<span class='u-ml-auto'>{head_switch}</span></div><div class=entries>{lines}</div>{footer}</section>")
         drawer = self.music_drawer(d, open_param(self.path) == "sl-music") if admin else ""
-        return f"<div class=same2 data-flip>{now}{rule_card}</div>{drawer}"
+        intro = ("<p class=hint>" + tr("The bot plays no music itself. It looks after your music bot: it brings it home when "
+                                       "it is alone or nothing plays, and shows here what is running. You control the "
+                                       "music in the music bot itself.") + "</p>")
+        if not str(m.get("name") or "").strip():
+            # Not set up yet: no empty status cards that look as if a music bot existed, only the way to set one up.
+            # data-flip: script.js starts the drawer at the height of this area (otherwise it would hang at the top).
+            return f"<div data-flip>{self.panda_card(admin, setup=True)}</div>{drawer}"
+        # Panda always below: the drawer opens next to the rule card, so that card has to stay at the top.
+        return f"{intro}<div class=same2 data-flip>{now}{rule_card}</div>{self.panda_card(admin)}{drawer}"
+
+    def panda_card(self, admin, setup=False):
+        """
+        Panda (Kaan Baha Sever's music bot) as the recommended music bot. Only a hint and a link: the bot never
+        controls Panda, the music stays in Panda's own interface. With setup=True it is the whole page as long as no
+        music bot is set up (then the drawer opens next to it).
+        """
+        github = (f"<a class=btn href='{PANDA_URL}' target=_blank rel='noopener noreferrer'>{tr('Panda on GitHub')}"
+                  f"{li('up')}</a>")
+        if admin:
+            items = [tr("Install Panda (guide on GitHub) and connect it to your TeamSpeak under Settings → Connection.")] if setup else []
+            items += [
+                tr("In Panda: let it show the current song in the name of a channel. Panda needs the permission "
+                   "b_channel_modify_name for it."),
+                tr("In TS6Hambot: Panda's name, its home, the same channel as “Channel with the title” and the "
+                   "address of Panda's interface."),
+                tr("Panda has its own AFK mover too. Turn on only one of the two, otherwise they get in each other's way."),
+            ]
+            button = (drawer_link("/music-bot", "sl-music", tr("Set up"), "btn primary") if setup
+                      else drawer_link("/music-bot", "sl-music", tr("Settings")))
+            steps = ("<div class=entries>"
+                     + "".join(f"<div class=entry><span class='rule num'>{n}</span><div class=txt>{t}</div></div>"
+                               for n, t in enumerate(items, 1))
+                     + f"</div><div class=button_row2>{button}{github}</div>")
+        else:
+            steps = f"<div class=button_row2>{github}</div>"
+        if setup:
+            title, by = tr("No music bot set up yet"), tr("Recommended: Panda by Kaan Baha Sever")
+            text = tr("TS6Hambot brings no music bot of its own. It looks after one that runs on your TeamSpeak: it "
+                      "brings it home when it is alone or nothing plays, and shows here what is running. Panda fits "
+                      "best: free, open source and made for TeamSpeak 6.")
+            if not admin:
+                text += " " + tr("An admin can set it up here.")
+            foot = tr("Another music bot works too, the bot only needs its name. Panda is its own project: TS6Hambot "
+                      "only links to it and never controls it.")
+        else:
+            title, by = "Panda", tr("Music bot by Kaan Baha Sever")
+            text = tr("Free and open source music bot for TeamSpeak 6. Songs, playlists, radio and who may do what: all of that stays in Panda.")
+            foot = tr("Panda is its own project. TS6Hambot only links to it and never controls it.")
+        anchor = " data-drawer-card=sl-music" if setup else ""
+        return (f"<section class='panel flat card-sp panda'{anchor}><div class=ph><span class=fico>{li('music')}</span>"
+                f"<h2>{title}</h2><span class=dim>{by}</span></div><p class=panda-text>{text}</p>"
+                f"{steps}<p class='footnote dim'>{foot}</p></section>")
 
     def music_drawer(self, d, opened):
         m = self.bot.s["music_bot"]
