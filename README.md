@@ -127,6 +127,15 @@ like `{name}` and HTML like `<b>…</b>`, you may move them within the sentence.
 you can translate bit by bit. Running the command again counts what is still missing per page and points to a missing
 comma or quote. Restart the bot, then pick the language under *My account*. Pull requests welcome.
 
+### Translate without Python
+
+1. Open [`languages/template.json`](https://github.com/NennMichSchinken/TS6Hambot/blob/main/languages/template.json) and click *Download raw file*.
+2. Rename it to the code of your language, e.g. `fr.json`.
+3. Open it in a plain text editor (Notepad, Notepad++, VS Code, not Word), write the name of your language in
+   `_name` and the translations between the empty quotes.
+4. Send the file as an [issue](https://github.com/NennMichSchinken/TS6Hambot/issues) or pull request. With the next
+   update everyone gets the new language.
+
 ## License
 
 [Open Software License 3.0](LICENSE) (OSL-3.0). Fonts: Inter and Inter Tight, SIL Open Font License

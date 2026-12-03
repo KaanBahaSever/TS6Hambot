@@ -128,6 +128,15 @@ englischen Text, man kann also Stück für Stück übersetzen. Ein erneuter Aufr
 zeigt, wo ein Komma oder Anführungszeichen fehlt. Bot neu starten, dann unter *Mein Konto* die Sprache wählen. Pull
 Requests willkommen.
 
+### Übersetzen ohne Python
+
+1. [`languages/template.json`](https://github.com/NennMichSchinken/TS6Hambot/blob/main/languages/template.json) öffnen und auf *Download raw file* klicken.
+2. Die Datei nach dem Code der Sprache umbenennen, z. B. `fr.json`.
+3. Mit einem einfachen Texteditor öffnen (Editor, Notepad++, VS Code, nicht Word), bei `_name` den Namen der Sprache
+   eintragen und die Übersetzungen zwischen die leeren Anführungszeichen schreiben.
+4. Die Datei als [Issue](https://github.com/NennMichSchinken/TS6Hambot/issues) oder Pull Request schicken. Mit dem
+   nächsten Update bekommen alle die neue Sprache.
+
 ## Lizenz
 
 [Open Software License 3.0](LICENSE) (OSL-3.0). Schriften: Inter und Inter Tight, SIL Open Font License
