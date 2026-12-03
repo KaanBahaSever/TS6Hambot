@@ -1,11 +1,13 @@
 """
 Translations. The code contains the English texts, they are also the key. For every other language there is a file in
-the folder languages/ next to start.py, e.g. languages/de.json:
+the folder languages/ next to start.py, e.g. languages/de.json. The texts are grouped by where they appear:
 
-    {"_name": "Deutsch", "Sign in": "Anmelden", "Connected to {address}": "Verbunden mit {address}"}
+    {"_name": "Deutsch", "_how_to": ["…"],
+     "Menu, page frame and sign-in": {"_about": "…", "Sign in": "Anmelden", "Connected to {address}": "Verbunden mit {address}"}}
 
-A new language: copy de.json (e.g. to fr.json), translate "_name" and the right-hand side, restart the bot. If a text is
-missing, it shows in English. Values in {curly braces} stay as they are. Or let tools/languages.py create the file.
+Keys starting with _ are notes for translators (only "_name" is used: the name in the language menu). An old flat file
+without groups works too. A new language: python tools/languages.py fr, translate, restart the bot. If a text is missing,
+it shows in English. So does a translation whose {placeholders} or HTML tags differ from the English text.
 
 Language files count as code: they may contain HTML like <b> and come only from the repo or from the server's admin.
 """
@@ -31,8 +33,28 @@ class _Rest(dict):
         return "{" + key + "}"
 
 
+_PLACEHOLDER = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*\}")
+_TAG = re.compile(r"</?[A-Za-z]+[^<>]*>")
+
+
+def fits(english, translated):
+    """Whether a translation keeps the {placeholders} and HTML tags of the English text (order may change)."""
+    return all(sorted(p.findall(english)) == sorted(p.findall(translated)) for p in (_PLACEHOLDER, _TAG))
+
+
+def flatten(data):
+    """{English: translation} from a language file, with or without groups. Notes (keys with _) stay out, except _name."""
+    found = {}
+    for key, value in data.items():
+        if isinstance(value, dict):
+            found.update({k: v for k, v in flatten(value).items() if k != "_name"})
+        elif isinstance(value, str) and value and (key == "_name" or not key.startswith("_")):
+            found[str(key)] = value
+    return found
+
+
 def load():
-    """Reads all language files. The bot skips broken files and says so in the console."""
+    """Reads all language files. The bot skips broken files and texts and says so in the console."""
     _texts.clear()
     _heads.clear()
     if not os.path.isdir(FOLDER):
@@ -47,9 +69,17 @@ def load():
         except (OSError, ValueError) as err:
             print(f"Language file {file} skipped: {err}", flush=True)
             continue
-        if isinstance(data, dict):
-            _texts[code] = {str(k): str(v) for k, v in data.items() if isinstance(v, str) and v}
-            _names[code] = _texts[code].get("_name") or code
+        if not isinstance(data, dict):
+            continue
+        texts = flatten(data)
+        wrong = [k for k, v in texts.items() if k != "_name" and not fits(k, v)]
+        for k in wrong:
+            del texts[k]
+        if wrong:
+            print(f"Language file {file}: {len(wrong)} texts shown in English, their {{placeholders}} or tags differ. "
+                  f"python tools/languages.py lists them.", flush=True)
+        _texts[code] = texts
+        _names[code] = texts.get("_name") or code
 
 
 def languages():

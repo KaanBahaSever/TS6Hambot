@@ -113,8 +113,16 @@ English is built into the code, German is in `languages/de.json`. To add a langu
 python tools/languages.py fr
 ```
 
-This creates `languages/fr.json` with all texts. Set `"_name"`, translate the right-hand side and keep
-`{placeholders}` as they are. Running it again lists what is still missing. Pull requests welcome.
+This creates `languages/fr.json` with all texts, grouped by page (menu, channels, groups, game servers, …) in the
+order they appear. A short guide at the top of the file explains the rest:
+
+- Fill in `"_name"` (e.g. `"Français"`) and write the translation on the right, the English on the left stays.
+- Keep `{placeholders}` like `{name}` and HTML like `<b>…</b>` as they are, you may move them within the sentence.
+- Empty texts show in English, so you can translate bit by bit.
+
+Running `python tools/languages.py` again counts what is still missing per page and lists texts whose placeholders
+don't match (the bot shows those in English). Restart the bot, then pick the language under *My account*.
+Pull requests welcome.
 
 ## License
 

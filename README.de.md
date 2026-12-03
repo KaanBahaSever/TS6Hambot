@@ -113,8 +113,16 @@ Im Code stehen die englischen Texte, Deutsch liegt in `languages/de.json`. Neue 
 python tools/languages.py fr
 ```
 
-Das legt `languages/fr.json` mit allen Texten an. `"_name"` setzen, die rechte Seite übersetzen und `{Platzhalter}`
-so lassen. Ein zweiter Aufruf zeigt, was noch fehlt. Pull Requests willkommen.
+Das legt `languages/fr.json` mit allen Texten an, nach Seiten gruppiert (Menü, Channel, Gruppen, Gameserver, …) und in
+der Reihenfolge, in der sie dort stehen. Eine kurze Anleitung oben in der Datei erklärt den Rest:
+
+- `"_name"` ausfüllen (z. B. `"Français"`) und rechts übersetzen, das Englische links bleibt.
+- `{Platzhalter}` wie `{name}` und HTML wie `<b>…</b>` so lassen, sie dürfen im Satz woanders stehen.
+- Leere Texte erscheinen auf Englisch, man kann also Stück für Stück übersetzen.
+
+Ein erneuter Aufruf von `python tools/languages.py` zählt pro Seite, was noch fehlt, und listet Texte, deren
+Platzhalter nicht passen (die zeigt der Bot auf Englisch). Bot neu starten, dann unter *Mein Konto* die Sprache wählen.
+Pull Requests willkommen.
 
 ## Lizenz
 
