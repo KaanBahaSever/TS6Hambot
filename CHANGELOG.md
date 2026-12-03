@@ -37,6 +37,10 @@ bottom of the menu.
 - No Server header and no details for visitors on errors. HSTS only when switched on.
 - Pterodactyl egg: automatic updates off by default, safer update script.
 
+### Thanks
+- To [Kaan Baha Sever](https://github.com/KaanBahaSever), maker of the music bot
+  [Panda](https://github.com/KaanBahaSever/panda), for the security and UI review most of this version is based on.
+
 ## 1.0.1 (Beta) · 2026-11-30
 
 ### Improved

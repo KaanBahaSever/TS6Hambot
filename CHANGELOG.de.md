@@ -38,6 +38,10 @@ auf die Versionsnummer.
 - Kein Server-Kopf und keine Fehlerdetails für Besucher. HSTS nur, wenn es eingeschaltet ist.
 - Pterodactyl-Egg: automatische Updates standardmäßig aus, sichereres Update-Skript.
 
+### Danke
+- An [Kaan Baha Sever](https://github.com/KaanBahaSever), der den Musikbot [Panda](https://github.com/KaanBahaSever/panda)
+  macht, für das Sicherheits- und UI-Review, auf dem diese Version größtenteils beruht.
+
 ## 1.0.1 (Beta) · 2026-11-30
 
 ### Verbessert

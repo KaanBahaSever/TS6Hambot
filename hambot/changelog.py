@@ -8,7 +8,8 @@ Format (short, on purpose):
     ### New
     - One entry. Lines that start with two spaces belong to the entry above.
 
-The files come from the repo, but the page escapes everything anyway; only `code` and **bold** become HTML.
+The files come from the repo, but the page escapes everything anyway; only `code`, **bold** and [links](https://…)
+become HTML.
 """
 
 import html
@@ -34,10 +35,13 @@ def file_for(code):
 
 
 def inline(text):
-    """Escapes the text, then `code` -> <code> and **bold** -> <b>."""
+    """Escapes the text, then `code` -> <code>, **bold** -> <b> and [text](https://…) -> a link in a new tab."""
     text = html.escape(text, quote=True)
     text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
-    return re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
+    text = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
+    # Only https and only plain characters in the address: nothing can leave the attribute.
+    return re.sub(r"\[([^\]]+)\]\((https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9._~/%-]*)?)\)",
+                  r"<a href='\2' target=_blank rel='noopener noreferrer'>\1</a>", text)
 
 
 def parse(text):

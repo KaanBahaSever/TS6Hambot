@@ -671,6 +671,14 @@ class Changelog(unittest.TestCase):
         self.assertIn("<b>bold</b>", entry)
         self.assertTrue(entry.endswith("goes on here"))
 
+    def test_only_plain_https_links(self):
+        from hambot.changelog import inline
+        self.assertEqual(inline("[Panda](https://github.com/x/panda)"),
+                         "<a href='https://github.com/x/panda' target=_blank rel='noopener noreferrer'>Panda</a>")
+        for bad in ("[x](javascript:alert(1))", "[x](http://example.org)", "[x](https://a.b/'onmouseover='y)",
+                    "[x](https://a.b/\" onclick=\"y)"):
+            self.assertNotIn("<a ", inline(bad), bad)
+
     def test_the_running_version_is_in_the_changelog(self):
         from hambot import changelog
         for code in ("en", "de"):

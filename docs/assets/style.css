@@ -1328,6 +1328,7 @@ dialog.changelog:target:not([open]){position:fixed;inset:0;margin:auto;z-index:6
 .cl-title{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.cl-title b{font-size:15px;font-weight:600}
 .cl-part h3{margin:8px 0 0;font-size:13px;font-weight:600;color:var(--text)}
 .cl-part .new-list{gap:8px;line-height:1.55;max-width:68ch}
+.cl-part li a{color:var(--mint);text-decoration:underline;text-underline-offset:3px}.cl-part li a:hover{color:var(--text)}
 .cl-part code{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:12.5px;padding:1px 5px;border-radius:5px;background:var(--inset)}
 .cl-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:14px 22px;border-top:1px solid var(--line)}
 .cl-foot>a{margin-right:auto}
