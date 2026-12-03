@@ -9,7 +9,7 @@ import urllib.parse
 from ..common import event, log, minutes, save_settings
 from ..permissions import OWNER_GROUP, is_separator
 from ..query import QueryError
-from ..games import address_ok, Panel, Script, GAME_KINDS, GAMES
+from ..games import address_ok, url_problem, Panel, Script, GAME_KINDS, GAMES
 from ..helpers import channel_ref, find_channel, GAMESERVER_ICON, GAME_CHANNELS, games_spacer, PARENT_CHANNEL
 from .layout import e, icon, li, hidden
 from .widgets import drawer_link, open_param
@@ -286,6 +286,8 @@ class GamesPages:
             url, key = field("script_url", 200), field("script_key", 200)
             if not re.fullmatch(r"https://[\x21-\x7e]{4,192}", url):
                 return None, tr("The script address has to start with https://, without spaces.")
+            if problem := url_problem(url):
+                return None, tr(problem)
             if key and not re.fullmatch(r"[\x21-\x7e]{1,200}", key):
                 return None, tr("The key contains invalid characters, e.g. a space.")
             # The saved key only stays with the same address. Otherwise it could be sent to another one.
@@ -352,6 +354,8 @@ class GamesPages:
                 return None, tr("A panel “{name}” already exists.", name=name)
         if not re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d{1,5})?(/[\x21-\x7e]*)?", url):
             return None, tr("The address has to start with https://, e.g. https://panel.example.org.")
+        if problem := url_problem(url):
+            return None, tr(problem)
         if not re.fullmatch(r"[\x21-\x7e]{8,300}", key or ""):
             return None, tr("Please enter the key (without spaces).")
         try:
@@ -394,6 +398,8 @@ class GamesPages:
                     key = str(old.get("script_key") or "")
                 if not re.fullmatch(r"https://[\x21-\x7e]{4,192}", url):
                     return {"ok": False, "text": tr("https only. Otherwise the key would travel unencrypted.")}
+                if problem := url_problem(url):
+                    return {"ok": False, "text": tr(problem)}
                 if not key:
                     return {"ok": False, "text": tr("Please enter the key first.")}
                 start = time.time()
