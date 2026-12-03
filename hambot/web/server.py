@@ -28,7 +28,7 @@ from .accounts import (
 from .layout import (
     e, GROUPS_ICONS, icon, icon_for, in_menu, li, MENU, menu_group, MONTHS, dots_drawer, FONT_FILES, page, PAGES,
     PAGES_PATHS, SCRIPT, style_file, SVG_ICONS, ts_icon, time_of_day,
-    WEEKDAYS
+    WEEKDAYS, WEEKDAYS_SHORT
 )
 from .overview import OverviewPages
 from .channels import ChannelPages
@@ -699,7 +699,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             left = "".join(f"<a class='nav{' on' if p == path else ''}' href='{p}'{' aria-current=page' if p == path else ''}>"
                             f"{li(i)}<span>{tr(text)}</span></a>" for p, i, text, *_ in items)
             marke = "<span class=badge>Admin</span>" if admin_only else ""
-            groups.append(f"<details class='grp{' hat-aktiv' if active else ''}' data-grp='{e(group)}' open>"
+            groups.append(f"<details class='grp{' has-active' if active else ''}' data-grp='{e(group)}' open>"
                            f"<summary>{li(ic)}<span>{tr(group)}</span>{marke}{li('right', 'chev')}</summary>"
                            f"<div class=kids>{left}</div></details>")
         if data:
@@ -746,7 +746,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             else:
                 content = parts[path](data)
         now = time.localtime()
-        date = tr("{day}, {month} {date}", day=tr(WEEKDAYS[now.tm_wday])[:2], date=now.tm_mday,
+        date = tr("{day}, {month} {date}", day=tr(WEEKDAYS_SHORT[now.tm_wday]), date=now.tm_mday,
                    month=tr(MONTHS[now.tm_mon - 1]))
         live = (f"<span class=live><span class='dot good'></span>{tr('connected')}</span>" if data else
                 f"<span class='live bad'><span class='dot bad'></span>{tr('not connected')}</span>")

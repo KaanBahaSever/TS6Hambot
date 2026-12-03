@@ -22,6 +22,7 @@ def read_file(name):
 
 WEEKDAYS = [mark("Monday"), mark("Tuesday"), mark("Wednesday"), mark("Thursday"), mark("Friday"),
               mark("Saturday"), mark("Sunday")]
+WEEKDAYS_SHORT = [mark("Mon"), mark("Tue"), mark("Wed"), mark("Thu"), mark("Fri"), mark("Sat"), mark("Sun")]
 MONTHS = [mark("January"), mark("February"), mark("March"), mark("April"), mark("May"), mark("June"),
           mark("July"), mark("August"), mark("September"), mark("October"), mark("November"),
           mark("December")]
@@ -279,6 +280,14 @@ SPRITE = ("<svg width=0 height=0 class='u-abs' aria-hidden=true><defs>"
 def li(name, css_class=""):
     """A line icon from LINES (see SPRITE)."""
     return f"<svg class='i{' ' + css_class if css_class else ''}' aria-hidden=true><use href='#i-{name}'/></svg>"
+
+
+def number(x):
+    """Number in the way of the current language: 1,000.5 in English, 1.000,5 in German."""
+    text = f"{x:,.0f}" if float(x).is_integer() else f"{x:,g}"
+    if i18n.current() == "de":
+        text = text.replace(",", "\0").replace(".", ",").replace("\0", ".")
+    return text
 
 
 def pill(text, kind=""):

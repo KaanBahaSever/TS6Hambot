@@ -58,7 +58,7 @@ ANSWER_MAX = 32 * 2**20
 
 class QueryError(Exception):
     def __init__(self, code, message):
-        super().__init__(f"{message} (Fehler {code})")
+        super().__init__(tr_bot("{message} (error {code})", message=message, code=code))
         self.code = code
 
 
@@ -234,7 +234,7 @@ class Query:
             if isinstance(e, ConnectionResetError):
                 return (tr_bot("Connection closed right away. The TS server is probably still blocking the bot for "
                                "too many requests. Restarting the TS server lifts the block."))
-            return f"Fehler: {e}"
+            return tr_bot("Error: {error}", error=e)
 
 
 def sender_ip(host, port):

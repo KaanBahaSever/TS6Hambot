@@ -237,9 +237,9 @@ class SetupPages:
                   + line(tr("AFK mover"), tr("Whoever stays silent for long goes to the AFK channel and comes back on "
                                           "talking."),
                           toggle("afk", a.get("active", True), tr("AFK mover")),
-                          f"<div class=fields><label class=field><span>{tr('AFK channel')}</span><select class='dd voll' "
+                          f"<div class=fields><label class=field><span>{tr('AFK channel')}</span><select class='dd full' "
                           f"name=afk_channel>{channel_opt}</select></label><label class=field><span>{tr('After')}</span>"
-                          f"<select class='dd voll' name=afk_minutes>{min_opt}</select></label></div>")
+                          f"<select class='dd full' name=afk_minutes>{min_opt}</select></label></div>")
                   + line(tr("Welcome message"), tr("Everyone who joins gets a private message."),
                           toggle("greeting", b.get("active"), tr("Welcome message")),
                           f"<input type=text name=greeting_text maxlength=1000 value='{e(greeting)}'>"

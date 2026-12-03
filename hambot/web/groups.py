@@ -19,7 +19,7 @@ from ..ts_icons import save_icons
 from .accounts import LOCK
 from .widgets import drawer_link, open_param, tray, page_tabs
 from .layout import avatar, e, GROUPS_ICONS, icon, icon_for, loading_card, li, pill, ts_icon, time_of_day, hidden
-from ..i18n import tr, tr_bot
+from ..i18n import all_translations, tr, tr_bot
 
 
 ONLINE_TEXT = "<span class='dot good'></span>online"
@@ -104,8 +104,8 @@ class GroupsPages:
                 content = f"<p class=blank>{tr('Everyone without another server group has it.')}</p>"
             else:
                 content = f"<div class=chips>{chips}</div>" if chips else f"<p class=blank>{tr('Nobody yet')}</p>"
-            number = (drawer_link("/groups", sid, str(len(items)), "cnt klick") if items else "<span class=cnt>0</span>")
-            card = (f"<article class='panel gcard{' koeder' if bait else ''}' data-drawer-card={sid}><div class=gkopf>"
+            number = (drawer_link("/groups", sid, str(len(items)), "cnt click") if items else "<span class=cnt>0</span>")
+            card = (f"<article class='panel gcard{' bait' if bait else ''}' data-drawer-card={sid}><div class=gkopf>"
                      f"{icon(self.groups_icon(sgid, g.get('name', '')))}<b>{e(g.get('name', ''))}</b>"
                      f"{'' if bait else number}<div class=right>{action}</div></div>{content}</article>")
             (rank_cards if sgid in ranks else normal).append(card)
@@ -329,7 +329,7 @@ class GroupsPages:
                 else:
                     button = (f"<form method=post action=/action>{hidden(op='give_group', sgid=sgid, cldbid=p['cldbid'], name=p['name'])}"
                              f"<button class='btn small'>{li('plus')}{tr('Give')}</button></form>")
-                lines.append(f"<div class='prow{' drin' if p['cldbid'] in inside else ''}' data-name='{e(p['name'].lower())}'>"
+                lines.append(f"<div class='prow{' inside' if p['cldbid'] in inside else ''}' data-name='{e(p['name'].lower())}'>"
                               f"{avatar(p['name'])}<div><b>{e(p['name'])}</b><small>{where}</small></div><div class=right>{button}</div></div>")
             if len(all_items) > 200:
                 lines.append(f"<p class=hint>{tr('{n} more. Search for the name to find them.', n=len(all_items) - 200)}</p>")
@@ -402,7 +402,7 @@ class GroupsPages:
                 # The bot manages rank groups and room owner itself, they can't be changed here. Separators (name
                 # without letters and digits) are not real groups, they stay as they are too. Recognize room owner by
                 # name as well, in case the rooms were never saved.
-                room = gid == owner or not owner and g.get("name", "") == OWNER_GROUP
+                room = gid == owner or not owner and g.get("name", "") in all_translations(OWNER_GROUP)
                 protected = ("rank" if kind == "Server" and gid in ranks else
                               "bait" if kind == "Server" and gid == self.bot.bait_sgid() else
                               "room" if kind == "Channel" and room else
@@ -690,7 +690,7 @@ class GroupsPages:
                                for p in guest_missing(guest, g)]
                 if not changes:
                     return tr("No permissions of Guest are missing."), back
-                title = group["name"] if len(targets) == 1 else f"{len(targets)} Gruppen"
+                title = group["name"] if len(targets) == 1 else tr("{n} groups", n=len(targets))
                 self.bot.queue_permissions(changes, title)
                 names = ", ".join(sorted({g["name"] for g, _, _ in changes}))
                 text = (tr("Missing permissions of “{name}” added: {count} permissions for {names}. The bot "
@@ -757,7 +757,7 @@ class GroupsPages:
         read = self.bot.read_job
         load = "" if read else (
             f"<form method=post action=/groups>{hidden(op='read_permissions')}"
-            f"<button class='btn{' klein' if snapshot else ' primary'}'>{tr('Reload') if snapshot else tr('Load permissions')}</button></form>")
+            f"<button class='btn{' small' if snapshot else ' primary'}'>{tr('Reload') if snapshot else tr('Load permissions')}</button></form>")
         notices = ""
         if read:
             notices = loading_card(tr("Loading permissions"), read.get("snapshot", ""),
@@ -815,7 +815,7 @@ class GroupsPages:
         if ranking:
             return f"<div id=permissions>{notices}{band}{head}{self.ranking_page()}</div>"
         return (f"<div id=permissions>{notices}{band}{head}<div class=grid-channel><nav class='panel roles gliste' "
-                f"aria-label=Gruppen>{items}</nav>{right}</div>{self.who_may_whom(server)}</div>")
+                f"aria-label='{tr('Groups')}'>{items}</nav>{right}</div>{self.who_may_whom(server)}</div>")
 
     def role(self, g, everyone, server, guest, admin):
         """
@@ -1059,7 +1059,7 @@ class GroupsPages:
                     changes.append((target, perm, w))
         if not changes:
             return tr("Nothing changed.")
-        self.bot.queue_permissions(changes, "Rangfolge")
+        self.bot.queue_permissions(changes, tr("Order of the groups"))
         n = len(changes)
         return (tr("Hierarchy saved (1 change to groups and channels). The bot transfers it in the background.")
                 if n == 1 else tr("Hierarchy saved ({n} changes to groups and channels). The bot transfers them in "

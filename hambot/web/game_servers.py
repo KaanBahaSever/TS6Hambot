@@ -7,7 +7,7 @@ import time
 import urllib.parse
 
 from ..common import event, log, minutes, save_settings
-from ..permissions import OWNER_GROUP, ROOM_AREA, is_separator
+from ..permissions import OWNER_GROUP, is_separator
 from ..query import QueryError
 from ..games import address_ok, Panel, Script, GAME_KINDS, GAMES
 from ..helpers import channel_ref, find_channel, GAMESERVER_ICON, GAME_CHANNELS, games_spacer, PARENT_CHANNEL
@@ -51,7 +51,7 @@ def error_text(err):
     if code and 300 <= code < 400:
         return tr("The address redirects. Please enter the address where the API answers directly.")
     if code:
-        return f"Antwort {code}."
+        return tr("Answer {code}.", code=code)
     if isinstance(err, ValueError):
         return str(err)[:160]
     return tr("Not reachable or no answer within 15 seconds.")
@@ -481,7 +481,7 @@ class GamesPages:
             parent = find_channel(channels, PARENT_CHANNEL)
             if parent is None:
                 parent = self.create_channel(PARENT_CHANNEL, "0")
-                notice.append(f"Channel „{PARENT_CHANNEL}“ angelegt.")
+                notice.append(tr("Channel “{name}” created.", name=PARENT_CHANNEL))
         elif not parent.isdigit():
             parent = "0"  # the TS server itself refuses an unknown channel
         choice = dict(choice)
@@ -576,26 +576,18 @@ class GamesPages:
         channel = next((c for c in channels if c["cid"] == button), None)
         if channel is None:
             button = self.create_channel(name, parent, "0")  # channel_order 0: at the very top
-            notice += " Knopf-Channel angelegt."
+            notice += " " + tr("Button channel created.")
         else:
             if channel.get("pid") != parent:
                 q.cmd("channelmove", {"cid": button, "cpid": parent, "order": 0})
                 channel["pid"] = parent
-                notice += " Knopf-Channel verschoben."
+                notice += " " + tr("Button channel moved.")
             if channel.get("channel_name") != name:
                 q.cmd("channeledit", {"cid": button, "channel_name": name})
-                notice += " Knopf-Channel umbenannt."
+                notice += " " + tr("Button channel renamed.")
         r["button_cid"] = int(button)
-        area = find_channel(channels, ROOM_AREA)
-        if area and area != parent and not any(c.get("pid") == area and c["cid"] != button for c in channels) \
-                and not any(c["cid"] == area for c in (self.bot.snapshot or {}).get("clients", [])):
-            try:
-                q.cmd("channeldelete", {"cid": area, "force": 0})
-                notice += tr(" Deleted the empty section “{room_section}”.", room_section=ROOM_AREA)
-            except QueryError as err:
-                log(tr_bot("Own rooms: Could not delete the old section “{name}”: {error}", name=ROOM_AREA, error=err))
         threading.Thread(target=self.bot.set_up_room, args=([button],), daemon=True).start()
-        return notice + tr(" The bot sets permissions and the group “{owner_group}” within the next half minute.", owner_group=OWNER_GROUP)
+        return notice + tr(" The bot sets permissions and the group “{owner_group}” within the next half minute.", owner_group=tr(OWNER_GROUP))
 
     def delete_channels(self, srv):
         """Deletes the channels of a game server in TeamSpeak. Returns a hint in case something didn't work."""

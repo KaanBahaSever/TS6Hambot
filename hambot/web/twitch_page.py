@@ -50,8 +50,8 @@ class TwitchPages:
                           f"<b>{e(login)}</b><small>{info}</small></div>{menu}</li>")
         blank = ("" if items else "<p class='muted u-p-empty u-m0'>"
                 + tr("No streamers yet. “+ Streamer” adds the first one.") + "</p>")
-        voll = len(items) >= twitch.STREAMER_MAX
-        plus = f"<button type=button class=btn data-dialog=dg-streamer{' disabled' if voll else ''}>{li('plus')}Streamer</button>"
+        full = len(items) >= twitch.STREAMER_MAX
+        plus = f"<button type=button class=btn data-dialog=dg-streamer{' disabled' if full else ''}>{li('plus')}Streamer</button>"
         streamer = (f"<section class='panel flat'><div class=ph><h2>Streamer</h2><span class=count>"
                     f"{tr('{n} of {max} · every {seconds} seconds', n=len(items), max=twitch.STREAMER_MAX, seconds=e(tw.get('interval') or 90))}</span></div>"
                     f"<ol class=kliste>{''.join(cards)}</ol>{blank}"
@@ -88,11 +88,12 @@ class TwitchPages:
         values = {"name": twitch.without_bbcode(stream["user_name"], 40), "title": twitch.without_bbcode(stream["title"], 200),
                  "game": twitch.without_bbcode(stream["game_name"], 60), "link": f"https://twitch.tv/{example}"}
         data_attr = " ".join(f"data-{k}='{e(v)}'" for k, v in values.items())
-        insert = "".join(f"<button type=button class=insert data-insert='{{{k}}}'>{{{k}}}</button>" for k in values)
+        insert = "".join(f"<button type=button class=insert data-insert='{{{k}}}' data-target=tw-text>{{{k}}}</button>"
+                         for k in values)
         notice = (f"<form method=post action=/settings class='panel flat' data-draft data-drawer-card=sl-notice>"
                    f"{hidden(part='twitch_text')}<div class=ph><h2>{tr('Announcement')}</h2>{status}</div><div class=entries>"
                    + entry(tr("Where"), target_text, drawer_link("/twitch", "sl-notice", tr("Settings")))
-                   + nested(tr("Text"), "", f"<textarea name=text maxlength=500 data-preview=tw-preview>{e(template)}</textarea>"
+                   + nested(tr("Text"), "", f"<textarea id=tw-text name=text maxlength=500 data-preview=tw-preview>{e(template)}</textarea>"
                            f"<div class=insert-row><span class=dim>{tr('Insert:')}</span>{insert}</div>"
                            f"<div class=chat><span class=dim>{tr('This is how it looks in the chat')}</span><div class=z><b>{e(sender)}:</b> "
                            f"<span id=tw-preview {data_attr}>{e(preview)}</span></div></div>"
@@ -150,7 +151,7 @@ class TwitchPages:
                   + nested(tr("Sender name"), tr("This is how the announcement appears in the chat, e.g. “Twitch”."),
                           f"<input type=text name=name maxlength=30 value='{e(tw.get('name') or '')}' "
                           f"placeholder='{e(s.get('bot_name') or 'serveradmin')}'>")
-                  + entry(tr("Check every"), f"Sekunden, {twitch.INTERVAL_MIN} bis {twitch.INTERVAL_MAX}.",
+                  + entry(tr("Check every"), tr("Seconds, {min} to {max}.", min=twitch.INTERVAL_MIN, max=twitch.INTERVAL_MAX),
                           f"<input type=number name=interval min={twitch.INTERVAL_MIN} max={twitch.INTERVAL_MAX} "
                           f"value='{e(tw.get('interval') or 90)}' class='u-w100'>")
                   + "</div>")

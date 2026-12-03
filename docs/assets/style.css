@@ -816,9 +816,9 @@ a.nav.on:hover,.seg a[aria-current]:hover,.seg button[aria-current]:hover{backgr
 
 /* Dropdown: a real <select class=dd>, the script puts its own button with a list on top (without script the normal
    field stays). s / l / full for the width. */
-select.dd{width:200px}select.dd.s{width:140px}select.dd.l{width:280px}select.dd.voll{width:100%;max-width:320px}
+select.dd{width:200px}select.dd.s{width:140px}select.dd.l{width:280px}select.dd.full{width:100%;max-width:320px}
 .dd-k{position:relative;display:inline-block;width:200px;max-width:100%;vertical-align:middle}
-.dd-k.s{width:140px}.dd-k.l{width:280px}.dd-k.voll{display:block;width:100%;max-width:320px}
+.dd-k.s{width:140px}.dd-k.l{width:280px}.dd-k.full{display:block;width:100%;max-width:320px}
 .dd-k>select{position:absolute;inset:0;width:100%;opacity:0;pointer-events:none}
 .dd-button{height:36px;width:100%;display:flex;align-items:center;gap:8px;padding:0 10px 0 12px;background:var(--inset);
 border:1px solid var(--line2);border-radius:8px;cursor:pointer;text-align:left;font-weight:500;font-size:13px;color:var(--text)}
@@ -991,7 +991,7 @@ dialog.confirm .b-footer{display:flex;justify-content:flex-end;gap:8px;padding:1
 .cl .ava{width:12px;height:12px;border-radius:50%;background:#2f5f9e;box-shadow:inset 0 0 0 3.5px #2f5f9e,inset 0 0 0 6px #8fc0ff;flex:none}
 .cl.silent .ava{background:#3a3a40;box-shadow:inset 0 0 0 3.5px #3a3a40,inset 0 0 0 6px #85858b}
 svg.bubble{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.2}
-.bubble.b-open{color:var(--ok)}.bubble.b-pw{color:var(--warn)}.bubble.b-voll{color:var(--bad)}
+.bubble.b-open{color:var(--ok)}.bubble.b-pw{color:var(--warn)}.bubble.b-full{color:var(--bad)}
 .ts-legend{display:flex;gap:12px;flex-wrap:wrap;padding:10px 8px 0;margin-top:auto;border-top:1px solid var(--line);font-size:12px;color:var(--dim)}
 .ts-legend span{display:inline-flex;align-items:center;gap:5px}.ts-legend svg.bubble{width:13px;height:13px}
 .channel-head{padding:20px 20px 16px;display:flex;flex-direction:column;gap:16px;border-bottom:1px solid var(--line)}
@@ -1066,7 +1066,7 @@ overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,.45);container:drawer / inline
 .tray .entry{flex-wrap:wrap;row-gap:10px}
 .tray .entry>.txt{flex:1 1 150px;min-width:0}
 .tray .entry>.ctrl{max-width:100%;min-width:0;justify-content:flex-start}
-.tray .dd-k{width:180px}.tray .dd-k.voll{width:100%;max-width:none}
+.tray .dd-k{width:180px}.tray .dd-k.full{width:100%;max-width:none}
 .tray .dd-list{left:auto;right:0;max-width:calc(100cqw - 40px)}
 .tray .nested .dd-list,.tray .field .dd-list{left:0;right:auto}
 .tray .lchips{justify-content:flex-start}
@@ -1227,7 +1227,7 @@ display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:star
 /* Helper classes instead of style="…" in the HTML (the Content Security Policy allows no inline styles) */
 .u-m0{margin:0!important}.u-p-footer{padding:14px 20px!important}.u-mt-auto{margin-top:auto!important}.u-jc-start{justify-content:flex-start!important}
 .u-jc-end{justify-content:flex-end!important}.u-p-top{padding:14px 20px 0!important}.u-px20{padding:0 20px!important}.u-m-box{margin:0 20px 16px!important}
-.u-w-voll{width:100%!important}.u-flex1{flex:1!important}.u-ml-auto{margin-left:auto!important}.u-w80{width:80px!important}.u-w100{width:100px!important}.u-w110{width:110px!important}
+.u-w-full{width:100%!important}.u-flex1{flex:1!important}.u-ml-auto{margin-left:auto!important}.u-w80{width:80px!important}.u-w100{width:100px!important}.u-w110{width:110px!important}
 .u-mr-auto{margin-right:auto!important}.u-as-center{align-self:center!important}.u-fs-small{font-size:12.5px!important}
 .u-grid-110{grid-template-columns:minmax(0,1fr) 110px!important}.u-as-start{align-self:flex-start!important}.u-mt16{margin-top:16px!important}
 .u-mt8{margin-top:8px!important}.u-p-empty{padding:8px 20px 16px!important}.u-p-lbl{padding:6px 20px 0!important}.u-n5{--n:5!important}.u-n4{--n:4!important}

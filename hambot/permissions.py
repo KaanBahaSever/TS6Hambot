@@ -9,8 +9,9 @@ PROTECTION_ONLY_BOT = 100
 # This much “kick power” the owner of an own room gets. Whoever needs more to be kicked
 # (i_client_needed_kick_from_channel_power, usually 50 or more for admins) stays inside.
 ROOM_KICK_POWER = 25
-ROOM_AREA = "Eigene Räume"        # name of the area, in case the rooms get their own
-OWNER_GROUP = "Raum-Besitzer"    # channel group for the owner of an own room
+# Channel group for the owner of an own room. Created in the bot's language (tr_bot), then found by its saved ID;
+# without one by its name in any language.
+OWNER_GROUP = mark("Room owner")
 
 # What the owner may do in their room (ticks under Bot → Features → Own rooms) and which TS permissions belong to it.
 # Same permissions in two entries have the same value.

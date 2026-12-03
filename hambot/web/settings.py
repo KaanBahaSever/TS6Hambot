@@ -668,7 +668,7 @@ class SettingsPages:
                 if gone not in items:
                     return tr("I don't know this streamer.")
                 items.remove(gone)
-                text = f"Streamer {gone} entfernt."
+                text = tr("Streamer {name} removed.", name=gone)
             else:
                 login = twitch.login_clean(new)
                 if login is None:

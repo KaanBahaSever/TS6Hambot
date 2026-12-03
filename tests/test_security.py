@@ -17,7 +17,8 @@ from unittest import mock
 # The data folder has to be set before hambot is imported: tests never touch a real manage.json.
 DATA = tempfile.mkdtemp(prefix="hambot-test-")
 os.environ["HAMBOT_DATA"] = DATA
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 
 from hambot import common, games  # noqa: E402
 from hambot.web import game_servers, settings as settings_page  # noqa: E402
@@ -580,12 +581,53 @@ class NamesFromVisitors(unittest.TestCase):
         self.assertEqual(image_type(b"\x89PNG\r\n\x1a\n..."), "image/png")
 
 
+class Translations(unittest.TestCase):
+    def test_placeholders_may_be_called_like_the_parameters(self):
+        from hambot.i18n import tr, tr_bot, tr_in
+        self.assertEqual(tr_bot("Trap: {text}", text="x"), "Trap: x")
+        self.assertEqual(tr("“{text}”", text="y"), "“y”")
+        self.assertEqual(tr_in("en", "{code} {text}", code=1, text=2), "1 2")
+
+    def test_numbers_by_language(self):
+        from hambot import i18n
+        from hambot.web.layout import number
+        with mock.patch.object(i18n, "current", return_value="en"):
+            self.assertEqual((number(1000), number(2.5)), ("1,000", "2.5"))
+        with mock.patch.object(i18n, "current", return_value="de"):
+            self.assertEqual((number(1000), number(2.5), number(1500.5)), ("1.000", "2,5", "1.500,5"))
+
+
 class TrapIgnoresNames(unittest.TestCase):
     def test_looking_like_the_music_bot_doesnt_help(self):
         import inspect
         from hambot import trap
         # The trap must decide by groups only, never by a nickname anyone can choose.
         self.assertNotIn("is_music_bot(", inspect.getsource(trap).replace("Not is_music_bot", ""))
+
+
+class Egg(unittest.TestCase):
+    def setUp(self):
+        with open(os.path.join(ROOT, "install", "pterodactyl", "egg-ts6hambot.json"), encoding="utf-8") as f:
+            self.egg = json.load(f)
+
+    def test_egg_waits_for_the_start_text(self):
+        # Without this text the panel shows the server as “Starting” forever.
+        done = json.loads(self.egg["config"]["startup"])["done"]
+        with open(os.path.join(ROOT, "hambot", "startup.py"), encoding="utf-8") as f:
+            self.assertIn(f'log("{done}.")', f.read())
+
+    def test_auto_update_off_by_default(self):
+        variable = next(v for v in self.egg["variables"] if v["env_variable"] == "AUTO_UPDATE")
+        self.assertEqual(variable["default_value"], "0")
+
+
+class RoomOwnerGroup(unittest.TestCase):
+    def test_found_in_any_language(self):
+        from hambot import i18n
+        from hambot.permissions import OWNER_GROUP
+        # Created in the bot's language; a bot switched to another language still finds the old group.
+        self.assertEqual(OWNER_GROUP, "Room owner")
+        self.assertIn("Raum-Besitzer", i18n.all_translations(OWNER_GROUP))
 
 
 if __name__ == "__main__":

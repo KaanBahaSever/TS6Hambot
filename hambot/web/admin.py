@@ -496,7 +496,7 @@ class AdminPages:
         crowd = self.ts_people_online()
         if crowd:
             options = "".join(f"<option value={e(c)}>{e(n)}{' · ' + e(ch) if ch else ''}</option>" for c, n, ch in crowd)
-            field = (f"<div class=field><span>{tr('This is me')}</span><select class='dd voll' name=clid aria-label='{tr('This is me')}'>"
+            field = (f"<div class=field><span>{tr('This is me')}</span><select class='dd full' name=clid aria-label='{tr('This is me')}'>"
                     f"{options}</select><small>{tr('Not listed? Connect in TeamSpeak first.')}</small></div>")
         else:
             field = f"<p class=muted>{tr('Nobody is online right now. Connect in TeamSpeak first.')}</p>"

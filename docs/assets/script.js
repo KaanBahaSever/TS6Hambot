@@ -15,31 +15,6 @@ setInterval(function(){if(calm())location.reload()},30000);
 (function(){var l=document.querySelector('[data-reload]');if(!l)return;
 setInterval(function(){if(calm())location.reload()},Math.max(2,+l.dataset.reload||3)*1000)})();
 document.addEventListener('click',function(ev){document.querySelectorAll('details.menu[open],details.dropdown[open]').forEach(function(d){if(!d.contains(ev.target))d.removeAttribute('open')})});
-document.querySelectorAll('.permissions-line[data-others]').forEach(function(z){
-var others=JSON.parse(z.dataset.others),boxes=[].slice.call(z.querySelectorAll('input'));
-function part(a,b){return a.every(function(x){return b.indexOf(x)>=0})}
-function in_gone(s){for(var i=0;i<others.length;i++){var o=others[i][1];if(!part(s,o)&&!part(o,s))return others[i][0]}return null}
-function check(){var s=boxes.filter(function(b){return b.checked}).map(function(b){return b.value});
-boxes.forEach(function(b){var t=b.checked?s.filter(function(v){return v!==b.value}):s.concat([b.value]),w=in_gone(t);
-b.parentNode.classList.toggle('locked',!!w);
-b.parentNode.title=w?TR('Doesn\'t work together with “{name}”: TeamSpeak works with levels. Change it there first or set other ticks.',{name:w}):''})}
-boxes.forEach(function(b){b.addEventListener('click',function(ev){if(b.parentNode.classList.contains('locked'))ev.preventDefault()});
-b.addEventListener('change',check)});check()});
-document.querySelectorAll('.ladder[data-amounts]').forEach(function(z){
-var amounts=JSON.parse(z.dataset.amounts),boxes=[].slice.call(z.querySelectorAll('input:not([disabled])'));
-function amount(b,on){return on?amounts[b.value].concat(['*']):amounts[b.value]}
-function part(a,b){return a.every(function(x){return b.indexOf(x)>=0})}
-function check(){boxes.forEach(function(b){var s=amount(b,!b.checked),w=null;
-boxes.forEach(function(o){var t=amount(o,o.checked);if(o!==b&&!w&&!part(s,t)&&!part(t,s))w=o.dataset.name});
-b.parentNode.classList.toggle('locked',!!w);
-b.parentNode.title=w?TR('Doesn\'t work together with “{name}”: TeamSpeak works with levels. Of two groups one has to be allowed everywhere the other one is.',{name:w}):''})}
-boxes.forEach(function(b){b.addEventListener('click',function(ev){if(b.parentNode.classList.contains('locked'))ev.preventDefault()});
-b.addEventListener('change',check)});z.check=check;check()});
-document.querySelectorAll('[data-template]').forEach(function(k){k.addEventListener('click',function(){
-var v=JSON.parse(k.dataset.template),f=k.closest('form'),s=f.querySelector('input[name=silent]');
-f.querySelectorAll('.ladder').forEach(function(z){var w=v[z.dataset.key];
-z.querySelectorAll('input:not([disabled])').forEach(function(b){b.checked=w=='everyone'||w=='without_guest'&&!b.dataset.guest});z.check()});
-if(s)s.checked=!!v.silent})});
 // Switching group or channel without saving: the page saves the changes by itself and moves on afterwards.
 document.querySelectorAll('.roles-grid').forEach(function(r){var f=r.querySelector('form.once input[name=op][value=save]');
 if(!f)return;f=f.form;r.querySelectorAll('.roles a').forEach(function(a){a.addEventListener('click',function(ev){
@@ -329,8 +304,8 @@ function popOpen(){gpop={such:'',active:0};
   +'<div class="gp-list" id="gp-list" role="listbox" aria-label="'+TR('Groups')+'"></div></div>';
   drawPop();popSituation();var p=$('.gchip-plus');p&&p.setAttribute('aria-expanded','true');$('#gp-such').focus()}
 function popSituation(){var button=$('.gchip-plus'),pop=$('#gpop');if(!button||!pop)return;
-  var r=button.getBoundingClientRect(),b=pop.offsetWidth,dlg=($('.dialog.wz')||document.body).getBoundingClientRect(),border=8,head=pop.querySelector('.search').offsetHeight+10,voll=head+264;
-  var bottom=Math.min(dlg.bottom,innerHeight)-border-(r.bottom+4),top=r.top-4-(Math.max(dlg.top,0)+border),toBottom=bottom>=voll||bottom>=top;
+  var r=button.getBoundingClientRect(),b=pop.offsetWidth,dlg=($('.dialog.wz')||document.body).getBoundingClientRect(),border=8,head=pop.querySelector('.search').offsetHeight+10,needed=head+264;
+  var bottom=Math.min(dlg.bottom,innerHeight)-border-(r.bottom+4),top=r.top-4-(Math.max(dlg.top,0)+border),toBottom=bottom>=needed||bottom>=top;
   pop.querySelector('.gp-list').style.maxHeight=Math.max(96,Math.min(264,(toBottom?bottom:top)-head))+'px';
   pop.style.top=toBottom?(r.bottom+4)+'px':'auto';pop.style.bottom=toBottom?'auto':(innerHeight-r.top+4)+'px';
   pop.style.left=Math.max(dlg.left+border,Math.min(r.left,dlg.right-b-border))+'px'}
@@ -361,7 +336,7 @@ document.addEventListener('click',function(ev){var t=ev.target;
   else if(op==='create'||op==='save')submit();
   else if(op==='gr-plus')gpop?popClose(true):popOpen();
   else if(op==='check'){var addr=w.address.trim();if(!ADDR.test(addr)){w.checkResult={ok:false,text:TR('Please write it as IP:port, e.g. 203.0.113.10:15637')};draw();return}
-    el.classList.add('working');bot({op:'address',game:w.game,address:addr}).then(function(r){if(!w)return;w.checkResult={ok:r.ok,text:r.text,address:addr};draw()})}
+    el.classList.add('working');bot({op:'address',game:w.game,address:addr}).then(function(r){if(!w)return;if(r.address){w.address=r.address;addr=r.address}w.checkResult={ok:r.ok,text:r.text,address:addr};draw()})}
   else if(op==='sk-test'){el.classList.add('working');bot({op:'script',script_url:w.script.url.trim(),script_key:w.script.key,old:w.old,name:w.name}).then(function(r){if(!w)return;w.scriptTest=r;draw()})}
   else if(op==='np-connect'){var np=w.newPanel;el.classList.add('working');
     bot({op:'panel_new',name:w.host==='kinetic'?'Kinetic':np.name,api_url:np.url,api_key:np.key}).then(function(r){if(!w)return;
@@ -425,7 +400,7 @@ function unfold(k){document.querySelectorAll('.dd-k.opened').forEach(function(x)
 function choose(k,i){var s=k.querySelector('select');s.selectedIndex=+i;k.querySelector('.dd-button span').textContent=text(s);
   s.dispatchEvent(new Event('change',{bubbles:true}));fold(k,true)}
 function enhance(s){if(s.closest('.dd-k'))return;var k=document.createElement('span');
-  k.className='dd-k'+(s.classList.contains('s')?' s':'')+(s.classList.contains('l')?' l':'')+(s.classList.contains('voll')?' voll':'');
+  k.className='dd-k'+(s.classList.contains('s')?' s':'')+(s.classList.contains('l')?' l':'')+(s.classList.contains('full')?' full':'');
   s.parentNode.insertBefore(k,s);k.appendChild(s);s.tabIndex=-1;s.setAttribute('aria-hidden','true');
   var b=document.createElement('button');b.type='button';b.className='dd-button';b.setAttribute('aria-haspopup','listbox');
   b.setAttribute('aria-expanded','false');b.setAttribute('aria-label',s.getAttribute('aria-label')||'');
@@ -543,13 +518,13 @@ function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&am
 function and_text(n){return n.length>1?n.slice(0,-1).join(', ')+' '+TR('and')+' '+n[n.length-1]:(n[0]||TR('nobody'))}
 function sentence(){var p=f.querySelector('[data-sentence]');if(!p)return;
   var r=chips('join'),ra=r.filter(function(c){return c.checked}),h=chips('upload'),ha=h.filter(function(c){return c.checked});
-  var t=ra.length===r.length?TR('Everyone may join'):TR('Only <b>{rein}</b> may join',{join:esc(and_text(ra.map(function(c){return c.dataset.name})))});
+  var t=ra.length===r.length?TR('Everyone may join'):TR('Only <b>{join}</b> may join',{join:esc(and_text(ra.map(function(c){return c.dataset.name})))});
   var pw=f.querySelector('input[name=password]'),gone=f.querySelector('input[name=password_gone]'),pl=f.querySelector('input[name=places]');
   var withPw=(pw&&pw.value)||(f.dataset.pw==='1'&&!(gone&&gone.checked)),extra=[];
   if(withPw)extra.push(TR('with password'));if(pl&&parseInt(pl.value,10)>0)extra.push(TR('at most {slots} people',{slots:parseInt(pl.value,10)}));
   if(extra.length)t+=' ('+extra.join(', ')+')';
   t+=talk()?TR(', everyone may talk.')+' ':TR(', nobody may talk.')+' ';
-  t+=ha.length===h.length?TR('Everyone may upload files.'):TR('Uploading files: {hoch}',{up:esc(and_text(ha.map(function(c){return c.dataset.name})))})+'.';
+  t+=ha.length===h.length?TR('Everyone may upload files.'):TR('Uploading files: {up}',{up:esc(and_text(ha.map(function(c){return c.dataset.name})))})+'.';
   p.innerHTML=t}
 function choice(){var sw=f.querySelector('[data-quick_pick]');if(!sw)return;var now={join:snapshot('join'),upload:snapshot('upload'),silent:!talk()},hits=null;
   sw.querySelectorAll('button').forEach(function(b){var v=JSON.parse(b.dataset.fast);b.removeAttribute('aria-current');

@@ -55,7 +55,7 @@ class Bait:
             return
         k = self.bait()
         name = k.get("name") or "Admin"
-        self.bait_job = {"snapshot": "Anfang"}
+        self.bait_job = {"snapshot": tr_bot("Beginning")}
         try:
             info = (q.cmd("serverinfo") or [{}])[0]
             guest = str(info.get("virtualserver_default_server_group") or "")
@@ -72,7 +72,7 @@ class Bait:
                 sgid = new_groups_id(q, "server", answer, name)
                 if not sgid:
                     raise ValueError(tr_bot("the TS server returned no group ID ({response})", response=answer))
-                log(f"Falle: Gruppe „{name}“ angelegt (ID {sgid}).")
+                log(tr_bot("Trap: group “{name}” created (ID {sgid}).", name=name, sgid=sgid))
             elif present[sgid] != name:
                 q.cmd("servergrouprename", {"sgid": sgid, "name": name})
             k["sgid"] = int(sgid)
@@ -220,7 +220,7 @@ class Bait:
         if self.groups and sgid not in self.groups and time.time() - (self.bait_new or 0) > NEW_SECONDS:
             self.bait_new = time.time()
             log(tr_bot("Trap: The bait group is missing in TeamSpeak, the bot creates it again."))
-            self.bait_job = {"snapshot": "Anfang"}
+            self.bait_job = {"snapshot": tr_bot("Beginning")}
             threading.Thread(target=self.set_up_bait, daemon=True).start()
             return
         if not sgid:

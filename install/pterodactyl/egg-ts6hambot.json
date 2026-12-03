@@ -16,7 +16,7 @@
     "startup": "if [[ \"${AUTO_UPDATE}\" == \"1\" ]] && [[ -n \"${HAMBOT_REPO}\" ]]; then u=$(mktemp -d) && git clone -q --depth 1 --branch \"${HAMBOT_BRANCH}\" -- \"${HAMBOT_REPO}\" \"$u/src\" && { [ ! -d /home/container/hambot/icons ] || { rm -rf \"$u/src/hambot/icons\" && cp -a /home/container/hambot/icons \"$u/src/hambot/icons\"; }; } && rm -rf /home/container/hambot /home/container/languages && cp -a \"$u/src/start.py\" \"$u/src/hambot\" \"$u/src/languages\" /home/container/ && echo \"TS6Hambot: updated to the newest version.\" || echo \"TS6Hambot: update failed, the bot starts with the version it has.\"; rm -rf \"$u\"; fi; python start.py",
     "config": {
         "files": "{}",
-        "startup": "{\"done\": \"Bot läuft\"}",
+        "startup": "{\"done\": \"Bot running\"}",
         "logs": "{}",
         "stop": "^C"
     },
@@ -50,9 +50,9 @@
         },
         {
             "name": "Automatically update",
-            "description": "1 = fetch the newest version from the Git repository at every start (settings and data stay). 0 = off.",
+            "description": "1 = fetch the newest version from the Git repository at every start (settings and data stay). 0 = off (default).",
             "env_variable": "AUTO_UPDATE",
-            "default_value": "1",
+            "default_value": "0",
             "user_viewable": true,
             "user_editable": true,
             "rules": "required|boolean",
@@ -60,7 +60,7 @@
         },
         {
             "name": "Own egg",
-            "description": "Tells the bot that it runs in this egg (start message “Bot läuft”). Don't change.",
+            "description": "Tells the bot that it runs in this egg (start message “Bot running”). Don't change.",
             "env_variable": "HAMBOT_EGG",
             "default_value": "1",
             "user_viewable": false,

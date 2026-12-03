@@ -153,8 +153,8 @@ def dashboard_address(settings, web):
     ip = os.environ.get("SERVER_IP") or ""
     if not ip or ip == "0.0.0.0":
         # In Docker the bot only knows its address in the internal network, not that of the server.
-        ip = "IP-deines-Servers" if os.path.exists("/.dockerenv") or os.environ.get("HAMBOT_DOCKER") else own_ip()
-    return f"https://{ip or 'IP-deines-Servers'}:{port}"
+        ip = tr_bot("your-server-IP") if os.path.exists("/.dockerenv") or os.environ.get("HAMBOT_DOCKER") else own_ip()
+    return f"https://{ip or tr_bot('your-server-IP')}:{port}"
 
 
 def apply_environment(settings):
@@ -269,12 +269,12 @@ def main():
             tr_bot("Website is running without https, only on this computer: http://127.0.0.1:{port}", port=web['port']))
     if not set_up:
         log(tr_bot("Waiting for the setup in the browser …"))
-    # Pterodactyl's generic Python egg only shows the server as “Running” when this text appears. Our own egg
-    # (HAMBOT_EGG) waits for “Bot läuft”.
+    # Pterodactyl's generic Python egg only shows the server as “Running” when “change this text 1” appears. Our own
+    # egg (HAMBOT_EGG) waits for “Bot running”. Fixed English texts, never translated.
     if os.environ.get("P_SERVER_UUID") and not os.environ.get("HAMBOT_EGG"):
-        log("Bot läuft. (Hinweis fürs Python-Egg: change this text 1)")   # fixed text, the egg waits for it
+        log("Bot running. (Note for the Python egg: change this text 1)")
     else:
-        log("Bot läuft.")   # fixed text, the egg waits for it
+        log("Bot running.")
     update.start(settings)   # check for new versions once a day (only a notice, downloads nothing)
     try:
         bot.run()

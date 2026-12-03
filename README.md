@@ -82,7 +82,7 @@ The bot checks GitHub once a day and shows a notice in the dashboard and the con
 | Installation | Update |
 |---|---|
 | Docker | `git pull`, then in `install/docker`: `docker compose up -d --build` |
-| Pterodactyl | Restart the server (*Automatically update* is on by default) |
+| Pterodactyl | Set *Automatically update* to 1 (off by default), then restart the server |
 | Python | `git pull`, then start again |
 
 Before a new version starts, the bot copies `manage.json` and `data.json` to `backups/` (the 5 newest stay).

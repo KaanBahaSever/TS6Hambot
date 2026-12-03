@@ -69,7 +69,7 @@ SETTINGS = {
     "panels": [{"id": "p1", "name": "Pterodactyl", "api_url": "https://panel.example.org", "api_key": "example"}],
     "game_servers": [
         {"name": "Minecraft", "game": "minecraft", "address": "mc.example.org:25565", "control": "panel", "panel": "p1",
-         "panel_server_id": "a1b2", "start_all": True},
+         "panel_server_id": "a1b2", "start_all": True, "status_channel_id": "12"},
         {"name": "Valheim", "game": "steam", "address": "games.example.org:2457", "control": "panel", "panel": "p1",
          "panel_server_id": "c3d4", "start_all": True},
         {"name": "Counter-Strike 2", "game": "steam", "address": "games.example.org:27015", "control": "script",
@@ -92,7 +92,8 @@ TIMES = {str(100 + i): {"name": n, "seconds": HOURS[i] * 3600 + i * 517, "last_s
 with open(os.path.join(DATA_FOLDER, "manage.json"), "w", encoding="utf-8") as f:
     json.dump(SETTINGS, f, ensure_ascii=False)
 with open(os.path.join(DATA_FOLDER, "data.json"), "w", encoding="utf-8") as f:
-    json.dump({"times": TIMES, "rooms": {}}, f)
+    json.dump({"times": TIMES, "rooms": {"10": {"owner": "103", "name": "Robin", "title": "Robin's room",
+                                                 "since": NOW - 5400}}}, f)
 
 from hambot import common, i18n  # noqa: E402
 from hambot.bot import Bot  # noqa: E402
@@ -216,7 +217,7 @@ def make_bot():
     bot.today = {}
     for i, name in enumerate(PEOPLE[:11]):
         came = NOW - (11 - i) * 1800 - 600
-        bot.today[str(100 + i)] = {"name": name, "kam": came, "last_seen": NOW - (0 if i < 9 else 7200),
+        bot.today[str(100 + i)] = {"name": name, "came": came, "last_seen": NOW if i < 9 else came + 1800,
                                    "seconds": (NOW - came) * (0.9 if i < 9 else 0.3)}
     bot.music = {"name": "Music Bot", "cid": "7", "title": "Lo-fi beats to relax to"}
     bot.games = {

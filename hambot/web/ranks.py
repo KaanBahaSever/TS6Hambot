@@ -11,7 +11,7 @@ from ..common import DEFAULT_SETTINGS, event, minutes, save_settings
 from ..icons import ICONS
 from ..query import QueryError
 from ..ts_icons import clean_up, icon_ids
-from .layout import loading_card, e, icon, li, hidden
+from .layout import loading_card, e, icon, li, hidden, number
 from ..i18n import mark, tr, tr_bot
 
 MAX = 12   # ranks overall
@@ -103,30 +103,30 @@ class RanksPages:
             image = icon(self.bot.rank_image(i)) or f"<span class=abz-empty title='{tr('No badge yet')}'>{li('rank')}</span>"
             condition = (f"<span class='dot good'></span>{tr('in TeamSpeak')}" if present else
                        f"<span class='dot warn'></span>{tr('missing in TeamSpeak')}")
-            start_from = f"{hours:,.0f}".replace(",", ".") if hours.is_integer() else f"{hours:g}".replace(".", ",")
+            start_from = number(hours)
             lines.append(
                 f"<li class=gap><button type=submit form=rank-new class=zone aria-label='{tr('Insert a new rank')}'>"
                 f"<span class=divider></span><span class=plus>{li('plus')}</span></button></li>"
                 f"<li class='kkarte clickable rank' data-rank={i} data-crowd='{e(who)}' tabindex=0 role=button "
                 f"aria-label='{tr('Edit {name}', name=e(st.get('name', '')))}'><span class=emb>{image}</span>"
                 f"<div class=nm><b data-shows=level_name>{e(st.get('name', ''))}</b><small>{condition}</small></div>"
-                f"<span class=h>{tr('from {n} h', n='<span data-zeigt=stufe_stunden>' + start_from + '</span>')}</span>"
+                f"<span class=h>{tr('from {n} h', n='<span data-shows=level_hours>' + start_from + '</span>')}</span>"
                 f"<span class=rleute><span class=lbar><i class=bw-{round(n * 100 / most)}></i></span><span>{who}</span></span>"
                 f"<span class='ibtn without' aria-hidden=true>{li('dots')}</span>"
                 f"<input class=still type=text name=level_name value='{e(st.get('name', ''))}' tabindex=-1 aria-hidden=true>"
                 f"<input class=still type=text name=level_hours value='{hours:g}' tabindex=-1 aria-hidden=true>"
                 f"<input type=hidden name=level_sgid value='{e(sgid)}'><input type=hidden name=level_nr value={i}></li>")
         summe = sum(crowd)
-        voll = len(levels) >= MAX
+        full = len(levels) >= MAX
         ladder = (f"<section class='panel flat'><div class=ph><h2>{tr('Ladder')}</h2><span class=count>"
                   f"{tr('{n} ranks · {people} people with a rank', n=len(levels), people=summe)}</span>"
-                  f"<button type=submit form=rank-new class=btn{' disabled' if voll else ''}>"
+                  f"<button type=submit form=rank-new class=btn{' disabled' if full else ''}>"
                   f"{li('plus')}{tr('Rank')}</button></div><ol class='kliste ranks-ladder'>{''.join(lines)}</ol>"
                   f"<p class='hint footnote'>{tr('Click a rank to edit, the + between two ranks inserts one. Ranks have the permissions of Guest.')}"
                   f"</p></section>")
         warn = ""
         if lacking:
-            names = ", ".join(f"„{e(st.get('name', ''))}“" for st in lacking)
+            names = ", ".join(tr("“{text}”", text=e(st.get('name', ''))) for st in lacking)
             short = (tr("{names} is missing in TeamSpeak.", names=names) if len(lacking) == 1 else
                     tr("{names} are missing in TeamSpeak.", names=names))
             warn = (f"<div class=warn-box><p><b>{short}</b> "

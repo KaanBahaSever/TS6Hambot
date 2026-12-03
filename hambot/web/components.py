@@ -40,7 +40,7 @@ class ComponentsPages:
                           "Einträge enden mit …"), selection("a", "s", "Größe S") + selection("b", "", "Größe M")
                           + selection("c", "l", "Größe L"))
                     + entry("Dropdown im Formular", "Volle Breite der Spalte, höchstens 320 px.",
-                            f"<div class='u-w260'>{selection('d', 'voll', 'Im Formular')}</div>")
+                            f"<div class='u-w260'>{selection('d', 'full', 'Im Formular')}</div>")
                     + entry("Segmente", "2 bis 6 kurze Möglichkeiten, die man auf einen Blick sehen soll.",
                             "<div class=seg><a href='#' aria-current=page>Einzeln</a><a href='#'>Alle</a></div>")
                     + entry("Schalter", "An oder aus. Steht immer rechts in der Reihe.",

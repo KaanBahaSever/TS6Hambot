@@ -132,7 +132,7 @@ class OverviewPages:
         for t, n in self.bot.history:
             h = time.localtime(t).tm_hour
             hours[h] = max(n, hours[h] or 0)
-        css_class = "chart gross" if large else "chart"
+        css_class = "chart large" if large else "chart"
         if not any(n is not None for n in hours):
             return f"<div class='{css_class}'><div class=empty-chart>{tr('No data yet. The bot counts from now on.')}</div></div>"
         top = max(4, max(n or 0 for n in hours))
@@ -219,7 +219,7 @@ class OverviewPages:
         dot = f"<span class='dot good' title='{tr('online right now')}'></span>"
         lines = "".join(
             f"<tr><td><span class=name>{dot if k in online else ''}"
-            f"{e(p['name'])}</span></td><td class='number gone'>{time_of_day(p['kam'])}</td>"
+            f"{e(p['name'])}</span></td><td class='number gone'>{time_of_day(p['came'])}</td>"
             f"<td class=number>{tr('now') if k in online else time_of_day(p['last_seen'])}</td><td class=number>{hours(p['seconds'])}</td></tr>"
             for k, p in sorted(bot.today.items(), key=lambda kp: -kp[1]["seconds"]))
         table = (f"<table class=table><thead><tr><th>{tr('Name')}</th><th class=gone>{tr('First seen')}</th><th>{tr('Last')}</th>"
@@ -289,7 +289,7 @@ class OverviewPages:
         kinds = [("", tr("Everything")), ("crowd", tr("Join and leave")), ("afk", "AFK"), ("bot", "Bot"), ("web", tr("Website"))]
         if choice not in dict(kinds):
             choice = ""
-        left = "".join(f"<a href='/aktivitaet{'?filter=' + w if w else ''}'{' aria-current=page' if w == choice else ''}>{t}</a>"
+        left = "".join(f"<a href='/activity{'?filter=' + w if w else ''}'{' aria-current=page' if w == choice else ''}>{t}</a>"
                         for w, t in kinds)
         n = sum(1 for _, m in EVENTS if not choice or event_kind(m) == choice)
         return (f"<div class=header><nav class=seg aria-label=Filter>{left}</nav>"

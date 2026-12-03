@@ -76,7 +76,7 @@ def tray(sid, ic, title, content, opened=False, action="/settings", fields=None,
     if footer is None:
         footer = (f"<button type=button class='btn quiet' data-drawer-close>{tr('Cancel')}</button>"
                 f"<button class='btn primary'>{button or tr('Save')}</button>")
-    body = (f"<div class='sk-content{' flach' if flat else ''}'>{content}</div>"
+    body = (f"<div class='sk-content{' flat' if flat else ''}'>{content}</div>"
              + (f"<div class=sk-footer>{footer}</div>" if footer else ""))
     if action:
         body = f"<form method=post action='{e(action)}' class=sk-form>{hidden(**(fields or {}))}{body}</form>"
