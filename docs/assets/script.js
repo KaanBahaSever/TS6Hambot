@@ -446,15 +446,21 @@ document.addEventListener('change',function(ev){var i=ev.target;if(i.name!=='the
 
 // Switch light/dark in the head: changes right away and saves for the account in the background (without script the
 // form does it). The focus moves to the other button, which is the visible one now. Fast clicks are sent one after the
-// other, so the last one is what stays saved; keepalive lets it finish when the page changes right after.
+// other, so the last one is what stays saved; keepalive lets it finish when the page changes right after. If it could
+// not be saved (signed out, no connection), the page goes back to how it was and says so.
 var themeSaving=Promise.resolve();
+function themeNow(){var r=document.documentElement;return r.classList.contains('t-light')?'light':r.classList.contains('t-dark')?'dark':'auto'}
+function themeShow(t){var r=document.documentElement;r.classList.remove('t-auto','t-light','t-dark');r.classList.add('t-'+t);
+  var v=t==='auto'?'':t;document.querySelectorAll('input[name=theme][type=radio]').forEach(function(i){i.checked=i.defaultChecked=i.value===v})}
+function toast(text){var old=document.querySelector('.toast');if(old)old.remove();var d=document.createElement('div');
+  d.className='toast';d.setAttribute('role','status');d.textContent=text;document.body.appendChild(d)}
 document.addEventListener('click',function(ev){var b=ev.target.closest('.theme-switch button');if(!b)return;
-  var t=b.value;if(t!=='light'&&t!=='dark')return;ev.preventDefault();var r=document.documentElement,f=b.form;
-  r.classList.remove('t-auto','t-light','t-dark');r.classList.add('t-'+t);
-  document.querySelectorAll('input[name=theme][type=radio]').forEach(function(i){i.checked=i.defaultChecked=i.value===t});
+  var t=b.value;if(t!=='light'&&t!=='dark')return;ev.preventDefault();var f=b.form,before=themeNow();themeShow(t);
   var o=f.querySelector('button:not([value='+t+'])');if(o)o.focus({preventScroll:true});
-  themeSaving=themeSaving.then(function(){return fetch(f.action,{method:'POST',body:new URLSearchParams({op:'theme',theme:t}),
-    credentials:'same-origin',redirect:'manual',keepalive:true})}).catch(function(){})});
+  function back(text){if(themeNow()===t)themeShow(before);toast(text||TR('Not saved.'))}
+  themeSaving=themeSaving.then(function(){return fetch(f.action,{method:'POST',body:new URLSearchParams({op:'theme',theme:t,bg:'1'}),
+    credentials:'same-origin',keepalive:true})}).then(function(a){return a.json()}).then(function(a){if(!a||!a.ok)back(a&&a.text)},
+    function(){back()})});
 
 // Phone: the menu button opens the side panel, the dark layer behind it, Esc or a wider window close it again.
 // aria-expanded tells screen readers whether it is open; the focus moves into the panel and back to the button. While

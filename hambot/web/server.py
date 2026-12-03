@@ -394,7 +394,13 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         if self.path == "/forgot":
             return self.forgot(form)
         token, data = self.session()
+        # The light/dark switch in the head saves in the background (bg=1, script.js): it gets a short JSON answer
+        # instead of a page, so the page can tell when it was not saved (signed out, own password first).
+        background = self.path == "/color" and form.get("op") == "theme" and form.get("bg") == "1"
         if not token:
+            if background:
+                return self.answer(401, json.dumps({"ok": False, "text": tr("Not saved: you are signed out. Please sign in again.")}),
+                                   typ="application/json; charset=utf-8")
             return self.redirect()
         if self.path == "/logout":
             with LOCK:
@@ -402,6 +408,9 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             safe = "; Secure" if self.https else ""
             return self.redirect([("Set-Cookie", f"session=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/{safe}")])
         if self.account.get("new_password") and self.path not in ("/account", "/setup"):
+            if background:
+                return self.answer(403, json.dumps({"ok": False, "text": tr("Set your own password first.")}),
+                                   typ="application/json; charset=utf-8")
             return self.redirect()  # with the start password the only thing possible at first: set an own password
         if self.path == "/setup" and self.is_admin():
             data["notice"] = self.change_setup(form, raw, data)
@@ -445,7 +454,11 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         elif self.path == "/account":
             data["notice"] = self.change_password(form, data)
         elif self.path == "/color":
-            data["notice"] = self.change_color(form)
+            notice = self.change_color(form)
+            if background:
+                return self.answer(200, json.dumps({"ok": not notice, "text": notice}, ensure_ascii=False),
+                                   typ="application/json; charset=utf-8")
+            data["notice"] = notice
         self.redirect(target=self.back())
 
     def login(self, form):

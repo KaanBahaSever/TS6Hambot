@@ -318,10 +318,11 @@ def rewrite(page_html, known, icons):
     csp = ("<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; script-src 'self'; style-src 'self'; "
            "font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'\">")
     page_html = page_html.replace("<meta charset=utf-8>", "<meta charset=utf-8>" + csp, 1)
+    # demo.js in the head: it sets the stored light/dark choice before the page is drawn (no flash) and stops forms
+    # before script.js runs.
     page_html = re.sub(r'(<link rel=stylesheet href="assets/style\.css[^"]*">)',
-                       lambda m: m.group(1) + f'<link rel=stylesheet href="assets/demo.css?v={DEMO_VERSION}">', page_html, count=1)
-    page_html = re.sub(r'(<script src="assets/script\.js[^"]*"></script>)',
-                       lambda m: f'<script src="assets/demo.js?v={DEMO_VERSION}"></script>' + m.group(1), page_html, count=1)
+                       lambda m: m.group(1) + f'<link rel=stylesheet href="assets/demo.css?v={DEMO_VERSION}">'
+                       f'<script src="assets/demo.js?v={DEMO_VERSION}"></script>', page_html, count=1)
     return page_html
 
 
