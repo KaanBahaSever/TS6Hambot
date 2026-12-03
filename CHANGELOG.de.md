@@ -3,6 +3,13 @@
 Was sich in jeder Version geändert hat, das Neueste oben. Das Dashboard zeigt diese Einträge auch: Klick unten im Menü
 auf die Versionsnummer.
 
+## 1.1.1 (Beta) · 2026-12-03
+
+### Behoben
+- Änderungen: die Seite dahinter scrollt nicht mehr mit, solange das Fenster offen ist.
+- Änderungen: nach dem Öffnen über einen Link konnte die Seite nach dem Schließen gesperrt bleiben.
+- Das Versions-Badge im README zeigte noch 1.0.1. Es wird jetzt aus der Versionsnummer des Bots erzeugt.
+
 ## 1.1.0 (Beta) · 2026-12-03
 
 ### Neu

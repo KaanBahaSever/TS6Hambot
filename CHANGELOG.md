@@ -3,6 +3,13 @@
 What changed in each version, newest first. The dashboard shows these entries too: click the version number at the
 bottom of the menu.
 
+## 1.1.1 (Beta) · 2026-12-03
+
+### Fixed
+- Changelog: the page behind it no longer scrolls along while it is open.
+- Changelog: after opening it through a link, the page could stay locked once it was closed.
+- The version badge in the README still showed 1.0.1. It is now made from the bot's version number.
+
 ## 1.1.0 (Beta) · 2026-12-03
 
 ### New
