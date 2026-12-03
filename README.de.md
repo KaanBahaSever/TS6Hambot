@@ -107,14 +107,27 @@ bleiben. Das Pterodactyl-Egg einmal neu importieren.
 
 ## Sprachen
 
-Im Code stehen die englischen Texte, Deutsch liegt in `languages/de.json`. Neue Sprache hinzufügen:
+Im Code stehen die englischen Texte, Deutsch liegt in `languages/de.txt`. Neue Sprache hinzufügen:
 
 ```sh
 python tools/languages.py fr
 ```
 
-Das legt `languages/fr.json` mit allen Texten an. `"_name"` setzen, die rechte Seite übersetzen und `{Platzhalter}`
-so lassen. Ein zweiter Aufruf zeigt, was noch fehlt. Pull Requests willkommen.
+Das legt `languages/fr.txt` an: eine einfache Textdatei mit kurzer Anleitung oben und allen Texten, nach Seiten
+gruppiert (Menü, Channel, Gruppen, Gameserver, …):
+
+```
+// Menu, page frame and sign-in
+Language name                                     = "Français"
+Save                                              = "Enregistrer"
+Turn on {name}                                    = ""
+```
+
+Die Übersetzung kommt rechts zwischen die Anführungszeichen, das Englische links bleibt. `{Platzhalter}` wie `{name}`
+und HTML wie `<b>…</b>` stehen lassen, sie dürfen im Satz woanders stehen. Leere Anführungszeichen zeigen den
+englischen Text, man kann also Stück für Stück übersetzen. Ein erneuter Aufruf zählt pro Seite, was noch fehlt, und
+nennt Zeilen, die er nicht lesen kann. Bot neu starten, dann unter *Mein Konto* die Sprache wählen. Pull Requests
+willkommen.
 
 ## Lizenz
 
