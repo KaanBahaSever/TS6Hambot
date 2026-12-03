@@ -511,6 +511,8 @@
  "{n} more sessions with this account.": "{n} weitere Sitzungen mit diesem Konto.",
  "{n} of {max}. Without a link only the bot console works.": "{n} von {max}. Ohne Verknüpfung geht nur die Bot-Konsole.",
  "{version} available": "{version} ist da",
+ "All versions on GitHub": "Alle Versionen auf GitHub",
+ "New": "Neu",
  " (with ranks)": " (mit Rängen)",
  " + ranks": " + Ränge",
  " and ": " und ",

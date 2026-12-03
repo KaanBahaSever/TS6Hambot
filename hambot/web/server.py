@@ -15,7 +15,7 @@ import urllib.parse
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from ..common import DATA_FOLDER, event, log, save_settings
+from ..common import DATA_FOLDER, event, log, save_settings, VERSION
 from ..query import QueryError
 from ..helpers import find_channel, is_spacer
 from ..icons import ICONS, image_type
@@ -38,6 +38,7 @@ from .settings import SettingsPages
 from .ranks import RanksPages
 from .group_wizard import GroupsWizard
 from .colors import ColorPages, logo
+from .changelog_page import ChangelogPages
 from .security import SecurityPages
 from .components import ComponentsPages
 from .features import FeaturesPages
@@ -98,7 +99,7 @@ class WebServer(ThreadingHTTPServer):
 
 
 class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesDrawer, OverviewPages, ChannelPages, GamesPages, GroupsPages, GroupsWizard, SettingsPages,
-               RanksPages, ColorPages, SecurityPages, ComponentsPages, BaseHTTPRequestHandler):
+               RanksPages, ColorPages, ChangelogPages, SecurityPages, ComponentsPages, BaseHTTPRequestHandler):
     bot = None
     https = False
     timeout = 30    # close slow or hanging connections after 30 seconds
@@ -396,7 +397,8 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         token, data = self.session()
         # The light/dark switch in the head saves in the background (bg=1, script.js): it gets a short JSON answer
         # instead of a page, so the page can tell when it was not saved (signed out, own password first).
-        background = self.path == "/color" and form.get("op") == "theme" and form.get("bg") == "1"
+        # The same for the changelog: opening it marks it as read in the background.
+        background = form.get("bg") == "1" and (self.path == "/changelog" or (self.path == "/color" and form.get("op") == "theme"))
         if not token:
             if background:
                 return self.answer(401, json.dumps({"ok": False, "text": tr("Not saved: you are signed out. Please sign in again.")}),
@@ -459,6 +461,10 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
                 return self.answer(200, json.dumps({"ok": not notice, "text": notice}, ensure_ascii=False),
                                    typ="application/json; charset=utf-8")
             data["notice"] = notice
+        elif self.path == "/changelog":
+            self.changelog_seen()
+            if background:
+                return self.answer(200, json.dumps({"ok": True}), typ="application/json; charset=utf-8")
         self.redirect(target=self.back())
 
     def login(self, form):
@@ -513,7 +519,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
                 with LOCK:
                     account = self.find_account(record["name"])
                     if account is None and first_start:
-                        account = {"name": record["name"], "permissions": [], "snapshot": 0, "admin": True}
+                        account = {"name": record["name"], "permissions": [], "snapshot": 0, "admin": True, "seen_version": VERSION}
                         self.accounts().append(account)
                     if account is not None:
                         # A new snapshot signs out all other devices. A random hash until the own password is set.
@@ -533,7 +539,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             with LOCK:
                 account = self.find_account(admin_name)
                 if account is None:
-                    account = {"name": admin_name, "permissions": [], "snapshot": 0}
+                    account = {"name": admin_name, "permissions": [], "snapshot": 0, "seen_version": VERSION}
                     self.accounts().append(account)
                 # The start password was in the console: set an own one right after signing in (setup).
                 account.update(admin=True, hash=password_hash(password), snapshot=account.get("snapshot", 0) + 1,
@@ -727,7 +733,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         return (f"<aside class=side id=side_drawer><a class=brand href=/>{icon(logo(self.color()))}<b>{tr('TS Admin')}</b></a>"
                 f"<div class=srv><span class=sq>{e(letter)}</span><div><b>{e(servername)}</b><small>{status}</small></div></div>"
                 f"<nav aria-label='{tr('Menu')}'>{''.join(groups)}</nav>"
-                f"<div class=side-end>"
+                f"<div class=side-end>{self.version_line()}"
                 f"<div class='me{' on' if path == '/account' else ''}'><a href=/account><span class='av white'>{e(me)}</span>"
                 f"<span><b>{e(name)}</b><small>{tr('My account')} · {'Admin' if admin else tr('Friend')}</small></span></a>"
                 f"<form method=post action=/logout><button class=ibtn title='{tr('Sign out')}' aria-label='{tr('Sign out')}'>{li('out')}"
@@ -776,7 +782,8 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         return page(f"{title} · {tr('TS Admin')}",
                      f"<div class=app>{self.side_drawer(path, data)}<a class=menu-close href=# data-menu-close aria-hidden=true "
                      f"tabindex=-1></a>"
-                     f"<main>{self.connection_hint()}{self.update_band()}{head}{content}</main></div>{toast}", SCRIPT,
+                     f"<main>{self.connection_hint()}{self.update_band()}{head}{content}</main></div>{toast}{self.changelog_dialog()}",
+                     SCRIPT,
                      color=self.color(), theme=self.theme())
 
     def connection_hint(self):

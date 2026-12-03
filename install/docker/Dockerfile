@@ -14,6 +14,7 @@ WORKDIR /app
 COPY start.py ./
 COPY hambot ./hambot
 COPY languages ./languages
+COPY CHANGELOG*.md ./
 
 # Settings, data and the dashboard certificate live in /data (own volume, kept on updates).
 ENV HAMBOT_DATA=/data \

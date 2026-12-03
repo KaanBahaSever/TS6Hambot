@@ -9,7 +9,7 @@ import secrets
 import socket
 import threading
 
-from ..common import DEFAULT_SETTINGS, event, log, minutes, save_settings
+from ..common import DEFAULT_SETTINGS, event, log, minutes, save_settings, VERSION
 from ..permissions import OWNER_PERMISSIONS
 from ..query import fingerprint_normal, Query, QueryError, server_fingerprint
 from ..helpers import afk_channel, find_channel
@@ -69,7 +69,7 @@ class SettingsPages:
                     return tr("An account “{name}” already exists.", name=name)
                 # Random start value: sessions of a deleted account with the same name never fit the new one.
                 account = {"name": name, "admin": False, "permissions": permissions,
-                           "snapshot": secrets.randbelow(2 ** 31)}
+                           "snapshot": secrets.randbelow(2 ** 31), "seen_version": VERSION}
                 self.accounts().append(account)
                 text = tr("Account {name} created.", name=name)
             elif account is None or account.get("admin"):

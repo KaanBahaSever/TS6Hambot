@@ -462,6 +462,25 @@ document.addEventListener('click',function(ev){var b=ev.target.closest('.theme-s
     credentials:'same-origin',keepalive:true})}).then(function(a){return a.json()}).then(function(a){if(!a||!a.ok)back(a&&a.text)},
     function(){back()})});
 
+// What's new: the version at the bottom of the menu opens the changelog in the middle (Esc, the dark layer or Close
+// shut it, the focus goes back to the version). Opening marks it as read in the background, the chip “New” goes away.
+// Without script the link #changelog shows it and Close sends the form.
+(function(){var d=document.getElementById('changelog');if(!d||!d.showModal)return;var from=null;
+function seen(){var c=document.querySelectorAll('.new-chip');if(!c.length)return;c.forEach(function(x){x.remove()});
+  fetch('/changelog',{method:'POST',body:new URLSearchParams({op:'seen',bg:'1'}),credentials:'same-origin',keepalive:true})
+    .catch(function(){})}
+function open(a){from=a;if(!d.open)d.showModal();var s=d.querySelector('.cl-choice:checked')||d.querySelector('[data-changelog-close]');
+  if(s)s.focus({preventScroll:true});seen()}
+document.addEventListener('click',function(ev){var a=ev.target.closest('[data-changelog]');
+  if(a){ev.preventDefault();open(a);return}
+  if(!d.open)return;
+  if(ev.target===d||ev.target.closest('[data-changelog-close]')){ev.preventDefault();d.close()}});
+d.addEventListener('close',function(){if(from&&document.contains(from))from.focus({preventScroll:true})});
+function fromLink(){if(location.hash!=='#changelog')return;history.replaceState(null,'',location.pathname+location.search);
+  open(document.querySelector('[data-changelog]'))}
+fromLink();addEventListener('hashchange',fromLink);
+})();
+
 // Phone: the menu button opens the side panel, the dark layer behind it, Esc or a wider window close it again.
 // aria-expanded tells screen readers whether it is open; the focus moves into the panel and back to the button. While
 // it is open the page behind is inert, so Tab stays in the panel.

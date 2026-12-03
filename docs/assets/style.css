@@ -107,6 +107,12 @@ a.nav.on svg.i{color:var(--mint)}
 .me small{color:var(--muted);font-size:12px;white-space:nowrap}
 .me .ibtn{background:none;border-color:transparent;color:var(--muted)}.me .ibtn:hover{color:var(--text);background:var(--hover)}
 .menu-close{display:none}
+/* Version at the bottom of the menu: opens the changelog, “New” after an update until it was opened once */
+.version{display:flex;align-items:center;gap:8px;min-height:30px;padding:0 10px;border-radius:8px;color:var(--dim);font-size:12.5px}
+.version svg.i{width:14px;height:14px;flex:none}
+a.version:hover{color:var(--text);background:var(--hover)}
+.new-chip{margin-left:auto;padding:1px 8px;border-radius:999px;background:rgba(var(--a),.14);border:1px solid rgba(var(--a),.35);
+  color:var(--mint);font-size:11.5px;font-weight:600;line-height:18px}
 
 main{min-width:0;padding:24px 32px 64px;display:flex;flex-direction:column;gap:16px;max-width:1500px}
 .head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 16px;margin-bottom:8px}
@@ -1297,6 +1303,36 @@ display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:star
 .upd-part{display:none;flex-direction:column;gap:8px}
 #uo-docker:checked~.upd-parts .uo-docker,#uo-egg:checked~.upd-parts .uo-egg,#uo-python:checked~.upd-parts .uo-python{display:flex}
 .upd-part .hint{margin:0}
+/* Changelog: dialog in the middle (easier to read on wide screens than a side panel). Lines at most ~70 characters.
+   Fixed height, so it does not jump when switching versions.
+   Without script the link #changelog shows it (:target); the big shadow is the dark layer then. */
+dialog.changelog{width:min(680px,calc(100vw - 32px));height:min(760px,calc(100vh - 48px));padding:0;border:1px solid var(--line2);
+  border-radius:var(--r);background:var(--card-solid);color:var(--text);box-shadow:0 24px 60px var(--shadow);overflow:hidden}
+dialog.changelog::backdrop{background:var(--scrim)}
+dialog.changelog[open],dialog.changelog:target{display:flex;flex-direction:column}
+dialog.changelog:target:not([open]){position:fixed;inset:0;margin:auto;z-index:60;box-shadow:0 0 0 100vmax var(--scrim)}
+.cl-box{display:flex;flex-direction:column;min-height:0;flex:1}
+.cl-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px 12px}
+.cl-head h2{font-size:18px}.cl-head form,.cl-foot form{margin:0}
+.cl-body{display:flex;flex-direction:column;gap:16px;padding:4px 22px 20px;overflow:auto;min-height:0;flex:1}
+.cl-choice{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.cl-seg label{padding:4px 12px;border-radius:6px;color:var(--muted);font-size:13px;cursor:pointer;font-variant-numeric:tabular-nums}
+.cl-seg label:hover{color:var(--text)}
+#cl-v1:checked~.cl-seg label[for=cl-v1],#cl-v2:checked~.cl-seg label[for=cl-v2],#cl-v3:checked~.cl-seg label[for=cl-v3],
+#cl-v4:checked~.cl-seg label[for=cl-v4]{background:var(--hover);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}
+#cl-v1:focus-visible~.cl-seg label[for=cl-v1],#cl-v2:focus-visible~.cl-seg label[for=cl-v2],
+#cl-v3:focus-visible~.cl-seg label[for=cl-v3],#cl-v4:focus-visible~.cl-seg label[for=cl-v4]{outline:2px solid rgba(var(--a),.6)}
+.cl-part{display:none;flex-direction:column;gap:10px}
+.cl-parts>.cl-part:only-child,#cl-v1:checked~.cl-parts .cl-v1,#cl-v2:checked~.cl-parts .cl-v2,#cl-v3:checked~.cl-parts .cl-v3,
+#cl-v4:checked~.cl-parts .cl-v4{display:flex}
+.cl-title{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.cl-title b{font-size:15px;font-weight:600}
+.cl-part h3{margin:8px 0 0;font-size:13px;font-weight:600;color:var(--text)}
+.cl-part .new-list{gap:8px;line-height:1.55;max-width:68ch}
+.cl-part code{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:12.5px;padding:1px 5px;border-radius:5px;background:var(--inset)}
+.cl-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:14px 22px;border-top:1px solid var(--line)}
+.cl-foot>a{margin-right:auto}
+@media (max-width:760px){dialog.changelog{width:calc(100vw - 16px);height:calc(100dvh - 16px)}
+  .cl-head{padding:14px 16px 10px}.cl-body{padding:4px 16px 16px}.cl-foot{padding:12px 16px}}
 .upd-code{display:flex;gap:8px;align-items:flex-start}
 .upd-code pre{flex:1;min-width:0;margin:0;padding:10px 12px;background:var(--inset);border:1px solid var(--line);border-radius:8px;
   font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:12.5px;line-height:1.6;white-space:pre-wrap;color:var(--text)}

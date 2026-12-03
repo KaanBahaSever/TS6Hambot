@@ -651,6 +651,55 @@ class Appearance(unittest.TestCase):
         self.assertIn("t-auto'", page("x", ""))
 
 
+class Changelog(unittest.TestCase):
+    def setUp(self):
+        from hambot.web.changelog_page import ChangelogPages
+        self.site = ChangelogPages()
+        self.site.account = {"name": "nora"}
+        self.site.bot = mock.Mock(s={"website": {"accounts": [self.site.account]}})
+
+    def test_text_from_the_file_is_escaped(self):
+        from hambot import changelog
+        v = changelog.parse("## 9.0.0 (Beta) · 2030-01-01\n### New\n- <script>x</script> and `code` and **bold**\n"
+                            "  goes on here\n- second\n## 8.0.0\n### Empty\n")
+        self.assertEqual(len(v), 1)   # a version without entries is left out
+        self.assertEqual((v[0]["version"], v[0]["date"]), ("9.0.0 (Beta)", "2030-01-01"))
+        entry = v[0]["sections"][0][1][0]
+        self.assertNotIn("<script>", entry)
+        self.assertIn("&lt;script&gt;", entry)
+        self.assertIn("<code>code</code>", entry)
+        self.assertIn("<b>bold</b>", entry)
+        self.assertTrue(entry.endswith("goes on here"))
+
+    def test_the_running_version_is_in_the_changelog(self):
+        from hambot import changelog
+        for code in ("en", "de"):
+            versions = changelog.entries(code)
+            self.assertTrue(versions and changelog.is_current(versions[0]["version"]), code)
+        self.assertTrue(changelog.file_for("../../etc").endswith("CHANGELOG.md"))   # never a path from outside
+
+    def test_chip_until_opened(self):
+        self.assertIn("new-chip", self.site.version_line())
+        self.site.changelog_seen()
+        self.assertNotIn("new-chip", self.site.version_line())
+        self.assertIn("data-changelog", self.site.version_line())
+        dialog = self.site.changelog_dialog()
+        self.assertIn("<dialog class=changelog id=changelog", dialog)
+        self.assertNotIn(" style=", dialog)
+
+    def test_new_accounts_have_seen_it(self):
+        from hambot.common import VERSION
+        site = settings_page.SettingsPages()
+        site.bot = mock.Mock(s={"website": {"accounts": []}})
+        site.accounts = lambda: site.bot.s["website"]["accounts"]
+        site.find_account = lambda name: None
+        site.is_admin = lambda: True
+        site.account = {"name": "admin", "admin": True}
+        site.change_accounts({"op": ["create"], "name": ["nora"]}, {})
+        created = site.bot.s["website"]["accounts"]
+        self.assertEqual([a.get("seen_version") for a in created], [VERSION])
+
+
 class RoomOwnerGroup(unittest.TestCase):
     def test_found_in_any_language(self):
         from hambot import i18n
