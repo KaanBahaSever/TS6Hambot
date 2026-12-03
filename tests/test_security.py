@@ -6,6 +6,7 @@ Standard library only:
 """
 import json
 import os
+import re
 import socket
 import sys
 import tempfile
@@ -706,6 +707,22 @@ class Changelog(unittest.TestCase):
         site.change_accounts({"op": ["create"], "name": ["nora"]}, {})
         created = site.bot.s["website"]["accounts"]
         self.assertEqual([a.get("seen_version") for a in created], [VERSION])
+
+
+class VersionEverywhere(unittest.TestCase):
+    def test_readme_badge_and_changelog_name_the_running_version(self):
+        # Forgotten once: README badge stayed on 1.0.1 after the release of 1.1.0. tools/demo.py writes the badge.
+        from hambot.common import VERSION
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        short = re.sub(r"\s+", " ", re.sub(r"[()]", "", VERSION)).strip().lower()   # 1.1.0 (Beta) -> 1.1.0 beta
+        for name in ("README.md", "README.de.md"):
+            with open(os.path.join(root, name), encoding="utf-8") as f:
+                self.assertIn(f"[![Version {short}]", f.read(), name)
+        with open(os.path.join(root, "docs", "badges", "version.svg"), encoding="utf-8") as f:
+            self.assertIn(f">{short}</text>", f.read())
+        for name in ("CHANGELOG.md", "CHANGELOG.de.md"):
+            with open(os.path.join(root, name), encoding="utf-8") as f:
+                self.assertIn(f"\n## {VERSION} · ", f.read(), name)
 
 
 class RoomOwnerGroup(unittest.TestCase):

@@ -326,6 +326,28 @@ def rewrite(page_html, known, icons):
     return page_html
 
 
+def badge_text(version=None):
+    """“1.1.0 (Beta)” -> “1.1.0 beta”, as on the version badge in the README."""
+    version = common.VERSION if version is None else version
+    return re.sub(r"\s+", " ", re.sub(r"[()]", "", version)).strip().lower()
+
+
+def version_badge():
+    """docs/badges/version.svg from VERSION, so the badge in the README can't stay on an old version."""
+    text = badge_text()
+    left, right = 55, round(len(text) * 6.3 + 6)
+    width = left + right
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="20" role="img" aria-label="version: {text}">'
+           f'<title>version: {text}</title><clipPath id="r"><rect width="{width}" height="20" rx="3"/></clipPath>'
+           f'<g clip-path="url(#r)"><rect width="{left}" height="20" fill="#3b3f42"/><rect x="{left}" width="{right}" '
+           f'height="20" fill="#14866a"/></g><g fill="#fff" text-anchor="middle" '
+           f'font-family="Verdana,DejaVu Sans,Geneva,sans-serif" font-size="11"><text x="{left / 2:g}" y="14">version</text>'
+           f'<text x="{left + right / 2:g}" y="14">{html.escape(text)}</text></g></svg>')
+    os.makedirs(os.path.join(DOCS, "badges"), exist_ok=True)
+    with open(os.path.join(DOCS, "badges", "version.svg"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(svg)
+
+
 def main():
     bot = make_bot()
     web = start_website(bot, bot.s)
@@ -382,6 +404,7 @@ def main():
     for name in ("demo.css", "demo.js"):
         shutil.copy(os.path.join(ROOT, "tools", "demo_assets", name), os.path.join(ASSETS, name))
     open(os.path.join(DOCS, ".nojekyll"), "w").close()
+    version_badge()
     shutil.rmtree(DATA_FOLDER, ignore_errors=True)
     print(f"Demo built: {len(pages) + 1} pages, {len(icons)} icons in {os.path.relpath(DOCS, ROOT)}")
 

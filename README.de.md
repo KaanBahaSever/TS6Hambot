@@ -2,7 +2,7 @@
 
 Verwaltungs-Bot mit Dashboard im Browser für deinen **TeamSpeak-6-Server**.
 
-[![Version 1.0.1 beta](docs/badges/version.svg)](https://github.com/NennMichSchinken/TS6Hambot/releases)
+[![Version 1.1.0 beta](docs/badges/version.svg)](https://github.com/NennMichSchinken/TS6Hambot/releases)
 [![Lizenz OSL-3.0](docs/badges/license.svg)](LICENSE)
 [![Python 3.10+](docs/badges/python.svg)](https://www.python.org/downloads/)
 [![Keine Abhängigkeiten](docs/badges/dependencies.svg)](https://docs.python.org/3/library/)
