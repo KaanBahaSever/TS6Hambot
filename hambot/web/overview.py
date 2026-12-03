@@ -136,7 +136,7 @@ class OverviewPages:
         if not any(n is not None for n in hours):
             return f"<div class='{css_class}'><div class=empty-chart>{tr('No data yet. The bot counts from now on.')}</div></div>"
         top = max(4, max(n or 0 for n in hours))
-        top += top % 2   # even number, so the middle is a whole number
+        top = (top + 3) // 4 * 4   # multiple of 4, so all five numbers of the axis are whole and evenly spaced
         bar = []
         for h, n in enumerate(hours):
             if h > now.tm_hour or n is None:

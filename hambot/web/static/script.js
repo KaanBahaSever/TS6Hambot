@@ -9,8 +9,8 @@ if(f.tagName=='SELECT'){var d=0;[].forEach.call(f.options,function(o,i){if(o.def
 return f.value!==f.defaultValue}
 // Reload, but not while a menu or a setting is open or someone is typing. Loading cards (data-reload) ask more often,
 // the side panel (details.grp) does not count as an open menu, an open dialog (wizard) does.
-function calm(){return !document.querySelector('details[open]:not(.grp),select:focus,input:focus,textarea:focus,.dialog,.question,dialog[open],.dd-k.opened,.tray:not([hidden])')&&
-![].some.call(document.querySelectorAll('input:not(.menu-on),select,textarea'),changed)}
+function calm(){return !document.querySelector('details[open]:not(.grp),select:focus,input:focus,textarea:focus,.dialog,.question,dialog[open],.dd-k.opened,.tray:not([hidden]),.menu-open')&&
+![].some.call(document.querySelectorAll('input,select,textarea'),changed)}
 setInterval(function(){if(calm())location.reload()},30000);
 (function(){var l=document.querySelector('[data-reload]');if(!l)return;
 setInterval(function(){if(calm())location.reload()},Math.max(2,+l.dataset.reload||3)*1000)})();
@@ -433,10 +433,42 @@ document.addEventListener('click',function(ev){var chip=ev.target.closest('.lchi
     var wanted=i===lowest?j<i:j<=i;if(x.checked!==wanted){x.checked=wanted;x.dispatchEvent(new Event('change',{bubbles:true}))}})});
 })();
 
-// Stepper: − and + on a number field, empty means ∞.
+// Stepper: − and + on a number field, empty means ∞. Takes decimals with a point or a comma (0,5) and keeps the comma;
+// fields for whole numbers only (inputmode=numeric, e.g. Max. people) get whole numbers.
 document.addEventListener('click',function(ev){var b=ev.target.closest('.stepper button');if(!b)return;ev.preventDefault();
-  var f=b.parentNode.querySelector('input'),n=(parseInt(f.value,10)||0)+(+b.dataset.step||0);
-  f.value=n<=0?'':String(n);f.dispatchEvent(new Event('input',{bubbles:true}))});
+  var f=b.parentNode.querySelector('input'),comma=f.value.indexOf(',')>=0,whole=f.inputMode==='numeric',
+      n=Math.round(((parseFloat(f.value.replace(',','.'))||0)+(+b.dataset.step||0))*100)/100;if(whole)n=Math.round(n);
+  f.value=n<=0?'':(comma?String(n).replace('.',','):String(n));f.dispatchEvent(new Event('input',{bubbles:true}))});
+
+// My account → Appearance: light or dark shows right away as a preview, “Save” keeps it for the account.
+document.addEventListener('change',function(ev){var i=ev.target;if(i.name!=='theme'||i.type!=='radio'||!/^(light|dark|)$/.test(i.value))return;
+  var r=document.documentElement;r.classList.remove('t-auto','t-light','t-dark');r.classList.add('t-'+(i.value||'auto'))});
+
+// Switch light/dark in the head: changes right away and saves for the account in the background (without script the
+// form does it). The focus moves to the other button, which is the visible one now. Fast clicks are sent one after the
+// other, so the last one is what stays saved; keepalive lets it finish when the page changes right after.
+var themeSaving=Promise.resolve();
+document.addEventListener('click',function(ev){var b=ev.target.closest('.theme-switch button');if(!b)return;
+  var t=b.value;if(t!=='light'&&t!=='dark')return;ev.preventDefault();var r=document.documentElement,f=b.form;
+  r.classList.remove('t-auto','t-light','t-dark');r.classList.add('t-'+t);
+  document.querySelectorAll('input[name=theme][type=radio]').forEach(function(i){i.checked=i.defaultChecked=i.value===t});
+  var o=f.querySelector('button:not([value='+t+'])');if(o)o.focus({preventScroll:true});
+  themeSaving=themeSaving.then(function(){return fetch(f.action,{method:'POST',body:new URLSearchParams({op:'theme',theme:t}),
+    credentials:'same-origin',redirect:'manual',keepalive:true})}).catch(function(){})});
+
+// Phone: the menu button opens the side panel, the dark layer behind it, Esc or a wider window close it again.
+// aria-expanded tells screen readers whether it is open; the focus moves into the panel and back to the button. While
+// it is open the page behind is inert, so Tab stays in the panel.
+(function(){var b=document.querySelector('[data-menu]'),side=document.getElementById('side_drawer'),root=document.documentElement,
+  main=document.querySelector('main');
+if(!b||!side)return;
+function set(on,back){root.classList.toggle('menu-open',on);b.setAttribute('aria-expanded',on?'true':'false');if(main)main.inert=on;
+  if(on){var f=side.querySelector('a,button,summary');if(f)f.focus({preventScroll:true})}else if(back)b.focus({preventScroll:true})}
+b.addEventListener('click',function(){set(!root.classList.contains('menu-open'),false)});
+document.addEventListener('click',function(ev){if(ev.target.closest('[data-menu-close]')){ev.preventDefault();set(false,true)}});
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&root.classList.contains('menu-open'))set(false,true)});
+var wide=matchMedia('(min-width:901px)');if(wide.addEventListener)wide.addEventListener('change',function(m){if(m.matches)set(false,false)});
+})();
 
 // Save bar for forms with data-draft: counts the changed fields (by name, not by clicks).
 (function(){
@@ -600,7 +632,7 @@ sort();
 
 // ---- Side drawer on the right (building block for all pages) ----
 // For editing something existing. It floats as a card, starts at the height of the first card (data-anchor or the first
-// area with data-flip) and is as tall as its content. From 1000 px on the page moves aside instead of being covered,
+// area with data-flip) and is as tall as its content. From 1320 px on the page moves aside instead of being covered,
 // the cards glide to their new place (FLIP); a card that has to go to another row fades in there instead of flying
 // across. Open: data-drawer="ID" on a link (without script it leads to the page with the drawer open), close:
 // data-drawer-close.
@@ -639,6 +671,11 @@ document.addEventListener('click',function(ev){var a=ev.target.closest('[data-dr
 document.addEventListener('keydown',function(ev){if(ev.key!=='Escape')return;var s=openOnes();
   if(!s||s.id==='rank-tray'||document.querySelector('.dd-k.opened,dialog[open]'))return;
   drawer(s,false);document.querySelectorAll('[data-drawer-card].on').forEach(function(k){k.classList.remove('on')})});
+// Below 1320 px the drawer lies above the page: a dark layer behind it, a click there closes it like Cancel. The layer
+// sits right before the drawers (same stacking context, main), otherwise it would cover them.
+var first=document.querySelector('.tray');if(first){var scrim=document.createElement('div');scrim.className='tray-scrim';
+  first.parentNode.insertBefore(scrim,first);
+  scrim.addEventListener('click',function(){var s=openOnes(),c=s&&s.querySelector('[data-drawer-close],[data-tray=fold]');if(c)c.click()})}
 addEventListener('scroll',function(){if(openOnes())put()},{passive:true});
 addEventListener('resize',put);
 // If the page came with the drawer already open (link without script or after an error), it moves aside right away.

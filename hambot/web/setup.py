@@ -70,7 +70,7 @@ class SetupPages:
                  f"<div class=ew-content>{content}</div><div class=ew-footer>{footer}</div></section>")
         page_html = (f"<div class=ew><aside class=ew-page><div class=brand>{icon(logo(self.color()))}"
                       f"<b>{tr('TS Admin')}</b></div><ol class=ew-steps>{items}</ol></aside>{card}</div>")
-        return page(f"{tr('Setup')} · {tr('TS Admin')}", page_html, SCRIPT, color=self.color())
+        return page(f"{tr('Setup')} · {tr('TS Admin')}", page_html, SCRIPT, color=self.color(), theme=self.theme())
 
     def ew_step1(self, session):
         now = i18n.current()

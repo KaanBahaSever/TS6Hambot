@@ -8,6 +8,7 @@ addresses or keys). The pages keep the real style.css and script.js. tools/demo_
 nothing is sent anywhere, and demo.css adds the “Demo” band. Run it again after changes to the dashboard.
 """
 
+import hashlib
 import html
 import math
 import os
@@ -276,6 +277,18 @@ def links(page_html):
             yield urllib.parse.urlunsplit(("", "", parts.path, parts.query, ""))
 
 
+# Version of demo.css and demo.js for their addresses (?v=…), like the bot does it for style.css and script.js.
+def demo_version():
+    digest = hashlib.sha256()
+    for name in ("demo.css", "demo.js"):
+        with open(os.path.join(ROOT, "tools", "demo_assets", name), "rb") as f:
+            digest.update(f.read())
+    return digest.hexdigest()[:10]
+
+
+DEMO_VERSION = demo_version()
+
+
 def rewrite(page_html, known, icons):
     def attr(m):
         name, raw = m.group(1), m.group(2) or m.group(3) or m.group(4) or ""
@@ -285,10 +298,9 @@ def rewrite(page_html, known, icons):
             new = "#"
         elif not url.startswith("/") or url.startswith("//"):
             return m.group(0)
-        elif parts.path == "/style.css":
-            new = "assets/style.css"
-        elif parts.path == "/script.js":
-            new = "assets/script.js"
+        elif parts.path in ("/style.css", "/script.js"):
+            # Keeps ?v=… of the bot: after a rebuild the browser loads the new file instead of an old one from its cache.
+            new = "assets" + parts.path + (f"?{parts.query}" if parts.query else "")
         elif parts.path.startswith("/icon/"):
             icons.add(parts.path)
             new = "assets" + parts.path
@@ -306,10 +318,10 @@ def rewrite(page_html, known, icons):
     csp = ("<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; script-src 'self'; style-src 'self'; "
            "font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'\">")
     page_html = page_html.replace("<meta charset=utf-8>", "<meta charset=utf-8>" + csp, 1)
-    page_html = page_html.replace("<link rel=stylesheet href=\"assets/style.css\">",
-                                  "<link rel=stylesheet href=\"assets/style.css\"><link rel=stylesheet href=\"assets/demo.css\">", 1)
-    page_html = page_html.replace("<script src=\"assets/script.js\"></script>",
-                                  "<script src=\"assets/demo.js\"></script><script src=\"assets/script.js\"></script>", 1)
+    page_html = re.sub(r'(<link rel=stylesheet href="assets/style\.css[^"]*">)',
+                       lambda m: m.group(1) + f'<link rel=stylesheet href="assets/demo.css?v={DEMO_VERSION}">', page_html, count=1)
+    page_html = re.sub(r'(<script src="assets/script\.js[^"]*"></script>)',
+                       lambda m: f'<script src="assets/demo.js?v={DEMO_VERSION}"></script>' + m.group(1), page_html, count=1)
     return page_html
 
 

@@ -621,6 +621,36 @@ class Egg(unittest.TestCase):
         self.assertEqual(variable["default_value"], "0")
 
 
+class Appearance(unittest.TestCase):
+    def setUp(self):
+        from hambot.web.colors import ColorPages
+        self.site = ColorPages()
+        self.site.account = {"name": "nora"}
+        self.site.bot = mock.Mock(s={"website": {"accounts": [self.site.account]}})
+        self.site.is_admin = lambda: False
+
+    def test_only_known_themes_are_saved(self):
+        self.site.change_color({"theme": "neon"})
+        self.assertNotIn("theme", self.site.account)
+        self.site.change_color({"theme": "light"})
+        self.assertEqual(self.site.theme(), "light")
+        self.site.change_color({"theme": ""})   # System: follows the device
+        self.assertNotIn("theme", self.site.account)
+
+    def test_switch_in_the_head_keeps_the_color(self):
+        self.site.account["color"] = "pink"
+        self.assertEqual(self.site.change_color({"op": "theme", "theme": "dark"}), "")
+        self.assertEqual((self.site.theme(), self.site.account["color"]), ("dark", "pink"))
+        self.site.change_color({"op": "theme", "theme": ""})   # only light or dark here
+        self.assertEqual(self.site.theme(), "dark")
+
+    def test_theme_becomes_a_class_on_the_page(self):
+        from hambot.web.layout import page
+        self.assertIn("t-dark'", page("x", "", theme="dark"))
+        self.assertIn("t-auto'", page("x", "", theme="<script>"))
+        self.assertIn("t-auto'", page("x", ""))
+
+
 class RoomOwnerGroup(unittest.TestCase):
     def test_found_in_any_language(self):
         from hambot import i18n

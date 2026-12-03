@@ -750,16 +750,21 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
                    month=tr(MONTHS[now.tm_mon - 1]))
         live = (f"<span class=live><span class='dot good'></span>{tr('connected')}</span>" if data else
                 f"<span class='live bad'><span class='dot bad'></span>{tr('not connected')}</span>")
-        head = (f"<header class=head><label for=menu class='ibtn mobile' aria-label='{tr('Open menu')}'>{li('menu')}</label>"
+        # Phone menu: the button works with script.js; without script (@media (scripting:none)) the link opens the
+        # side panel through #side_drawer (:target) instead.
+        head = (f"<header class=head><button type=button class='ibtn mobile' data-menu aria-controls=side_drawer aria-expanded=false "
+                f"aria-label='{tr('Open menu')}'>{li('menu')}</button>"
+                f"<a class='ibtn mobile menu-link' href=#side_drawer aria-label='{tr('Open menu')}'>{li('menu')}</a>"
                 f"<div class=title><span class=crumb>{e(group)}</span><h1>{e(title)}</h1></div>"
-                f"<div class=meta><span>{date}</span>{live}</div></header>")
+                f"<div class=meta><span>{date}</span>{live}{'' if setup else self.theme_switch()}</div></header>")
         toast = f"<div class=toast role=status>{e(notice)}</div>" if notice else ""
-        # On the phone the checkbox “menu” opens the side panel, without any script.
+        # On the phone the menu button opens the side panel (script.js), the dark layer behind it closes it again
+        # (without script as a link that leaves #side_drawer).
         return page(f"{title} · {tr('TS Admin')}",
-                     f"<input type=checkbox id=menu class=menu-on aria-hidden=true tabindex=-1>"
-                     f"<div class=app>{self.side_drawer(path, data)}<label for=menu class=menu-close aria-hidden=true></label>"
+                     f"<div class=app>{self.side_drawer(path, data)}<a class=menu-close href=# data-menu-close aria-hidden=true "
+                     f"tabindex=-1></a>"
                      f"<main>{self.connection_hint()}{self.update_band()}{head}{content}</main></div>{toast}", SCRIPT,
-                     color=self.color())
+                     color=self.color(), theme=self.theme())
 
     def connection_hint(self):
         """After one minute without TS server a band at the top: maybe the internal address changed."""
