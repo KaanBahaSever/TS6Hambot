@@ -16,6 +16,46 @@ from .common import log
 from .i18n import tr_bot
 
 
+def own_network_addresses(host):
+    """All addresses of host in the own network (private or loopback). ValueError if there is none."""
+    import ipaddress
+    try:
+        found = [a[4][0] for a in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)]
+    except (OSError, UnicodeError) as err:
+        raise OSError(tr_bot("Can't find the address {host} ({error}).", host=host, error=err)) from None
+    own = []
+    for address in dict.fromkeys(found):
+        try:
+            ip = ipaddress.ip_address(address.split("%")[0])
+        except ValueError:
+            continue
+        if ip.is_private or ip.is_loopback:
+            own.append(address)
+    if not own:
+        raise ValueError(tr_bot("{host} is not in the own network any more: the API key only goes there encrypted "
+                                "(https).", host=host))
+    return own
+
+
+class _OwnNetworkConnection(http.client.HTTPConnection):
+    """
+    Unencrypted connection only into the own network. The name is resolved here and the connection goes to exactly one
+    of these addresses: if the name pointed elsewhere later (DNS rebinding), the API key would still stay home.
+    """
+    def connect(self):
+        error = None
+        for address in own_network_addresses(self.host):
+            try:
+                self.sock = socket.create_connection((address, self.port), self.timeout)
+                return
+            except OSError as err:
+                error = err
+        raise error
+
+
+# Largest answer of the TS server that is read (a list of all clients ever seen stays far below).
+ANSWER_MAX = 32 * 2**20
+
 class QueryError(Exception):
     def __init__(self, code, message):
         super().__init__(f"{message} (Fehler {code})")
@@ -109,7 +149,7 @@ class Query:
 
     def _connection(self):
         if not self.https:
-            return http.client.HTTPConnection(self.host, self.port, timeout=10)
+            return _OwnNetworkConnection(self.host, self.port, timeout=10)
         if not self.fingerprint:
             # Without a remembered fingerprint it would not be certain that the own TS server sits at the other end.
             # Then the API key does not go out at all.
@@ -136,8 +176,13 @@ class Query:
         try:
             conn.request("GET", path, headers={"x-api-key": self.api_key, "User-Agent": "ts6-manage-bot"})
             resp = conn.getresponse()
+            raw = resp.read(ANSWER_MAX + 1)
             try:
-                data = json.load(resp)
+                if len(raw) > ANSWER_MAX:
+                    raise ValueError(tr_bot("answer of the TS server is bigger than {mb} MB", mb=ANSWER_MAX // 2**20))
+                data = json.loads(raw)
+                if not isinstance(data, dict):
+                    raise ValueError(tr_bot("unknown answer of the TS server"))
             except ValueError:
                 if resp.status >= 400:
                     raise QueryError(resp.status, resp.reason) from None

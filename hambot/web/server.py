@@ -18,11 +18,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ..common import DATA_FOLDER, event, log, save_settings
 from ..query import QueryError
 from ..helpers import find_channel, is_spacer
-from ..icons import ICONS
+from ..icons import ICONS, image_type
 from ..certificate import fingerprint_from_file, write, generate_cert
 from .accounts import (
     ACTION_PERMISSION, BLIND_HASH, redeem_one_time_code, one_time_code_open, FAILED_ATTEMPTS, password_hash, check_password,
-    address_key, reserve_attempt, attempt_succeeded,
+    address_key, reserve_attempt, attempt_succeeded, needs_new_hash, printable,
     looks_like_code, SESSION_HOURS, SESSIONS, LOCK
 )
 from .layout import (
@@ -349,7 +349,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             return self.redirect(target=OLD_ADDRESSES[path] + (rest if re.fullmatch(r"\?[\w=&%.-]{0,200}", rest) else ""))
         if path.startswith("/icon/") and path.endswith(".png") and path[6:-4] in ICONS:
             return self.answer(200, ICONS[path[6:-4]], [("Cache-Control", "max-age=86400")],
-                                typ="image/png")
+                                typ=image_type(ICONS[path[6:-4]]))
         if path.startswith("/icon/") and path.endswith(".svg") and path[6:-4] in SVG_ICONS:
             return self.answer(200, SVG_ICONS[path[6:-4]], [("Cache-Control", "max-age=86400")], typ="image/svg+xml")
         if path == "/style.css":
@@ -467,7 +467,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             # Failed attempts go to the console, so you notice when someone guesses passwords. The name comes from the
             # visitor: no control characters, otherwise they could fake lines in the console. After the lock nothing
             # more is added, so the console stays readable even with many attempts.
-            clean = re.sub(r"[\x00-\x1f\x7f-\x9f]", "", name) or tr_bot("(empty)")
+            clean = printable(name, tr_bot("(empty)"))
             log(tr_bot("Website: Sign-in as “{name}” from {ip} failed.", name=clean, ip=ip))
             if ip_close or account_close:
                 # Also under Activity, which all accounts see. So the address only in the console.
@@ -532,6 +532,14 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         with LOCK:
             account = self.find_account(name)
         if account and check_password(password, account.get("hash")):
+            if needs_new_hash(account.get("hash")):
+                # Made by an older version with fewer rounds: now that the password is known, store it the new way.
+                with LOCK:
+                    account["hash"] = password_hash(password)
+                    try:
+                        save_settings(self.bot.s)
+                    except OSError:
+                        pass   # stays the old way until the next sign-in
             return account
         if not account:
             check_password(password, BLIND_HASH)
@@ -555,15 +563,17 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
         q = self.bot.q
         if q is None:
             return tr("Not connected to the TS server.")
-        name = form.get("name", "")
         message = form.get("text", "").strip()
         ids = {k: form.get(k, "") for k in ("clid", "cid", "sgid", "cldbid")}
+        # The nickname as the TS server knows it, not the one from the form: that one could be anything and would end
+        # up in Activity and in the member list.
+        name = self.real_name(ids)
         group = self.bot.groups.get(ids["sgid"], ids["sgid"])
         snapshot = self.bot.snapshot or {}
         try:
             if op == "move" and ids["clid"].isdigit() and ids["cid"].isdigit():
                 q.cmd("clientmove", {"clid": ids["clid"], "cid": ids["cid"]})
-                text = f"{name} verschoben."
+                text = tr("{name} moved.", name=name)
                 # Show correctly right away, not only after the bot's next cycle.
                 for c in snapshot.get("clients", []):
                     if c["clid"] == ids["clid"]:
@@ -601,7 +611,7 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
                 return tr("Please type a message first.")
             elif op == "poke" and ids["clid"].isdigit():
                 q.cmd("clientpoke", {"clid": ids["clid"], "msg": message[:100]})  # TeamSpeak only allows 100 characters here
-                text = f"{name} angestupst."
+                text = tr("{name} poked.", name=name)
             elif op == "message" and ids["clid"].isdigit():
                 q.cmd("sendtextmessage", {"targetmode": 1, "target": ids["clid"], "msg": message[:1000]})
                 text = tr("Message sent to {name}.", name=name)
@@ -617,6 +627,20 @@ class Website(FeaturesPages, TwitchPages, AdminPages, TsLink, SetupPages, GamesD
             return tr("TS server not reachable: {error}", error=err)
         event(tr_bot("Website ({name}): {content}", name=who, content=text))
         return text
+
+    def real_name(self, ids):
+        """Nickname for clid or cldbid from the last list of the TS server, otherwise “#ID”."""
+        clients = (self.bot.snapshot or {}).get("clients", [])
+        for c in clients:
+            if (ids.get("clid") and str(c.get("clid")) == ids["clid"]) or \
+                    (ids.get("cldbid") and str(c.get("client_database_id")) == ids["cldbid"]):
+                return str(c.get("client_nickname") or "")
+        if ids.get("cldbid"):
+            for items in ((self.bot.groups_state or {}).get("members") or {}).values():
+                for m in items:
+                    if str(m.get("cldbid")) == ids["cldbid"] and m.get("client_nickname"):
+                        return str(m["client_nickname"])
+        return "#" + str(ids.get("cldbid") or ids.get("clid") or "?")[:12]
 
     # --- Pages ---
 

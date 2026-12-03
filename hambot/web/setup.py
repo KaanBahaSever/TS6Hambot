@@ -79,9 +79,9 @@ class SetupPages:
         content = (f"<form method=post action=/setup id=ew-form>{hidden(op='password')}"
                   f"<div class=field><span>{tr('Language')}</span><div class=ew-languages>{choice}</div>"
                   f"<small>{tr('Applies to the dashboard, console and the bot’s messages. More languages go as a file into the languages folder.')}</small></div>"
-                  f"<div class=fields><label class=field><span>{tr('New password')}</span><input type=password name=new minlength=10 "
-                  f"required autocomplete=new-password><small>{tr('At least 10 characters. A sentence of several words works well.')}</small></label>"
-                  f"<label class=field><span>{tr('Again')}</span><input type=password name=new2 minlength=10 required "
+                  f"<div class=fields><label class=field><span>{tr('New password')}</span><input type=password name=new minlength=12 maxlength=256 "
+                  f"required autocomplete=new-password><small>{tr('At least 12 characters. A sentence of several words works well.')}</small></label>"
+                  f"<label class=field><span>{tr('Again')}</span><input type=password name=new2 minlength=12 maxlength=256 required "
                   f"autocomplete=new-password></label></div></form>")
         footer = f"<button class='btn primary' form=ew-form>{tr('Next')}{li('right')}</button>"
         return (tr("Welcome"), tr("First your language and a password of your own. The code from the console "

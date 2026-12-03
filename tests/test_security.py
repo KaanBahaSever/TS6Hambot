@@ -488,5 +488,105 @@ class PanelAnswers(unittest.TestCase):
                 games.send_request("https://panel.example.org/api/client", "ptlc_x")
 
 
+class Passwords(unittest.TestCase):
+    def test_rules_for_new_passwords(self):
+        from hambot.web.accounts import password_problem
+        for bad in ("short", "x" * 257, "Passwort2024!", "!!qwertz12345", "123456789012", "nora-is-great-1",
+                    "aaaaaaaaaaaaaa", "abababababab"):
+            self.assertTrue(password_problem(bad, "Nora"), bad)
+        self.assertEqual(password_problem("the cat sleeps on my keyboard", "Nora"), "")
+
+    def test_old_hash_is_renewed_at_sign_in(self):
+        import base64
+        import hashlib
+        from hambot.web import accounts
+        from hambot.web.server import Website
+        salt = b"0123456789abcdef"
+        value = hashlib.pbkdf2_hmac("sha256", b"old but fine 1", salt, 300000)
+        old = f"pbkdf2_sha256$300000${base64.b64encode(salt).decode()}${base64.b64encode(value).decode()}"
+        account = {"name": "Nora", "hash": old, "snapshot": 1}
+        page = mock.Mock()
+        page.bot.s = {"website": {"accounts": [account]}}
+        page.find_account = lambda n: account if n.lower() == "nora" else None
+        self.assertIs(Website.check_login(page, "Nora", "old but fine 1"), account)
+        self.assertTrue(account["hash"].startswith(f"pbkdf2_sha256${accounts.HASH_CYCLES}$"))
+        self.assertTrue(accounts.check_password("old but fine 1", account["hash"]))
+        self.assertIsNone(Website.check_login(page, "Nora", "wrong"))
+
+
+class AnswersOfOtherServices(unittest.TestCase):
+    class Answer:
+        def __init__(self, body):
+            self.body = body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self, size=-1):
+            return self.body
+
+    def test_github_answer_that_is_no_object(self):
+        from hambot import update
+        with mock.patch.object(update.urllib.request, "urlopen", lambda *a, **k: self.Answer(b"[1]")):
+            state = update.look_up("someone/something")
+        self.assertTrue(state["error"])
+
+    def test_twitch_answer_that_is_no_object(self):
+        from hambot import twitch
+        with mock.patch.object(twitch.urllib.request, "urlopen", lambda *a, **k: self.Answer(b"[1]")):
+            with self.assertRaises(ValueError):
+                twitch.Twitch()._request("https://api.twitch.tv/helix/streams")
+
+    def test_unencrypted_ts_connection_only_into_the_own_network(self):
+        from hambot.query import own_network_addresses
+        self.assertIn("127.0.0.1", own_network_addresses("127.0.0.1"))
+        with self.assertRaises(ValueError):
+            own_network_addresses("8.8.8.8")
+
+
+class NamesFromVisitors(unittest.TestCase):
+    def test_action_uses_the_nickname_of_the_ts_server(self):
+        from hambot.web.server import Website
+        page = mock.Mock()
+        page.bot.snapshot = {"clients": [{"clid": "5", "client_database_id": "9", "client_nickname": "Nora"}]}
+        page.bot.groups_state = {"members": {"7": [{"cldbid": "12", "client_nickname": "Chris"}]}}
+        self.assertEqual(Website.real_name(page, {"clid": "5", "cldbid": ""}), "Nora")
+        self.assertEqual(Website.real_name(page, {"clid": "", "cldbid": "12"}), "Chris")
+        self.assertEqual(Website.real_name(page, {"clid": "", "cldbid": "99"}), "#99")
+
+    def test_control_characters_are_removed(self):
+        from hambot.web.accounts import printable
+        self.assertEqual(printable("admin\n12:00  Website: fake line"), "admin12:00  Website: fake line")
+        self.assertEqual(printable("\r\n", "(empty)"), "(empty)")
+
+    def test_nickname_with_bbcode_in_the_welcome_message(self):
+        from hambot.bot import Bot
+        b = mock.Mock()
+        b.is_known = {"1"}
+        b.s = {"welcome": {"text": "Hi {name}!"}}
+        b.is_bot = lambda c: False
+        Bot.greet(b, [{"clid": "1"}, {"clid": "2", "client_nickname": "[url=https://evil.example]x[/url]"}])
+        text = b.message.call_args[0][1]
+        self.assertNotIn("[", text)
+        self.assertNotIn("]", text)
+
+    def test_icon_type_from_its_content(self):
+        from hambot.icons import image_type
+        self.assertEqual(image_type(b"\xff\xd8\xff\xe0rest"), "image/jpeg")
+        self.assertEqual(image_type(b"GIF89a..."), "image/gif")
+        self.assertEqual(image_type(b"\x89PNG\r\n\x1a\n..."), "image/png")
+
+
+class TrapIgnoresNames(unittest.TestCase):
+    def test_looking_like_the_music_bot_doesnt_help(self):
+        import inspect
+        from hambot import trap
+        # The trap must decide by groups only, never by a nickname anyone can choose.
+        self.assertNotIn("is_music_bot(", inspect.getsource(trap).replace("Not is_music_bot", ""))
+
+
 if __name__ == "__main__":
     unittest.main()

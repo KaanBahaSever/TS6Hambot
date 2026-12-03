@@ -15,7 +15,8 @@ from ..query import fingerprint_normal, Query, QueryError, server_fingerprint
 from ..helpers import afk_channel, find_channel
 from ..ts_icons import save_icons
 from .. import twitch, update
-from .accounts import ACCOUNT_NAME, password_hash, check_password, PASSWORD_CHARS, PERMISSIONS, LOCK, SESSIONS
+from .accounts import (ACCOUNT_NAME, password_hash, check_password, password_problem, PASSWORD_CHARS, PERMISSIONS,
+                       LOCK, SESSIONS)
 from .layout import e, hidden
 from .. import i18n
 from ..i18n import tr, tr_bot
@@ -156,8 +157,9 @@ class SettingsPages:
         first = bool(self.account.get("new_password"))
         if not first and not self.confirm_password(old):
             return tr("The current password is wrong.")
-        if len(new) < 10:
-            return tr("The new password needs at least 10 characters.")
+        problem = password_problem(new, self.account.get("name"))
+        if problem:
+            return problem
         if new != new2:
             return tr("The two new passwords don't match.")
         if first and check_password(new, self.account.get("hash")):
@@ -252,10 +254,10 @@ class SettingsPages:
         return (f"<form method=post action=/account class='panel once'><div class=ph><h2>{tr('Set your own password')}</h2></div>"
                 f"<p class=hint>{tr('The previous password was only for the start. Set your own now, after that only yours works.')}</p>"
                 f"<div class=form><label class=field><span>{tr('New password')}</span><input type=password name=new "
-                f"autocomplete=new-password minlength=10 required autofocus><small>"
-                f"{tr('At least 10 characters. Pick one you don’t use anywhere else.')}</small></label>"
+                f"autocomplete=new-password minlength=12 maxlength=256 required autofocus><small>"
+                f"{tr('At least 12 characters. Pick one you don’t use anywhere else.')}</small></label>"
                 f"<label class=field><span>{tr('New password again')}</span><input type=password name=new2 "
-                "autocomplete=new-password minlength=10 required></label>"
+                "autocomplete=new-password minlength=12 maxlength=256 required></label>"
                 f"</div><div class=footer><button class='btn primary'>{tr('Next')}</button></div></form>")
 
     def store_settings(self, raw):

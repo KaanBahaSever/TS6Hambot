@@ -11,7 +11,7 @@ import secrets
 import threading
 import time
 
-from ..i18n import mark
+from ..i18n import mark, tr
 from ..migrate import migrate
 
 
@@ -21,6 +21,11 @@ FAILED_ATTEMPTS = {}         # address, "account:name" or "confirm:name" -> [poi
 LOCK = threading.Lock()
 ATTEMPT_WINDOW = 900         # failed attempts count for 15 minutes
 ATTEMPT_KEYS_MAX = 5000      # at most this many addresses/names are remembered at once
+
+
+def printable(text, empty=""):
+    """Text from a visitor for console and Activity: without control characters, so nobody can fake extra lines."""
+    return re.sub(r"[\x00-\x1f\x7f-\x9f]", "", str(text or "")) or empty
 
 
 def address_key(ip):
@@ -83,11 +88,39 @@ ACTION_PERMISSION = {"server_start": "games_start", "server_restart": "games_sta
                 "give_group": "manage", "take_group": "manage",
                 "kick_channel": "manage", "kick_server": "manage"}
 
-# Passwords are only stored as a hash in manage.json (PBKDF2, slow on purpose against guessing).
-HASH_CYCLES = 300000
+# Passwords are only stored as a hash in manage.json (PBKDF2, slow on purpose against guessing). 600000 rounds as
+# OWASP recommends for PBKDF2-SHA256; hashes with fewer rounds are renewed at the next sign-in (needs_new_hash).
+HASH_CYCLES = 600000
+PASSWORD_MIN, PASSWORD_MAX = 12, 256
 # For start passwords: without characters that are easy to mix up (0/O, 1/l/I)
 PASSWORD_CHARS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 ACCOUNT_NAME = re.compile(r"[A-Za-z0-9ÄÖÜäöüß _.-]{3,32}")
+# Words that guessing lists try first, also with digits or characters before and after (“Passwort2024!”).
+COMMON_WORDS = {
+    "password", "passwort", "passwd", "kennwort", "geheim", "secret", "qwertz", "qwerty", "asdf", "letmein", "iloveyou",
+    "ichliebedich", "welcome", "willkommen", "hallo", "hello", "admin", "administrator", "root", "user", "test",
+    "teamspeak", "hambot", "server", "login", "master", "dragon", "monkey", "football", "fussball", "sommer", "summer",
+    "winter", "baseball", "superman", "batman", "pokemon", "minecraft", "princess", "sunshine", "shadow", "starwars",
+    "schalke", "dortmund", "bayern", "hamburg", "berlin", "changeme", "default", "abc", "abcdef",
+}
+# Rows that are often typed in one go: “123456789012”, “qwertzuiopü”, “asdfghjkl”.
+SEQUENCES = ("01234567890123456789", "9876543210987654321", "abcdefghijklmnopqrstuvwxyz",
+             "qwertzuiopü", "qwertyuiop", "asdfghjklöä", "yxcvbnm", "zxcvbnm")  # release-check: ok (keyboard rows)
+
+
+def password_problem(password, name=""):
+    """Why this password is not allowed, otherwise "". Only for new passwords: old ones keep working."""
+    if len(password) < PASSWORD_MIN:
+        return tr("The new password needs at least {n} characters.", n=PASSWORD_MIN)
+    if len(password) > PASSWORD_MAX:
+        return tr("The new password may have at most {n} characters.", n=PASSWORD_MAX)
+    low = password.lower()
+    core = re.sub(r"^[\W\d_]+|[\W\d_]+$", "", low)   # “!!Passwort2024!” → “passwort”
+    name = str(name or "").strip().lower()
+    if (len(set(low)) < 5 or core in COMMON_WORDS or (len(name) >= 3 and name in low)
+            or any(low in s * 2 for s in SEQUENCES)):
+        return tr("This password is too easy to guess. A sentence of several words works well.")
+    return ""
 
 
 def password_hash(password):
@@ -97,11 +130,21 @@ def password_hash(password):
 
 
 def check_password(password, saved):
+    if len(password) > PASSWORD_MAX:   # never longer than allowed: don't spend time on it
+        return False
     try:
         kind, cycles, salt, value = str(saved).split("$")
         new = hashlib.pbkdf2_hmac("sha256", password.encode(), base64.b64decode(salt), int(cycles))
         return kind == "pbkdf2_sha256" and hmac.compare_digest(new, base64.b64decode(value))
     except ValueError:
+        return False
+
+
+def needs_new_hash(saved):
+    """True for a hash from an older version with fewer rounds: renewed after a successful sign-in."""
+    try:
+        return int(str(saved).split("$")[1]) < HASH_CYCLES
+    except (IndexError, ValueError):
         return False
 
 

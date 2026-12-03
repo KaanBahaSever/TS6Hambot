@@ -4,6 +4,7 @@ the side drawer, Create and Confirm a dialog in the middle. Saved via the existi
 /game-servers, /account, /color).
 """
 
+import hashlib
 import time
 
 from ..query import fingerprint_normal
@@ -147,7 +148,8 @@ class AdminPages:
             else:
                 permissions = ("".join(f"<span class='lchip fixed'>{e(text_map[r])}</span>" for r, _ in PERMISSIONS if r in (k.get("permissions") or []))
                           or f"<span class=dim>{tr('View only')}</span>")
-                sid = f"sl-k-{abs(hash(name)) % 10**8}"
+                # Same ID after every restart (hash() changes with each Python start): open links keep working.
+                sid = f"sl-k-{hashlib.sha256(name.lower().encode()).hexdigest()[:8]}"
                 button = drawer_link("/accounts", sid, tr("Edit"))
                 drawers.append(self.account_drawer(sid, k, is_open == sid))
             cards.append(f"<article class='panel gcard' data-drawer-card='{'' if k.get('admin') else sid}'><div class=gkopf>"
@@ -433,9 +435,9 @@ class AdminPages:
         pw = (f"<form method=post action=/account class='panel flat card-sp'><div class=ph><h2>{tr('Change password')}</h2></div>"
               "<div class=entries>"
               + nested(tr("Current password"), "", "<input type=password name=old autocomplete=current-password required>")
-              + nested(tr("New password"), tr("At least 10 characters. After that all other devices are signed out."),
-                      "<input type=password name=new autocomplete=new-password minlength=10 required>")
-              + nested(tr("New password again"), "", "<input type=password name=new2 autocomplete=new-password minlength=10 required>")
+              + nested(tr("New password"), tr("At least 12 characters. After that all other devices are signed out."),
+                      "<input type=password name=new autocomplete=new-password minlength=12 maxlength=256 required>")
+              + nested(tr("New password again"), "", "<input type=password name=new2 autocomplete=new-password minlength=12 maxlength=256 required>")
               + "</div><div class='fk-footer u-p-footer u-mt-auto u-jc-end'>"
                 f"<button class='btn primary'>{tr('Change password')}</button></div></form>")
         return f"<div class=same2>{who}{pw}</div>{self.color_form()}{self.ts_dialoge()}"

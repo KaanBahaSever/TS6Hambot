@@ -19,7 +19,7 @@ import time
 from ..common import event, log, save_settings
 from ..query import QueryError
 from .layout import e
-from .accounts import address_key, generate_one_time_code, LOCK, reserve_attempt
+from .accounts import address_key, generate_one_time_code, LOCK, printable, reserve_attempt
 from ..i18n import tr, tr_bot
 
 CODE_MINUTES = 10          # code for linking
@@ -117,7 +117,9 @@ class TsLink:
         if name and not too_often and self.bot.s["security"].get("ts_reset", True):
             threading.Thread(target=self.send_forgot, args=(name,), daemon=True).start()
         elif too_often:
-            log(tr_bot("Website: Too many “forgot password” requests (address {ip}, account “{name}”).", ip=ip, name=name))
+            # The name comes from the visitor: without control characters, otherwise it could fake lines in the console.
+            log(tr_bot("Website: Too many “forgot password” requests (address {ip}, account “{name}”).", ip=ip,
+                       name=printable(name, tr_bot("(empty)"))))
         return self.answer(200, self.login_page(name=name, mode="sent"))
 
     def send_forgot(self, name):

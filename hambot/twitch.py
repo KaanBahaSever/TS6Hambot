@@ -17,6 +17,8 @@ import urllib.request
 
 from .i18n import tr_bot
 
+ANSWER_MAX = 2 * 2**20   # Twitch answers are a few KB; nothing bigger is read
+
 TOKEN_URL = "https://id.twitch.tv/oauth2/token"
 HELIX_URL = "https://api.twitch.tv/helix"
 
@@ -63,13 +65,16 @@ class Twitch:
         req = urllib.request.Request(url, data=data, headers={"User-Agent": "ts6-manage-bot", **(head or {})})
         try:
             with urllib.request.urlopen(req, timeout=10) as resp:
-                return json.load(resp)
+                answer = json.loads(resp.read(ANSWER_MAX))
         except urllib.error.HTTPError as err:
             try:
-                text = str(json.load(err).get("message") or err.reason)
-            except (ValueError, AttributeError):
+                text = str(json.loads(err.read(10000)).get("message") or err.reason)
+            except (ValueError, AttributeError, OSError):
                 text = str(err.reason)
             raise TwitchError(f"{err.code}: {text}") from None
+        if not isinstance(answer, dict):   # Twitch always answers with an object
+            raise ValueError(tr_bot("unknown answer from Twitch"))
+        return answer
 
     def _fetch_token(self, client_id, secret):
         data = urllib.parse.urlencode({"client_id": client_id, "client_secret": secret,

@@ -79,6 +79,9 @@ def look_up(repo=None):
     except (urllib.error.URLError, OSError, ValueError) as err:
         STATE.update(time=time.time(), error=str(getattr(err, "reason", err))[:200])
         return STATE
+    if not isinstance(data, dict):
+        STATE.update(time=time.time(), error=tr_bot("unknown answer from GitHub"))
+        return STATE
     tag = str(data.get("tag_name") or "")[:30]
     url = str(data.get("html_url") or "")
     if not url.startswith(f"https://github.com/{repo}/"):
@@ -96,8 +99,12 @@ def loop(settings):
     """Runs in the background: shortly after the start, then once a day. If the check is off, it only waits."""
     time.sleep(FIRST_GLANCE)
     while True:
-        if settings.get("update", {}).get("check", True) and REPO:
-            look_up()
+        try:
+            if settings.get("update", {}).get("check", True) and REPO:
+                look_up()
+        except Exception as err:   # an unexpected answer must not end the daily check for good
+            STATE.update(time=time.time(), error=str(err)[:200])
+            log(tr_bot("Update: check failed ({error}).", error=err))
         time.sleep(3600)
         while time.time() - STATE["time"] < GAP and STATE["time"]:
             time.sleep(3600)

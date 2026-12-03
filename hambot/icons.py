@@ -31,5 +31,17 @@ def load_icons():
     return icons
 
 
+def image_type(data):
+    """
+    Content-Type by the first bytes. Icons from TeamSpeak or the rank wizard can be JPEG or GIF even though the file is
+    called .png; with “nosniff” the browser shows them only with the right type.
+    """
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    return "image/png"
+
+
 # Name -> content of the PNG file
 ICONS = load_icons()

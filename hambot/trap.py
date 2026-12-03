@@ -279,7 +279,8 @@ class Bait:
         group = k.get("name")
         cldbid = str(victim.get("client_database_id") or "")
         name = victim.get("client_nickname", "")
-        if self.is_bot(victim) or self.is_music_bot(victim):
+        # Not is_music_bot: anyone can call themselves like the music bot and would then escape the trap.
+        if self.is_bot(victim):
             q.cmd("servergroupdelclient", {"sgid": sgid, "cldbid": cldbid})
             event(tr_bot("Trap: {name} (a bot) had “{group}”, the group is gone again.", name=name, group=group))
             return
@@ -287,7 +288,7 @@ class Bait:
         assigner = self.bait_assigner(sgid, cldbid)
         culprit = [c for c in crowd if assigner and str(c.get("client_database_id")) == assigner]
         itself = assigner == cldbid
-        admin = any(self.is_bot(c) or self.is_music_bot(c) or self.is_real_admin(c) for c in culprit)
+        admin = any(self.is_bot(c) or self.is_real_admin(c) for c in culprit)
         # Each step on its own: if someone is already gone (error 512), it goes on with the next one, so the bait is
         # taken away in any case.
         if culprit and not admin:

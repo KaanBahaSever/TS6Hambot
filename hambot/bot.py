@@ -107,7 +107,10 @@ class Bot(Bait):
         return bool(self.client_groups(client) & self.groups_ids([self.s["bot_group"]]))
 
     def is_music_bot(self, client):
-        # By name, because the music bot is not necessarily in the bot group.
+        """
+        By name, because the music bot is not necessarily in the bot group. Part of the name is enough (settings), so
+        anyone can look like the music bot: never use this for security decisions (see trap.py).
+        """
         name = str(self.s["music_bot"].get("name") or "").strip().lower()
         return bool(name) and name in client.get("client_nickname", "").lower()
 
@@ -678,7 +681,7 @@ class Bot(Bait):
     def music_bot(self, crowd, channels):
         m = self.s["music_bot"]
         name = str(m.get("name") or "").strip().lower()
-        bot = next((c for c in crowd if name and name in c.get("client_nickname", "").lower()), None)
+        bot = next((c for c in crowd if name and self.is_music_bot(c)), None)
         home = find_channel(channels, m.get("home_channel"))
         if not home:
             self.warn_once("music-home", tr_bot("Music bot: Channel \"{home_channel}\" not found.", home_channel=m.get('home_channel')))
@@ -727,7 +730,8 @@ class Bot(Bait):
         text = str(self.s["welcome"].get("text") or "")
         for clid in humans.keys() - self.is_known:
             client = humans[clid]
-            self.message(client, text.replace("{name}", client.get("client_nickname", ""))
+            # The nickname without [ ]: “[url=…]” in a nickname must not become a link in the bot's message.
+            self.message(client, text.replace("{name}", twitch.without_bbcode(client.get("client_nickname", ""), 40))
                                        .replace("{online}", str(len(humans))))
             log(tr_bot("Welcomed: {client_nickname}", client_nickname=client.get('client_nickname')))
         self.is_known = set(humans)
@@ -1017,7 +1021,7 @@ class Bot(Bait):
         self.lock[name] = now
         word = {"start": tr_bot("started"), "restart": tr_bot("restarted"), "stop": tr_bot("stopped")}[action]
         who = client.get("client_nickname") if client is not None else tr_bot("{by} via the website", by=source or tr_bot("someone"))
-        event(f"{name} wird {word} (durch {who}).")
+        event(tr_bot("{name} is being {word} (by {who}).", name=name, word=word, who=who))
         if client is not None and action != "stop":
             self.wait[name] = (client["clid"], client.get("client_nickname"), now)
         self.status_time = 0  # show the new condition right away
@@ -1135,7 +1139,7 @@ class Bot(Bait):
                 if r.get("announce") and r.get("text"):
                     rank, hours = str(levels[level].get("name", "")), str(int(record["seconds"] // 3600))
                     # {rang} and {stunden}: placeholders from before 1.0.1, still in saved texts
-                    self.announce(c, str(r["text"]).replace("{name}", name).replace("{rank}", rank)
+                    self.announce(c, str(r["text"]).replace("{name}", twitch.without_bbcode(name, 40)).replace("{rank}", rank)
                                   .replace("{hours}", hours).replace("{rang}", rank).replace("{stunden}", hours))
             record["rank"] = level
 
