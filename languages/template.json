@@ -1,0 +1,3210 @@
+{
+  "_name": "",
+  "_how_to": [
+    "Rename this file to the code of your language, e.g. fr.json for French or pt-br.json for Portuguese (Brazil).",
+    "Write the name of your language in _name, e.g. Français.",
+    "Write your translation between the empty quotes on the right, the English on the left stays as it is.",
+    "Keep {placeholders} like {name} and HTML like <b>…</b>, they may move within the sentence.",
+    "Empty quotes show the English text, so you can translate bit by bit.",
+    "Use a plain text editor (Notepad, Notepad++, VS Code), not Word. Send the file as a GitHub issue or pull request."
+  ],
+
+  "Menu, page frame and sign-in": {
+    "Friday":                                           "",
+    "Monday":                                           "",
+    "Thursday":                                         "",
+    "Tuesday":                                          "",
+    "Wednesday":                                        "",
+    "Saturday":                                         "",
+    "Sunday":                                           "",
+    "Fri":                                              "",
+    "Mon":                                              "",
+    "Sat":                                              "",
+    "Sun":                                              "",
+    "Thu":                                              "",
+    "Tue":                                              "",
+    "Wed":                                              "",
+    "April":                                            "",
+    "February":                                         "",
+    "January":                                          "",
+    "June":                                             "",
+    "March":                                            "",
+    "May":                                              "",
+    "August":                                           "",
+    "July":                                             "",
+    "November":                                         "",
+    "October":                                          "",
+    "September":                                        "",
+    "December":                                         "",
+    "Insights":                                         "",
+    "Overview":                                         "",
+    "Statistics":                                       "",
+    "Activity":                                         "",
+    "Groups":                                           "",
+    "Game servers":                                     "",
+    "Music bot":                                        "",
+    "Features":                                         "",
+    "Ranks":                                            "",
+    "Admin":                                            "",
+    "Security":                                         "",
+    "Accounts":                                         "",
+    "Connection":                                       "",
+    "My account":                                       "",
+    "Components":                                       "",
+    "{percent} percent":                                "",
+
+    "This page runs without https. Passwords travel unencrypted. The bot's console says what is wrong.":
+                                                        "",
+
+    "Less":                                             "",
+    "More":                                             "",
+    "Close":                                            "",
+    "Cancel":                                           "",
+    "Save":                                             "",
+    "View":                                             "",
+    "Pink":                                             "",
+    "Blue":                                             "",
+    "Purple":                                           "",
+    "Green":                                            "",
+    "Dark":                                             "",
+    "Light":                                            "",
+    "System":                                           "",
+    "Switch to dark":                                   "",
+    "Switch to light":                                  "",
+    "Same as everyone ({color})":                       "",
+    "Light or dark":                                    "",
+
+    "Only for you. “System” follows the setting of your device.":
+                                                        "",
+
+    "My color":                                         "",
+    "Only for you, on every device you sign in with.":  "",
+    "Color for everyone":                               "",
+
+    "Applies to everyone who hasn’t picked their own, and to the sign-in page.":
+                                                        "",
+
+    "Appearance":                                       "",
+    "This choice doesn't exist.":                       "",
+    "This color doesn't exist.":                        "",
+
+    "Active now, but could not be saved in manage.json: {error}":
+                                                        "",
+
+    "Website: {name} set the color for everyone to {color}.":
+                                                        "",
+
+    "Appearance saved.":                                "",
+
+    "Website: {name} entered a wrong password when confirming.":
+                                                        "",
+
+    "Website: Error at {path}, details:":               "",
+    "Error":                                            "",
+
+    "Something went wrong. The bot's console says what exactly.":
+                                                        "",
+
+    "Not found":                                        "",
+    "Not allowed.":                                     "",
+    "Too much data.":                                   "",
+
+    "Not saved: you are signed out. Please sign in again.":
+                                                        "",
+
+    "Set your own password first.":                     "",
+    "Admin only.":                                      "",
+
+    "Too many failed attempts. Please try again in 15 minutes.":
+                                                        "",
+
+    "(empty)":                                          "",
+    "Website: Sign-in as “{name}” from {ip} failed.":   "",
+    "Website: address {ip} locked for 15 minutes.":     "",
+
+    "Website: account “{name}” locked for 15 minutes.":
+                                                        "",
+
+    "Website: Too many wrong passwords when signing in as “{account}”, locked for 15 minutes.":
+                                                        "",
+
+    "Wrong name or password.":                          "",
+    "Website: {name} signed in.":                       "",
+    "Website: First sign-in with the one-time code.":   "",
+
+    "Website: “{name}” signed in with a one-time code, all other devices are signed out.":
+                                                        "",
+
+    "Admin password applied. It is now only stored encrypted in manage.json.":
+                                                        "",
+
+    "Unknown action.":                                  "",
+    "You're not allowed to do that.":                   "",
+    "I don't know this game server.":                   "",
+    "Not connected to the TS server.":                  "",
+    "{name} moved.":                                    "",
+    "The music bot is not on the server right now.":    "",
+    "I can't find the home channel “{home_channel}”.":  "",
+    "Music bot brought back to {home_channel}.":        "",
+    "{name} is now in the group {group}.":              "",
+    "{name} is no longer in the group {group}.":        "",
+    "Please type a message first.":                     "",
+    "{name} poked.":                                    "",
+    "Message sent to {name}.":                          "",
+    "{name} kicked from the channel.":                  "",
+    "{name} kicked from the server.":                   "",
+    "That didn't work: {error}":                        "",
+    "TS server not reachable: {error}":                 "",
+    "Website ({name}): {content}":                      "",
+
+    "Type <code>reset-password</code> into the bot's console, the code shows up below.":
+                                                        "",
+
+    "By TeamSpeak message":                             "",
+
+    "Account is linked and you are online in TeamSpeak.":
+                                                        "",
+
+    "Name":                                             "",
+    "Send code":                                        "",
+    "Forgot password":                                  "",
+    "The code works once, for 15 minutes.":             "",
+    "From the bot’s console":                           "",
+    "Back to sign in":                                  "",
+    "Enter code":                                       "",
+    "TS Admin":                                         "",
+
+    "If the account is linked and you are online, you now have a message.":
+                                                        "",
+
+    "Sign in with your account.":                       "",
+    "Code from the message":                            "",
+    "Password":                                         "",
+    "No message? Other way":                            "",
+    "Forgot password?":                                 "",
+    "Sign in":                                          "",
+    "connected · {n} online":                           "",
+    "not connected":                                    "",
+    "Menu":                                             "",
+    "Friend":                                           "",
+    "Sign out":                                         "",
+    "Own password":                                     "",
+    "{day}, {month} {date}":                            "",
+    "connected":                                        "",
+    "Open menu":                                        "",
+
+    "Did the internal address change? <a href='/connection'>Enter the new one under Admin → Connection</a>.":
+                                                        "",
+
+    "Tell the admin, maybe the TS server's address changed.":
+                                                        "",
+
+    "No connection to the TS server since {time}: {reason}":
+                                                        "",
+
+    "Connected, the first data is on its way. The page reloads by itself.":
+                                                        "",
+
+    "The bot keeps trying every 60 seconds. The console says what exactly is wrong.":
+                                                        "",
+
+    "You can change the TS server's address under Admin → Connection.":
+                                                        "",
+
+    "TS server not reachable":                          "",
+
+    "Certificate for https renewed: the browser asks once more, compare the new fingerprint.":
+                                                        "",
+
+    "Certificate for https created (web_cert.pem and web_key.pem).":
+                                                        "",
+
+    "Certificate for https does not work ({error}).":   "",
+
+    "No certificate for https. Delete web_cert.pem and web_key.pem and restart the bot, then it creates new ones.":
+                                                        "",
+
+    "Port {port} is in use or not allowed ({strerror}). Choose another port with HAMBOT_PORT.":
+                                                        "",
+
+    "Version {version}":                                "",
+    "New":                                              "",
+    "What’s new":                                       "",
+    "All versions on GitHub":                           ""
+  },
+
+  "First start and setup": {
+    "Commands:\n  python start.py                          start the bot\n  python start.py reset-password [name]    one-time code to set a new password (without name: admin)\n  python start.py ts-cert [folder]         create a certificate for the Web Query of the TS server\nWhile the bot is running, reset-password and ts-cert also work as input in its console.":
+                                                        "",
+
+    "There is no account yet. Start the bot: the one-time code for the first sign-in is shown at the top of the console.":
+                                                        "",
+
+    "No account “{name}”. Existing accounts: {accounts}":
+                                                        "",
+
+    "  One-time code for “{name}”:  {code}":            "",
+
+    "  Valid for {reset_minutes} minutes and only once. In the dashboard ({address}) with name “{name}”":
+                                                        "",
+
+    "  sign in and type the code into the password field. Then you set a new password,":
+                                                        "",
+
+    "  all other devices are signed out. After 5 wrong tries the code stops working.":
+                                                        "",
+
+    "TeamSpeak Web Query":                              "",
+
+    "Certificate for the TS server's Web Query created.":
+                                                        "",
+
+    "The certificate for the Web Query already exists (create a new one: ts-cert --new).":
+                                                        "",
+
+    "Certificate:  {path}":                             "",
+    "  Key:          {key}":                            "",
+    "Fingerprint (SHA-256): {fp}":                      "",
+
+    "  Add to the TS server (start command or environment):":
+                                                        "",
+
+    "or TSSERVER_QUERY_HTTPS_ENABLED=1, TSSERVER_QUERY_HTTPS_CERT and TSSERVER_QUERY_HTTPS_PRIVATE_KEY":
+                                                        "",
+
+    "Unknown command “{what}”.":                        "",
+    "Console command failed: {error}":                  "",
+    "your-server-IP":                                   "",
+
+    "{env} is not a valid value and will not be used.":
+                                                        "",
+
+    "The TS server certificate ({cert}) can't be read.":
+                                                        "",
+
+    "Data: {folder}":                                   "",
+    "  Problem: The website does not start. {error}":   "",
+    "  First start: 3 steps to a ready bot":            "",
+    "  1. Open in the browser    {address}":            "",
+
+    "     The browser warns once because the bot signs its own certificate.":
+                                                        "",
+
+    "     Fingerprint to compare:  {fingerprint}":      "",
+
+    "2. Sign in                Name {name}   One-time code {code}":
+                                                        "",
+
+    "     The code is valid for 24 hours and only once. After that you set a password.":
+                                                        "",
+
+    "  3. The setup in the browser guides you through the rest.":
+                                                        "",
+
+    "Fingerprint   {fp}":                               "",
+    "(encrypted)":                                      "",
+    "(unencrypted)":                                    "",
+
+    "  TS server     not set up yet, sign in to the dashboard":
+                                                        "",
+
+    "AFK mover":                                        "",
+    "Welcome message":                                  "",
+    "Own rooms":                                        "",
+    "Features      {list}":                             "",
+    "none on yet":                                      "",
+    "Accounts      {admins} admin(s), {others} more":   "",
+
+    "  Forgot your password? In this console: reset-password admin":
+                                                        "",
+
+    "manage.json still lacks ts_address and api_key for the TS server's Web Query. Add them or turn on the website (website → active), then the setup in the browser guides you.":
+                                                        "",
+
+    "Website is running (https, port {port}).":         "",
+
+    "Website is running without https, only on this computer: http://127.0.0.1:{port}":
+                                                        "",
+
+    "Waiting for the setup in the browser …":           "",
+    "Bot stopped.":                                     "",
+    "Signature does not match":                         "",
+    "Connect":                                          "",
+    "Prepare TS server":                                "",
+    "Welcome":                                          "",
+    "Done":                                             "",
+
+    "TS server and bot run together from our docker-compose.yml.":
+                                                        "",
+
+    "On the same machine":                              "",
+    "TS server and bot run on the same PC or VPS.":     "",
+    "At a host with a panel":                           "",
+    "Pterodactyl, Pelican or a game server host.":      "",
+    "Another server on the internet":                   "",
+
+    "The TS server runs somewhere else. Encrypted only.":
+                                                        "",
+
+    "Step {n} of 5":                                    "",
+    "Setup":                                            "",
+    "Language":                                         "",
+
+    "Applies to the dashboard, console and the bot’s messages. More languages go as a file into the languages folder.":
+                                                        "",
+
+    "New password":                                     "",
+
+    "At least 12 characters. A sentence of several words works well.":
+                                                        "",
+
+    "Again":                                            "",
+    "Next":                                             "",
+
+    "First your language and a password of your own. The code from the console stops working afterwards.":
+                                                        "",
+
+    "Here in the bot":                                  "",
+
+    "<b>Create a certificate.</b> It encrypts the way to the TS server. The key never passes through the browser.":
+                                                        "",
+
+    "Create certificate":                               "",
+    "TS server console":                                "",
+
+    "<b>Get the API key.</b> The TS server shows it on first start, you need it in the next step.":
+                                                        "",
+
+    "<b>Already done with our docker-compose.yml.</b> Web Query, certificate and allowlist are set up there.":
+                                                        "",
+
+    "Terminal on the server":                           "",
+
+    "<b>Get the API key.</b> It is in the TS server's log:":
+                                                        "",
+
+    "TS server start command":                          "",
+
+    "<b>Turn on the Web Query with https.</b> Add this to the start command, then restart:":
+                                                        "",
+
+    "Panel → TS server → Files":                        "",
+
+    "<b>Upload both files</b> into the TS server's top folder. You find them in the bot's file manager.":
+                                                        "",
+
+    "Panel → TS server → Startup":                      "",
+
+    "<b>Turn on Query HTTPS</b> and enter <code>query.pem</code> and <code>query-key.pem</code>. Then restart.":
+                                                        "",
+
+    "<b>Get the API key and internal address.</b> Use the internal address (usually 172.x.x.x), not the public one.":
+                                                        "",
+
+    "On the TS server":                                 "",
+
+    "<b>Copy the files over and turn on https,</b> e.g. via SFTP, then extend the start command as in “On the same machine”.":
+                                                        "",
+
+    "TS server firewall":                               "",
+    "<b>Open the port for the bot only.</b>":           "",
+    "How to prepare the TS server":                     "",
+
+    "Each step says where it belongs. None of it goes into the bot’s console.":
+                                                        "",
+
+    "The bot checks in the next step whether everything fits.":
+                                                        "",
+
+    "Where does your TS server run?":                   "",
+
+    "The bot talks to it through the Web Query. Pick where it runs and you only see your steps.":
+                                                        "",
+
+    "Connect to the TS server":                         "",
+    "Back":                                             "",
+
+    "<b>Connected to {address}</b>, encrypted, fingerprint saved.":
+                                                        "",
+
+    "<b>Add it to the allowlist.</b> Otherwise the bot asks at most once per second. Put this line into the TS server's <code>query_ip_allowlist.txt</code>, then restart it:":
+                                                        "",
+
+    "The bot is connected.":                            "",
+    "The TS server shows this fingerprint":             "",
+
+    "Compare it with the “fingerprint” line in the TS server’s console or with <code>ts-cert</code> in the bot. Only after you confirm does the bot send the API key.":
+                                                        "",
+
+    "Matches, connect":                                 "",
+    "Doesn’t match":                                    "",
+    "{target}: compare first, then connect.":           "",
+    "Last: {reason}":                                   "",
+    "The bot is connecting to {address} …":             "",
+    "Name of the TS service in the compose file.":      "",
+    "The internal address, not the public one.":        "",
+    "127.0.0.1 means: this machine.":                   "",
+    "IP or name of the TS server.":                     "",
+    "already set":                                      "",
+    "Address":                                          "",
+    "Web Query port":                                   "",
+    "Usually 10443 for https.":                         "",
+
+    "Secret like a password. Don’t show it in chats or screenshots.":
+                                                        "",
+
+    "Check connection":                                 "",
+
+    "Address and port are filled in, only the API key is missing.":
+                                                        "",
+
+    "The bot checks everything before it saves.":       "",
+    "Please choose":                                    "",
+    "{n} minutes":                                      "",
+    "Hi {name}, great to have you here!":               "",
+    "Name in chat":                                     "",
+    "The bot's name when it writes.":                   "",
+
+    "Whoever stays silent for long goes to the AFK channel and comes back on talking.":
+                                                        "",
+
+    "AFK channel":                                      "",
+    "After":                                            "",
+    "Everyone who joins gets a private message.":       "",
+    "{name} becomes the person’s name.":                "",
+
+    "Own room via a button channel, deleted when empty.":
+                                                        "",
+
+    "Has its own assistant.":                           "",
+    "Ranks by online time":                             "",
+    "later":                                            "",
+    "Save and continue":                                "",
+
+    "The main features. You can change everything later under Bot → Features.":
+                                                        "",
+
+    "What should the bot do?":                          "",
+    "Password set":                                     "",
+    "Connected to {address}, fingerprint saved":        "",
+    "No feature on yet":                                "",
+    "On: {list}":                                       "",
+    "Tip: bookmark <b>{address}</b>":                   "",
+    "Badges by online time":                            "",
+    "Set up ranks":                                     "",
+    "Channel rights":                                   "",
+    "Who may join and talk where":                      "",
+    "Dashboard accounts":                               "",
+    "Invite friends":                                   "",
+    "Go to dashboard":                                  "",
+    "Done, the bot is running":                         "",
+
+    "Everything important is set up. Here is what you can do next.":
+                                                        "",
+
+    "Website ({name}): certificate for the Web Query created.":
+                                                        "",
+
+    "Certificate created.":                             "",
+    "Connected. Now the features.":                     "",
+
+    "The port is a number from 1 to 65535, usually 10443 for https.":
+                                                        "",
+
+    "Please enter the API key.":                        "",
+
+    "At {target} the TS server does not speak https. Is the Web Query on with https (step 2)?":
+                                                        "",
+
+    "Port {port} does not answer. Is the TS server running and the Web Query on (step 2)?":
+                                                        "",
+
+    "Good that you compared. The bot did not send the API key. Check the address, maybe another server answered.":
+                                                        "",
+
+    "That took too long. Please check again.":          "",
+    "Website ({name}): setup, features saved.":         "",
+    "Saved.":                                           "",
+    "All set. Have fun!":                               ""
+  },
+
+  "Overview and statistics": {
+    "Website":                                          "",
+    "{name} joined.":                                   "",
+    "{name} left.":                                     "",
+    "Peak {n} at {time}":                               "",
+    "Online today":                                     "",
+    "Latest events":                                    "",
+    "Full log":                                         "",
+    "Who is here":                                      "",
+    "{n} online":                                       "",
+    "All channels and actions":                         "",
+    "Paused":                                           "",
+    "Playing":                                          "",
+    "waiting in {cid}":                                 "",
+    "not on the server":                                "",
+    "AFK mover is off":                                 "",
+    "AFK mover on · after {n} min":                     "",
+    "only when away or sound off":                      "",
+    "{n} slots":                                        "",
+    "People on the server, without bots":               "",
+    "without bots · peak {peak}":                       "",
+    "Online":                                           "",
+    "In AFK":                                           "",
+    "{n} running":                                      "",
+    "none added yet":                                   "",
+    "{n} players right now":                            "",
+    "Here today":                                       "",
+    "different people since midnight":                  "",
+    "away":                                             "",
+    "Sound off":                                        "",
+    "Nobody is here right now.":                        "",
+    "No data yet. The bot counts from now on.":         "",
+    "{hour}:00":                                        "",
+    "now":                                              "",
+    "{hour}:00: at most {n} online":                    "",
+    "Online per hour today, peak {n}":                  "",
+    "None created yet.":                                "",
+    "Create game server":                               "",
+    "Starting …":                                       "",
+    "Stopping …":                                       "",
+    "Checking …":                                       "",
+    "{n} / {max} players":                              "",
+    "Start":                                            "",
+
+    "Nothing happened yet. Here you see who joins and leaves, whom the bot moves to AFK and what was changed on this website.":
+                                                        "",
+
+    "under 1 min":                                      "",
+    "Online now":                                       "",
+    "People without bots":                              "",
+    "Peak today":                                       "",
+    "at {time}":                                        "",
+    "no data yet":                                      "",
+    "different people":                                 "",
+    "Together online":                                  "",
+    "all times of today added up":                      "",
+    "online right now":                                 "",
+    "First seen":                                       "",
+    "Last":                                             "",
+    "Online time":                                      "",
+    "Nobody has been here today yet.":                  "",
+    "Who was here today":                               "",
+
+    "Counts from midnight, but at the earliest since the bot last started.":
+                                                        "",
+
+    "from {n} h":                                       "",
+    "Ranks are off":                                    "",
+    "Ranks are on":                                     "",
+
+    "Whoever has been online that long gets the rank as a badge in TeamSpeak. The number shows how many have it right now.":
+                                                        "",
+
+    "Highest rank":                                     "",
+    "{time} more until {rank}":                         "",
+    "More about {name}":                                "",
+
+    "Set the online time of {name} to zero? The rank is lost too.":
+                                                        "",
+
+    "Online time to zero":                              "",
+    "Rank":                                             "",
+    "Next rank":                                        "",
+    "No data yet.":                                     "",
+    "{month} {day}, {year}":                            "",
+
+    "Total online time since {date}. Bots don't count.":
+                                                        "",
+
+    "Total online time since {date}, without time in the AFK channel. Bots don't count.":
+                                                        "",
+
+    "Leaderboard":                                      "",
+    "{n} people":                                       "",
+    "Everything":                                       "",
+    "Join and leave":                                   "",
+    "The last {n} since the bot started":               "",
+    "1 entry":                                          "",
+    "{n} entries":                                      ""
+  },
+
+  "Channels": {
+    "All at a glance":                                  "",
+    "Permissions":                                      "",
+    "active":                                           "",
+    "idle for {idle}":                                  "",
+    "Remove from the group":                            "",
+    "Remove from {name}":                               "",
+    "Move to":                                          "",
+    "Move":                                             "",
+    "Message":                                          "",
+    "Message to {name}":                                "",
+    "Poke":                                             "",
+    "Shows up as a pop-up, at most 100 characters":     "",
+    "Private message in the chat":                      "",
+    "Write":                                            "",
+    "In these groups":                                  "",
+    "Give group":                                       "",
+    "Give":                                             "",
+    "Kick":                                             "",
+    "From the channel":                                 "",
+    "From the server":                                  "",
+    "Really kick from the server?":                     "",
+    "Actions":                                          "",
+    "Actions for {name}":                               "",
+
+    "The ⋮ next to a name shows what you can do with that person.":
+                                                        "",
+
+    "The bot is already busy with permissions. Please wait until it is done.":
+                                                        "",
+
+    "The bot is now reading the permissions of all groups and channels, one request per second. This takes about a minute, the page reloads by itself.":
+                                                        "",
+
+    "Channel {n} of {max}":                             "",
+    "Could not read the channel permissions: {error}":  "",
+
+    "Loaded permissions of {count} groups, {count2} channels and {count3} spacers.":
+                                                        "",
+
+    "Whoever clicks in here starts “{name}”.":          "",
+    "Whoever clicks in here restarts “{name}”.":        "",
+    "Whoever clicks in here stops “{name}”.":           "",
+    "Everyone may do that right now":                   "",
+    "Nobody may do that via TeamSpeak right now":       "",
+    "Only these may: {groups}":                         "",
+    "change it under Game servers.":                    "",
+    "upload in “{name}”":                               "",
+    "enter “{name}”":                                   "",
+
+    "“{a}” may {only_a}, “{b}” may not. But “{b}” may {only_b}, “{a}” may not. TeamSpeak can't do that: it works with levels, of two groups one has to be allowed everywhere the other one is.":
+                                                        "",
+
+    "Please load the permissions first.":               "",
+
+    "The bot is still reading the permissions. Please wait until it is done.":
+                                                        "",
+
+    "I don't know this channel. Please reload the permissions.":
+                                                        "",
+
+    "Not saved: {error}":                               "",
+    "Nothing changed.":                                 "",
+
+    "Channel “{name}” saved (1 change). The bot transfers it to the TS server in the background, you can keep going.":
+                                                        "",
+
+    "Channel “{name}” saved ({n} changes). The bot transfers them to the TS server in the background, you can keep going.":
+                                                        "",
+
+    "Empty spacer /{id}":                               "",
+
+    "I don't know this spacer. Please reload the permissions.":
+                                                        "",
+
+    "Spacer “{name}”":                                  "",
+    "all spacers":                                      "",
+    "{whom}: nothing to change.":                       "",
+
+    "Locked: {whom} ({count} changes). The bot transfers them to the TS server in the background.":
+                                                        "",
+
+    "Unlocked: {whom} ({count} changes). The bot transfers them to the TS server in the background.":
+                                                        "",
+
+    "No spacers found.":                                "",
+    "Unlock":                                           "",
+    "locked":                                           "",
+    "open: {what}":                                     "",
+    "Lock":                                             "",
+    "Lock all":                                         "",
+
+    "Locked means: nobody gets in, nobody can delete them. To delete, unlock first.":
+                                                        "",
+
+    "State":                                            "",
+    " + ranks":                                         "",
+    "Always allowed":                                   "",
+    "Everyone gets into the default channel":           "",
+    " (with ranks)":                                    "",
+    " and ":                                            "",
+    "nobody":                                           "",
+    "Everyone may join":                                "",
+    "Only <b>{join}</b> may join":                      "",
+    "with password":                                    "",
+    "at most {slots} people":                           "",
+    "everyone may talk":                                "",
+    "nobody may talk":                                  "",
+    "Everyone may upload files":                        "",
+    "Uploading files: {upload}":                        "",
+    "Default channel":                                  "",
+    "Nobody may talk":                                  "",
+    "Max. people":                                      "",
+    "open":                                             "",
+    "full":                                             "",
+    "Search channels":                                  "",
+    "Reading permissions from the TS server":           "",
+
+    "One request per second so the TS server doesn't slow down. You can leave the page.":
+                                                        "",
+
+    "Loading failed: {error}":                          "",
+    "Permissions not loaded yet":                       "",
+
+    "The bot reads all permissions from the TS server once. They apply to channels and groups until you reload.":
+                                                        "",
+
+    "Load permissions":                                 "",
+    "Takes about a minute, you can close the page.":    "",
+
+    "{n} channels were added or removed since loading. Please reload.":
+                                                        "",
+
+    "Permissions loaded at {time}":                     "",
+    "reload":                                           "",
+    "Who may join":                                     "",
+    "Talk":                                             "",
+    "Upload files":                                     "",
+    "Custom":                                           "",
+
+    "Default channel: everyone who comes to the server lands here.":
+                                                        "",
+
+    "Whoever ranks higher may join too. You set the order under Groups → Hierarchy.":
+                                                        "",
+
+    "new password":                                     "",
+    "Remove":                                           "",
+
+    "Is set. Whoever knows it gets in even without a tick. Leave empty to keep it.":
+                                                        "",
+
+    "Set password":                                     "",
+    "no password":                                      "",
+    "No password. Typing one sets it.":                 "",
+
+    "This many fit in at the same time. ∞ means no limit.":
+                                                        "",
+
+    "Everyone in the channel may talk. Off means: nobody, e.g. in the AFK channel. Everyone can always see who is inside.":
+                                                        "",
+
+    "Everyone may talk":                                "",
+
+    "Higher ones may join too. Anyone inside can browse.":
+                                                        "",
+
+    "The channel itself gives everyone inside talk power {channel_power} (i_client_talk_power on the channel). So everyone can talk here despite the limit. Saving removes it.":
+                                                        "",
+
+    "Right now only some may talk here (needed talk power {talk_power}). Saving sets it to everyone or nobody.":
+                                                        "",
+
+    "Some may still talk here because their talk power is high enough (needed {talk_power}): {loud}. The group's talk power (i_client_talk_power) has to be lower than {talk_power}.":
+                                                        "",
+
+    "Right now some can't see who is inside. Saving sets it to everyone.":
+                                                        "",
+
+    "For uploading, the groups are in a different order than for joining. You can align this under Groups → Hierarchy.":
+                                                        "",
+
+    "Quick pick":                                       "",
+    "everyone":                                         "",
+    "Join":                                             "",
+    "Slots":                                            "",
+    "Upload":                                           "",
+    "All channels":                                     "",
+    "Click a name to edit":                             ""
+  },
+
+  "Groups and permissions": {
+    "Hierarchy":                                        "",
+    "Members":                                          "",
+    "Remove {name} from the group":                     "",
+    "Person":                                           "",
+    "Only the bot assigns it":                          "",
+    "Search name":                                      "",
+    "Trap":                                             "",
+    "Default":                                          "",
+    "Everyone without another server group gets it":    "",
+    "admin only":                                       "",
+    "Protected: only via this website":                 "",
+    "Give someone the group":                           "",
+    "Give someone “{name}”":                            "",
+    "Group settings":                                   "",
+    "Settings of “{name}”":                             "",
+
+    "Nobody has it. Whoever assigns it in the TS program gets kicked from the server.":
+                                                        "",
+
+    "Everyone without another server group has it.":    "",
+    "Nobody yet":                                       "",
+
+    "give someone the group, even when they are offline":
+                                                        "",
+
+    "protected: admin account only":                    "",
+    "only the bot assigns it":                          "",
+    "the bot assigns them by hours":                    "",
+
+    "The dashboard already shows the icon from TeamSpeak.":
+                                                        "",
+
+    "The group has an icon in TeamSpeak, but the dashboard doesn't know the file yet. Upload the same file here and it shows it.":
+                                                        "",
+
+    "The group has no icon yet.":                       "",
+    "Remove icon":                                      "",
+    "Remove the icon of “{name}”?":                     "",
+    "Icon file":                                        "",
+
+    "PNG, JPG or GIF, at most 8 KB. Upload the same file in the TS program too, otherwise it is missing there.":
+                                                        "",
+
+    "The bot sets the bait group’s permissions itself (Admin → Security).":
+                                                        "",
+
+    "The permissions are loading, you can open them here in a moment.":
+                                                        "",
+
+    "Open permissions of “{name}”":                     "",
+
+    "For this the bot first reads the permissions of all groups (about half a minute).":
+                                                        "",
+
+    "Bait":                                             "",
+    "Group “{name}”":                                   "",
+    "Settings for this one group only.":                "",
+    "I don't know this group.":                         "",
+    "No file selected.":                                "",
+
+    "Not an image or too large (at most 8 KB): {broken}.":
+                                                        "",
+
+    "Fits: this is already the icon of “{name}” in TeamSpeak. The dashboard shows it from now on.":
+                                                        "",
+
+    "Website ({name}): New icon for the group “{name2}”.":
+                                                        "",
+
+    "“{name}” has this icon now. It shows in the TS program as soon as the same file is uploaded there too.":
+                                                        "",
+
+    "Website ({name}): Icon of the group “{sgid}” removed.":
+                                                        "",
+
+    "Icon of “{sgid}” removed.":                        "",
+
+    "Website: Listing all known people failed: {error}":
+                                                        "",
+
+    "Loading list":                                     "",
+
+    "The bot fetches everyone who has ever been on the server. This takes a few seconds.":
+                                                        "",
+
+    "last seen: {last_seen}":                           "",
+    "already in":                                       "",
+    "{n} more. Search for the name to find them.":      "",
+    "The list may be incomplete: {error}":              "",
+    "Nobody found for “{name}”.":                       "",
+    "Nobody found.":                                    "",
+    " List from {time}.":                               "",
+    "Close list":                                       "",
+    "{n} inside":                                       "",
+    "Who should be in “{name}”?":                       "",
+
+    "Everyone who has ever been on the server. Whoever is here right now is on top.":
+                                                        "",
+
+    "All":                                              "",
+
+    "Offline people get the group right away and see it next time they connect.":
+                                                        "",
+
+    "unknown":                                          "",
+    "today {time}":                                     "",
+    "yesterday {time}":                                 "",
+    "%Y-%m-%d":                                         "",
+    "Group “{name}”, {n} of {max}":                     "",
+    "Could not read the permissions: {error}":          "",
+    "Loaded permissions of {count} groups.":            "",
+
+    "The bot is now reading the permissions of all groups, one request per second. This takes about half a minute, the page reloads by itself.":
+                                                        "",
+
+    "may …":                                            "",
+    "Overview: who may do what to whom":                "",
+
+    "Rows: who may do something, columns: to whom. Ranks count as Guest. Room owner is listed when they may kick.":
+                                                        "",
+
+    "“{a}” may {verb} {only_a}, “{b}” may not. But “{b}” may {verb} {only_b}, “{a}” may not. TeamSpeak can't do that: it works with levels, whoever ranks higher may do everything those below may do.":
+                                                        "",
+
+    "The bot is still transferring permissions. Please wait until it is done.":
+                                                        "",
+
+    "I don't know this group. Please reload the permissions.":
+                                                        "",
+
+    "The bot manages this group itself, it can't be changed here.":
+                                                        "",
+
+    "Please enter a name.":                             "",
+    "A server group “{name}” already exists.":          "",
+    "A channel group “{name}” already exists.":         "",
+
+    "Permissions of “{name}” saved (1 change). The bot transfers it to the TS server in the background, you can keep going.":
+                                                        "",
+
+    "Permissions of “{name}” saved ({n} changes). The bot transfers them to the TS server in the background, you can keep going.":
+                                                        "",
+
+    "I can't find the Guest group. Please reload the permissions.":
+                                                        "",
+
+    "No permissions of Guest are missing.":             "",
+    "{n} groups":                                       "",
+
+    "Missing permissions of “{name}” added: {count} permissions for {names}. The bot transfers them to the TS server in the background.":
+                                                        "",
+
+    "“{name}” copied, the new group is called “{name2}”.":
+                                                        "",
+
+    " Please reload the permissions.":                  "",
+    "“{name}” is now called “{name2}”.":                "",
+
+    "The TS server or the bot needs this group, it can't be deleted.":
+                                                        "",
+
+    "Group “{name}” deleted.":                          "",
+    "Transferring permissions of “{title}”":            "",
+    "1 change left":                                    "",
+    "{n} changes left":                                 "",
+
+    "About {seconds} seconds. You can keep changing and saving, the bot works through everything in order.":
+                                                        "",
+
+    "So what is shown here may no longer match the TS server. Please reload the permissions.":
+                                                        "",
+
+    "Reload":                                           "",
+    "Loading permissions":                              "",
+
+    "Goes through all groups once: add Guest permissions, optionally an icon":
+                                                        "",
+
+    "Set up groups":                                    "",
+
+    "Like Discord: per group, what it may do and whom it may move, kick or ban. For this the bot reads all permissions from the TS server once.":
+                                                        "",
+
+    "Takes about half a minute, you can close the page.":
+                                                        "",
+
+    "Separator from the TS program":                    "",
+    "Managed by the bot":                               "",
+    "Copies of Guest, only the bot assigns them":       "",
+    "like Guest":                                       "",
+    "{n} ranks":                                        "",
+    "Server groups by hierarchy":                       "",
+    "Level {n}":                                        "",
+    "Channel groups":                                   "",
+    "No groups found.":                                 "",
+    "Channel group":                                    "",
+    "Server group":                                     "",
+    ", every newcomer gets it":                         "",
+
+    ", everyone in channels without another channel group has it":
+                                                        "",
+
+    "1 person":                                         "",
+    "Level {n} of {max}":                               "",
+    "New name":                                         "",
+    "Rename":                                           "",
+    "Name of the copy":                                 "",
+    "Copy":                                             "",
+    "Delete, also in TeamSpeak":                        "",
+
+    "Really delete this group? Everyone who has it loses it.":
+                                                        "",
+
+    "The bot sets up this group itself (ranks or own rooms). It can’t be changed here.":
+                                                        "",
+
+    "Whom? Everyone below is included.":                "",
+    "Empty means no limit, 0 means nothing at all.":    "",
+
+    "Fixed so that nobody else hands out Channel Admin.":
+                                                        "",
+
+    "Who may assign “{name}”":                          "",
+    "admins only":                                      "",
+    "Only here on the website":                         "",
+    "Give and take in the TeamSpeak program.":          "",
+    "Who may assign this group":                        "",
+    "{name} lacks 1 permission of {guest}.":            "",
+    "{name} lacks {n} permissions of {guest}.":         "",
+
+    "Whoever gets it loses {guest} and otherwise can’t see anyone, for example.":
+                                                        "",
+
+    "Apply the permissions of {guest}":                 "",
+    "Apply to all {count}":                             "",
+    "and":                                              "",
+    " is on level {level} of {count}. ":                "",
+    "May {what} {whom}.":                               "",
+    "May not move, kick or ban anyone.":                "",
+    "Also: {what}.":                                    "",
+    "Like Guest":                                       "",
+    "Member":                                           "",
+    "People":                                           "",
+    "In the channel":                                   "",
+    "Files":                                            "",
+    "Assigning":                                        "",
+    "Load the channel permissions first":               "",
+
+    "The hierarchy also adjusts the channels. For that the bot needs their permissions.":
+                                                        "",
+
+    "Always at the very bottom":                        "",
+    "Always at the very top":                           "",
+    "Move {name}":                                      "",
+    "may always do everything":                         "",
+    "Default for newcomers and all ranks":              "",
+
+    "If a level may enter a channel, everyone above may too.":
+                                                        "",
+
+    "Joining and uploading":                            "",
+    "Move, kick, ban":                                  "",
+
+    "Only works on people on lower levels. Groups on the same level can't kick each other.":
+                                                        "",
+
+    "Same level":                                       "",
+
+    "Same rights for channels, otherwise they stay different.":
+                                                        "",
+
+    "The bot recalculates all numbers. Channels apply from the same level as before.":
+                                                        "",
+
+    "When saving":                                      "",
+    "Fixed at top and bottom":                          "",
+
+    "Groups that may go everywhere are at the top. Guest and the ranks are at the bottom.":
+                                                        "",
+
+    "How the hierarchy works":                          "",
+    "{n} levels · drag or ⋮ to move":                   "",
+    "Please load the channel permissions first.":       "",
+
+    "The hierarchy did not arrive properly. Please reload the page.":
+                                                        "",
+
+    "The groups have changed in the meantime. Please reload the permissions.":
+                                                        "",
+
+    "“{name}” has to be at the very bottom.":           "",
+    "Hierarchy not saved: {error}":                     "",
+
+    "Not saved: the calculation doesn't add up (details in the console). Please report this.":
+                                                        "",
+
+    "Order of the groups":                              "",
+
+    "Hierarchy saved (1 change to groups and channels). The bot transfers it in the background.":
+                                                        "",
+
+    "Hierarchy saved ({n} changes to groups and channels). The bot transfers them in the background, one per second.":
+                                                        "",
+
+    "The bot is already reading the permissions. Please wait a moment.":
+                                                        "",
+
+    "The wizard is already finished.":                  "",
+    "Wizard closed. What was already applied stays.":   "",
+    "Please wait until the permissions are loaded.":    "",
+
+    "“{name}”: {count} permissions of Guest added, the bot transfers them in the background.":
+                                                        "",
+
+    "The wizard is no longer open.":                    "",
+    "Not an image or too large: {broken}.":             "",
+
+    "Fits: this is the icon of “{name}” in TeamSpeak. The dashboard shows it from now on.":
+                                                        "",
+
+    "“{name}” gets this icon, also in TeamSpeak. It only shows there if exactly this file is also uploaded in the TS program.":
+                                                        "",
+
+    "The bot first reads the permissions of all groups from the TS server, one request per second. Then it starts with the first group.":
+                                                        "",
+
+    "Add the missing permission of {name}":             "",
+    "Add the {n} missing permissions of {name}":        "",
+    "“{name}” lacks 1 permission that {guest} has.":    "",
+
+    "“{name}” lacks {n} permissions that {guest} has.":
+                                                        "",
+
+    "Whoever joins this group loses {guest} (TeamSpeak does that) and with it these permissions, e.g. seeing others or entering channels.":
+                                                        "",
+
+    "Which ones?":                                      "",
+    "Has all permissions of {name}.":                   "",
+
+    "It has an icon in TeamSpeak. Upload the same file here and the page shows it too.":
+                                                        "",
+
+    "No icon yet. Upload it in the TS program first, then the same file here.":
+                                                        "",
+
+    "Icon file for {name}":                             "",
+    "Group {n} of {max}":                               "",
+    "Permissions of Guest":                             "",
+    "Icon (optional)":                                  "",
+    "Skip":                                             "",
+    "1 permission of Guest added":                      "",
+    "{n} permissions of Guest added":                   "",
+    "already had all permissions of Guest":             "",
+    "skipped":                                          "",
+    "Icon recognized":                                  "",
+    "new icon":                                         "",
+
+    "Done. This is how it looks now. What the bot is still transferring is shown in the yellow bar at the top, the result afterwards under Activity.":
+                                                        "",
+
+    "Room owner":                                       "",
+    "Rename the room, change topic and description":    "",
+    "Set a password":                                   "",
+    "Set the max. number of people":                    "",
+    "Kick people from the room (not admins)":           "",
+    "Poke others and send private messages":            "",
+
+    "Priority speaker: when they talk, everyone else gets quieter":
+                                                        "",
+
+    "Sees other people's IP addresses (in the connection info)":
+                                                        "",
+
+    "Create temporary channels (they vanish when empty)":
+                                                        "",
+
+    "Create permanent channels":                        "",
+
+    "Edit other channels (name, topic, password, slots, order)":
+                                                        "",
+
+    "Delete channels":                                  "",
+
+    "Sees all channels and who is in them (subscribes to every channel)":
+                                                        "",
+
+    "Gets into every channel, even with a password or when it is full":
+                                                        "",
+
+    "Largest file":                                     "",
+    "Total upload":                                     "",
+
+    "Rename the channel, change topic and description":
+                                                        "",
+
+    "Move people":                                      "",
+    "move":                                             "",
+    "Kick from the channel":                            "",
+    "kick from the channel":                            "",
+    "Kick from the server":                             "",
+    "kick from the server":                             "",
+    "Ban":                                              "",
+    "ban":                                              "",
+    "Who may upload":                                   "",
+    "Public":                                           "",
+    "No guests":                                        "",
+    "Admins only":                                      "",
+    "join and drag people in":                          "",
+    "edit and move (except admins)":                    "",
+    "delete":                                           "",
+    "upload":                                           "",
+    "browse files":                                     "",
+
+    "Icons: the TS server does not give out the file list ({error}), taking the icons of groups and channels.":
+                                                        ""
+  },
+
+  "Game servers": {
+    "The key is not valid (answer 401/403).":           "",
+
+    "The API does not exist at this address (answer 404).":
+                                                        "",
+
+    "The address redirects. Please enter the address where the API answers directly.":
+                                                        "",
+
+    "Answer {code}.":                                   "",
+    "Not reachable or no answer within 15 seconds.":    "",
+    "Add game server":                                  "",
+    "With a panel, your own script or status only":     "",
+
+    "Only works while the bot is connected to the TS server":
+                                                        "",
+
+    "No game servers yet":                              "",
+    "Only the admin can add them.":                     "",
+    "Panel missing":                                    "",
+    "Own script":                                       "",
+    "Status only":                                      "",
+    "<b>{n}</b> / {max} players":                       "",
+    "No player count":                                  "",
+    "Status only, starting is not possible here":       "",
+    "Already running":                                  "",
+    "Is already off":                                   "",
+    "Restart":                                          "",
+
+    "Really stop {name}? Whoever is playing gets kicked out.":
+                                                        "",
+
+    "Stop":                                             "",
+    "Edit":                                             "",
+    "Delete":                                           "",
+    "This game server no longer exists.":               "",
+    "Game server {old} deleted.":                       "",
+
+    "To create the channels the bot has to be connected to the TS server.":
+                                                        "",
+
+    "I could not create or move the channels: {error}":
+                                                        "",
+
+    "The old channels are deleted.":                    "",
+    "Game server {name} saved.":                        "",
+    "Please enter a name (at most 24 characters).":     "",
+    "A game server “{name}” already exists.":           "",
+    "I don't know this game.":                          "",
+    "Please choose who starts and stops the server.":   "",
+
+    "Please write the address as IP:port, e.g. 203.0.113.10:15637.":
+                                                        "",
+
+    "Without a panel or script the bot needs the address, otherwise it sees nothing.":
+                                                        "",
+
+    "With “Other game” it needs a panel or a script, otherwise there is nothing to show.":
+                                                        "",
+
+    "This panel is not connected.":                     "",
+
+    "Please choose a server from the panel (the server ID consists of letters and digits).":
+                                                        "",
+
+    "The script address has to start with https://, without spaces.":
+                                                        "",
+
+    "The key contains invalid characters, e.g. a space.":
+                                                        "",
+
+    "Please enter the key for the script (always new with a new address).":
+                                                        "",
+
+    "Panel {name} connected.":                          "",
+    "This panel no longer exists.":                     "",
+
+    "Website: {name} entered a wrong password for panel {panel}.":
+                                                        "",
+
+    "Your password is wrong. Nothing changed.":         "",
+
+    "The panel still controls {users}. Choose something else there first.":
+                                                        "",
+
+    "Panel {name} removed.":                            "",
+
+    "Please enter the API key again when changing the panel address.":
+                                                        "",
+
+    "Panel {name} saved.":                              "",
+
+    "Please enter a name for the panel (at most 24 characters).":
+                                                        "",
+
+    "A panel “{name}” already exists.":                 "",
+
+    "The address has to start with https://, e.g. https://panel.example.org.":
+                                                        "",
+
+    "Please enter the key (without spaces).":           "",
+    "The panel does not answer properly: {error}":      "",
+
+    "A check is already running. Please wait a moment.":
+                                                        "",
+
+    "The list did not come: {error} You can also enter the server ID by hand.":
+                                                        "",
+
+    "https only. Otherwise the key would travel unencrypted.":
+                                                        "",
+
+    "Please enter the key first.":                      "",
+    "No suitable answer: {error}":                      "",
+    "is off":                                           "",
+    "is running":                                       "",
+    "is starting":                                      "",
+    "is stopping":                                      "",
+    "Answer in {ms} ms, the server {word}":             "",
+    "Could not save in manage.json: {error}":           "",
+    "Website ({name}): Panel {panel} connected.":       "",
+    "Unknown question.":                                "",
+    "There is no player count for this game.":          "",
+
+    "Please write it as IP:port, e.g. 203.0.113.10:15637.":
+                                                        "",
+
+    "Answers: {online} of {max} players, {ms} ms":      "",
+
+    "No answer at that address, but on the internal network at {found}:{port}. The field now has this address. On a shared host, check that it is really your server.":
+                                                        "",
+
+    "No answer. Is the query port right? If the server is off right now, it doesn't answer either.":
+                                                        "",
+
+    "the TS server returned no channel ID":             "",
+    "Channel “{name}” created (ID {cid}).":             "",
+    "⚪ {name}: checking":                               "",
+    "▶ Start {name}":                                   "",
+    "🔄 Restart {name}":                                 "",
+    "⏹ Stop {name}":                                    "",
+    "Channel “{name}” created.":                        "",
+
+    "The bot sets icons and permissions within the next half minute.":
+                                                        "",
+
+    " The button channel is deleted. The bot deletes open rooms as soon as they are empty.":
+                                                        "",
+
+    "the channel “{choice}” does not exist":            "",
+    "Button channel created.":                          "",
+    "Button channel moved.":                            "",
+    "Button channel renamed.":                          "",
+
+    " The bot sets permissions and the group “{owner_group}” within the next half minute.":
+                                                        "",
+
+    " I could not delete the channels because the bot is not connected to the TS server.":
+                                                        "",
+
+    "The channels are deleted.":                        "",
+    "Channel /{cid} deleted.":                          "",
+    " I could not delete these channels: {error}.":     "",
+    "Other game":                                       "",
+    "Steam game":                                       "",
+    "Shows in its name whether it is running.":         "",
+    "Keep: {name}":                                     "",
+    "Create new":                                       "",
+    "None":                                             "",
+    "No panel connected":                               "",
+    "That's its name in TeamSpeak and here.":           "",
+    "Game":                                             "",
+    "Address with query port":                          "",
+
+    "For the player count, e.g. 203.0.113.10:2457. With Steam usually the game port plus 1.":
+                                                        "",
+
+    "Control":                                          "",
+    "Who starts and stops it.":                         "",
+    "Panel":                                            "",
+
+    "From the address bar in the panel: …/server/1a2b3c4d":
+                                                        "",
+
+    "Server ID in the panel":                           "",
+    "Script address":                                   "",
+    "Starts with https://.":                            "",
+    "Key":                                              "",
+
+    "Leave empty to keep it (only with the same address).":
+                                                        "",
+
+    "You make it up, your script checks it.":           "",
+    "saved":                                            "",
+    "Channels in TeamSpeak":                            "",
+    "Everyone may start via TeamSpeak":                 "",
+    "Otherwise only the groups below.":                 "",
+    "Everyone may start":                               "",
+    "Or only these groups":                             "",
+    "Minutes, against double clicks.":                  "",
+    "Pause between two starts":                         "",
+    "Pause in minutes":                                 "",
+
+    "If the address doesn't answer. Only on your own network: on shared hosts it can find servers of other customers.":
+                                                        "",
+
+    "Search the internal network":                      "",
+    "Connection closed":                                "",
+    "invalid answer":                                   "",
+    "invalid address":                                  "",
+    "no A2S answer":                                    "",
+    "The address is not valid.":                        "",
+    "https addresses only":                             "",
+
+    "The address must not contain a user name or password (user:password@).":
+                                                        "",
+
+    "The address can't be found (no answer from DNS).":
+                                                        "",
+
+    "The address leads to a protected network (e.g. 169.254.x.x or cloud metadata). Please use the normal address of the panel or script.":
+                                                        "",
+
+    "unknown answer from the panel: {data}":            "",
+    "invalid server ID":                                "",
+
+    "the script does not say whether the server is running ({\"running\": true} is missing)":
+                                                        ""
+  },
+
+  "Features and music bot": {
+    "{name} (not found)":                               "",
+    "Turn off {name}":                                  "",
+    "Turn on {name}":                                   "",
+    "Open":                                             "",
+    "Settings":                                         "",
+    "Off":                                              "",
+    "On":                                               "",
+    "no time set":                                      "",
+    "after {n} min silent":                             "",
+    "away after {n} min":                               "",
+    "“{text}”":                                         "",
+    "no text yet":                                      "",
+
+    "Moves idle people to the AFK channel and brings them back.":
+                                                        "",
+
+    "Sends everyone who joins a message.":              "",
+    "1 room open":                                      "",
+    "{n} rooms open":                                   "",
+    "New channels":                                     "",
+    "Sets up new channels once the way you want.":      "",
+    "Join: {join} · Upload: {upload}":                  "",
+    "Music bot rules":                                  "",
+
+    "Brings it back when it is alone or plays nothing.":
+                                                        "",
+
+    "Home: {place}":                                    "",
+    "not chosen yet":                                   "",
+    "Gives ranks by online time, with badges.":         "",
+
+    "What the bot does on its own. The switch works right away, “Settings” opens the details on the right.":
+                                                        "",
+
+    "AFK after":                                        "",
+
+    "Minutes without talking or writing. 0 means never.":
+                                                        "",
+
+    "Minutes until AFK":                                "",
+
+    "Minutes with status “away” or speakers off. 0 means never.":
+                                                        "",
+
+    "When away or sound off":                           "",
+    "Minutes when away":                                "",
+    "As soon as someone talks or writes again.":        "",
+    "Bring back":                                       "",
+    "Leave the music bot alone":                        "",
+    "Empty means no message.":                          "",
+    "Message after moving":                             "",
+    "Never move these groups":                          "",
+    "The group “{name}” stays where it is anyway.":     "",
+    "Never move in these channels":                     "",
+
+    "Sent as a private message as soon as someone joins the server.":
+                                                        "",
+
+    "Text":                                             "",
+    "Insert:":                                          "",
+    "This is how it looks in the chat":                 "",
+    "Top level":                                        "",
+    "No rank":                                          "",
+    "by {name}, {n} inside":                            "",
+    "Button channel is under":                          "",
+    "The rooms are created inside it as subchannels.":  "",
+    "Name of the button channel":                       "",
+    "Room name":                                        "",
+    "{name} becomes the name: “Lea's room”.":           "",
+    "Delete when empty for":                            "",
+    "Minutes, at least 1.":                             "",
+    "Minutes until deletion":                           "",
+    "The owner may do this in their room":              "",
+    "They get the channel group “{name}” there.":       "",
+    "Nothing picked and no rank means: everyone.":      "",
+    "Who may create a room":                            "",
+    "Applies to this and all higher ranks.":            "",
+    "From rank":                                        "",
+    "Or from rank":                                     "",
+    "No own room open.":                                "",
+    "Open right now":                                   "",
+    "Admins only: groups that may go everywhere.":      "",
+    "There is the upload channel for uploading.":       "",
+
+    "Only for new channels. You change existing ones under Channels → Permissions.":
+                                                        "",
+
+    "on the server":                                    "",
+    "Nothing is playing":                               "",
+    "Open interface":                                   "",
+    "Address missing in the settings":                  "",
+    "Is already there":                                 "",
+    "Not on the server":                                "",
+    "Back to {place}":                                  "",
+    "Home":                                             "",
+    "Is in":                                            "",
+    "Listeners":                                        "",
+    "Now":                                              "",
+    "You control the music in its own interface.":      "",
+
+    "Back to {place} when it has been alone for {n} minutes":
+                                                        "",
+
+    "Back to {place} when no music has played for {n} minutes":
+                                                        "",
+
+    "The AFK mover always leaves it alone":             "",
+    "A channel shows the current song":                 "",
+    "off":                                              "",
+    "on":                                               "",
+    "Music bot: “{name}” · Home: {place}":              "",
+    "What the bot does with it":                        "",
+
+    "The bot plays no music itself. It looks after your music bot: it brings it home when it is alone or nothing plays, and shows here what is running. You control the music in the music bot itself.":
+                                                        "",
+
+    "Panda on GitHub":                                  "",
+
+    "Install Panda (guide on GitHub) and connect it to your TeamSpeak under Settings → Connection.":
+                                                        "",
+
+    "In Panda: let it show the current song in the name of a channel. Panda needs the permission b_channel_modify_name for it.":
+                                                        "",
+
+    "In TS6Hambot: Panda's name, its home, the same channel as “Channel with the title” and the address of Panda's interface.":
+                                                        "",
+
+    "Panda has its own AFK mover too. Turn on only one of the two, otherwise they get in each other's way.":
+                                                        "",
+
+    "Set up":                                           "",
+    "No music bot set up yet":                          "",
+    "Recommended: Panda by Kaan Baha Sever":            "",
+
+    "TS6Hambot brings no music bot of its own. It looks after one that runs on your TeamSpeak: it brings it home when it is alone or nothing plays, and shows here what is running. Panda fits best: free, open source and made for TeamSpeak 6.":
+                                                        "",
+
+    "An admin can set it up here.":                     "",
+
+    "Setting it up works as soon as the bot is connected to the TS server.":
+                                                        "",
+
+    "Another music bot works too, the bot only needs its name. Panda is its own project: TS6Hambot only links to it and never controls it.":
+                                                        "",
+
+    "Music bot by Kaan Baha Sever":                     "",
+
+    "Free and open source music bot for TeamSpeak 6. Songs, playlists, radio and who may do what: all of that stays in Panda.":
+                                                        "",
+
+    "Panda is its own project. TS6Hambot only links to it and never controls it.":
+                                                        "",
+
+    "Name of the music bot":                            "",
+    "Part of the name is enough.":                      "",
+    "The bot brings it back here.":                     "",
+    "Back when alone":                                  "",
+    "Minutes without listeners. 0 means never.":        "",
+    "Minutes alone":                                    "",
+    "Back when no music":                               "",
+    "Minutes without a song. 0 means never.":           "",
+    "Minutes without music":                            "",
+    "Channel with the title":                           "",
+    "The music bot renames it to the current song.":    "",
+    "Shown before the title while music is playing.":   "",
+    "Sign for “playing”":                               "",
+    "Address of its interface":                         "",
+    "For the “Open interface” button.":                 ""
+  },
+
+  "Ranks": {
+    "Assign":                                           "",
+    "Create":                                           "",
+    "Apply":                                            "",
+    "Could not read the icons in TeamSpeak: {error}":   "",
+    "The bot is setting up the rank groups":            "",
+    "No ranks yet":                                     "",
+
+    "Ranks by online time, with badges. The wizard goes through everything with you, easiest with the suggestion (9 levels).":
+                                                        "",
+
+    "No badge yet":                                     "",
+    "in TeamSpeak":                                     "",
+    "missing in TeamSpeak":                             "",
+    "Insert a new rank":                                "",
+    "Edit {name}":                                      "",
+    "Ladder":                                           "",
+    "{n} ranks · {people} people with a rank":          "",
+
+    "Click a rank to edit, the + between two ranks inserts one. Ranks have the permissions of Guest.":
+                                                        "",
+
+    "{names} is missing in TeamSpeak.":                 "",
+    "{names} are missing in TeamSpeak.":                "",
+
+    "Someone deleted the group there, or it hasn’t been created yet.":
+                                                        "",
+
+    "Create again":                                     "",
+
+    "Otherwise only time outside the AFK channel counts.":
+                                                        "",
+
+    "Text for the promotion":                           "",
+    "Channel for the test message":                     "",
+    "Send test message":                                "",
+    "Options":                                          "",
+    "Assign ranks":                                     "",
+    "Off means: nobody moves up, the groups stay.":     "",
+    "Time in the AFK channel counts":                   "",
+    "Celebrate promotions in the chat":                 "",
+
+    "Goes to the chat of the channel the person is in right now.":
+                                                        "",
+
+    "Edit rank":                                        "",
+    "From hours":                                       "",
+    "Badge":                                            "",
+    "Change badge":                                     "",
+
+    "You upload a badge in the TS program and here, the wizard guides you.":
+                                                        "",
+
+    "Delete this rank, including the group in TeamSpeak?":
+                                                        "",
+
+    "Change icon":                                      "",
+    "New rank":                                         "",
+    "Name of rank {n}":                                 "",
+    "Name, e.g. Regular":                               "",
+    "Hours for rank {n}":                               "",
+    "Remove this rank":                                 "",
+    "Remove rank {n}":                                  "",
+    "Another rank":                                     "",
+
+    "One name per rank and from how many hours online you get it. The bot sorts them by hours itself. Leaving a row empty means: this rank doesn't exist.":
+                                                        "",
+
+    "Name of the new rank and from how many hours online you get it.":
+                                                        "",
+
+    "is in TeamSpeak":                                  "",
+    "still missing in TeamSpeak":                       "",
+    "uploaded":                                         "",
+    "Remove again":                                     "",
+    "Remove {name}":                                    "",
+    "the badge":                                        "",
+    "the {n} badges":                                   "",
+    "Download template {n}":                            "",
+
+    "<b>Upload in the TS program:</b> upload {what} as icons to the TS server, e.g. while editing a channel under Icon → Upload (then set the channel back to its old icon). TeamSpeak takes icons up to 8 KB.":
+                                                        "",
+
+    "<b>Upload exactly the same files here.</b> The bot can't fetch them from the TS server itself. TeamSpeak recognizes an icon by its file, so it has to be the same one, not saved again or resized.":
+                                                        "",
+
+    "Templates from hambot/icons:":                     "",
+    "Icon files":                                       "",
+    "No file uploaded yet.":                            "",
+
+    "{n} of them are not in TeamSpeak yet. Upload them in the TS program first, then “Check again”. Or remove them with ×.":
+                                                        "",
+
+    "The bot can’t check whether the badges are in TeamSpeak. After creating, you see them there next to the ranks.":
+                                                        "",
+
+    "I uploaded exactly these files in the TS program":
+                                                        "",
+
+    "Check again":                                      "",
+    "Continue without icons":                           "",
+    "no badge":                                         "",
+    "Badge for {name}":                                 "",
+
+    "Suggested in upload order. Only change what doesn’t fit.":
+                                                        "",
+
+    "The bot creates these ranks in TeamSpeak as copies of Guest with the badge. This takes about half a minute per rank (flood protection).":
+                                                        "",
+
+    "The bot creates the rank in TeamSpeak as a copy of Guest with the badge.":
+                                                        "",
+
+    "The bot sets the new badge on the rank group in TeamSpeak.":
+                                                        "",
+
+    " It also deletes these previous ranks, in TeamSpeak too: {removed}.":
+                                                        "",
+
+    "Create rank":                                      "",
+    "Create ranks":                                     "",
+    "At most {limit} ranks.":                           "",
+    "This rank no longer exists.":                      "",
+    "Cancelled, nothing changed.":                      "",
+    "A rank has no name.":                              "",
+    "The hours for “{name}” are missing.":              "",
+    "Please enter at least one rank.":                  "",
+    "Two ranks have the same hours.":                   "",
+    "Two ranks have the same name.":                    "",
+    "Checked again.":                                   "",
+
+    "Please upload the icons first (or “Continue without icons”).":
+                                                        "",
+
+    "Not all icons are in TeamSpeak yet.":              "",
+
+    "Please confirm that you uploaded exactly these files in the TS program.":
+                                                        "",
+
+    "Not connected to the TS server. Please press “Create” again later.":
+                                                        "",
+
+    "{count} ranks saved.":                             "",
+    "Rank “{name}” saved.":                             "",
+
+    "The rank has changed in the meantime. Please use “Change icon” again.":
+                                                        "",
+
+    "New badge for “{name}” saved.":                    "",
+
+    " The bot is setting up the groups in TeamSpeak now.":
+                                                        "",
+
+    "Rank “{name}” deleted.":                           "",
+
+    " The bot deletes the group in TeamSpeak in a moment.":
+                                                        ""
+  },
+
+  "Twitch": {
+    "checked at {time}":                                "",
+    "not checked yet":                                  "",
+    "live since {time}":                                "",
+    "not queried yet":                                  "",
+    "View on Twitch":                                   "",
+    "Remove {name}?":                                   "",
+
+    "No streamers yet. “+ Streamer” adds the first one.":
+                                                        "",
+
+    "{n} of {max} · every {seconds} seconds":           "",
+
+    "Whoever is live already gets announced on the next stream.":
+                                                        "",
+
+    "Add streamer":                                     "",
+
+    "The bot announces in TeamSpeak as soon as this channel goes live on Twitch.":
+                                                        "",
+
+    "Twitch name or link":                              "",
+    "e.g. twitch.tv/name":                              "",
+    "Add":                                              "",
+    "Access to Twitch":                                 "",
+    "entered":                                          "",
+    "missing":                                          "",
+    "Client ID and secret":                             "",
+
+    "From dev.twitch.tv. The secret is secret and never shown again.":
+                                                        "",
+
+    "Change":                                           "",
+    "To the channel with the most people":              "",
+    "To the chat of “{name}”":                          "",
+    "Cozy evening with you":                            "",
+    "Announcement":                                     "",
+    "Where":                                            "",
+    "Send test announcement":                           "",
+    "Turn off Twitch announcements":                    "",
+    "Turn on Twitch announcements":                     "",
+    "Announcements off":                                "",
+    "Announcements on":                                 "",
+    "Is saved. Leave empty to keep it.":                "",
+    "Secret, don't show it in chats or screenshots.":   "",
+    "Client ID":                                        "",
+    "From dev.twitch.tv/console.":                      "",
+    "Client secret":                                    "",
+    "unchanged":                                        "",
+    "“Most people” only counts real people, no bots.":  "",
+    "Fixed channel":                                    "",
+    "Most people":                                      "",
+
+    "Without a password. The fallback for “most people”.":
+                                                        "",
+
+    "Only with “most people”.":                         "",
+    "When nobody is around":                            "",
+    "Don't announce":                                   "",
+    "To the fixed channel":                             "",
+    "Skip the AFK channel":                             "",
+    "With “most people”.":                              "",
+    "Skip these channels":                              "",
+
+    "The bot skips channels with a password and full ones anyway.":
+                                                        "",
+
+    "Sender name":                                      "",
+
+    "This is how the announcement appears in the chat, e.g. “Twitch”.":
+                                                        "",
+
+    "Check every":                                      "",
+    "Seconds, {min} to {max}.":                         "",
+    "unknown answer from Twitch":                       "",
+
+    "Twitch does not accept the client ID or client secret ({error}).":
+                                                        "",
+
+    "Twitch did not send a token.":                     "",
+    "Client ID or client secret is missing.":           "",
+    "no title":                                         "",
+    "no category":                                      ""
+  },
+
+  "Saving settings": {
+    "Please enter an IP address or a name, e.g. 172.18.0.5, teamspeak or ts.example.org.":
+                                                        "",
+
+    "This computer can't find the name “{address}”. Is it right? In Docker it is the service name in docker-compose.yml, usually “teamspeak”.":
+                                                        "",
+
+    "This address is on the internet. The API key only goes there encrypted: please choose “encrypted (https)”.":
+                                                        "",
+
+    "The name needs 3 to 32 characters: letters, digits, spaces, dot, dash.":
+                                                        "",
+
+    "An account “{name}” already exists.":              "",
+    "Account {name} created.":                          "",
+    "This account can't be changed here.":              "",
+    "Permissions of {name} saved.":                     "",
+    "Link of {name} with TeamSpeak removed.":           "",
+    "Account {name} deleted.":                          "",
+    "New password for {name} created.":                 "",
+    "This language doesn't exist.":                     "",
+
+    "Website ({name}): The bot language is now {language}.":
+                                                        "",
+
+    "Bot language saved.":                              "",
+    "Language saved.":                                  "",
+    "Website: {name} signed out the other devices.":    "",
+    "Other devices are signed out now.":                "",
+    "The current password is wrong.":                   "",
+    "The two new passwords don't match.":               "",
+
+    "Please use your own password, not the start password from the console.":
+                                                        "",
+
+    "Website: {name} changed their own password.":      "",
+
+    "Password set. The start password from the console no longer works.":
+                                                        "",
+
+    "Password changed. Other devices with this account are signed out now.":
+                                                        "",
+
+    "That didn't work, please try again.":              "",
+
+    "Too much at once, at most {kb} KB. Please upload in parts.":
+                                                        "",
+
+    "Icons are uploaded in the rank wizard.":           "",
+    "{count} files uploaded.":                          "",
+    "{in_ts} of them are in TeamSpeak.":                "",
+    "1 is still missing there.":                        "",
+    "{n} are still missing there.":                     "",
+    "Reset ranks":                                      "",
+
+    "All online times to zero, everyone loses their rank. Single people are under Statistics.":
+                                                        "",
+
+    "Reset":                                            "",
+    "Reset all ranks?":                                 "",
+
+    "All online times go to zero and everyone loses their rank group. This can’t be undone.":
+                                                        "",
+
+    "Your password":                                    "",
+    "Reset all":                                        "",
+    "Set your own password":                            "",
+
+    "The previous password was only for the start. Set your own now, after that only yours works.":
+                                                        "",
+
+    "At least 12 characters. Pick one you don’t use anywhere else.":
+                                                        "",
+
+    "New password again":                               "",
+
+    "Please enter the API key (webquery_api_key from the TS server's ts6.json).":
+                                                        "",
+
+    "The API key doesn't look right. Please copy it exactly as it is in ts6.json.":
+                                                        "",
+
+    "Please enter the API key again when changing the address, port or connection.":
+                                                        "",
+
+    "The fingerprint doesn't look right: 32 pairs of 0-9 and A-F, e.g. “AB:12:…”. Please copy the whole line from the TS server's console.":
+                                                        "",
+
+    "Not saved. The TS server at {ip}:{port} does not speak https. Turn on the Web Query with https on the TS server and restart it.":
+                                                        "",
+
+    "Not saved. No https possible at {ip}:{port}: {error}":
+                                                        "",
+
+    "Not saved yet. The TS server at {ip}:{port} shows this fingerprint: {seen} — Compare it with the line “Fingerabdruck der Web Query (SHA-256)” in the TS server's console. Only if both match: copy it into the “Fingerprint” field and save again.":
+                                                        "",
+
+    "Not saved. At {ip}:{port}: {reason}":              "",
+    "UNENCRYPTED":                                      "",
+    "encrypted":                                        "",
+
+    "Connection to “{name}” works ({ip}:{port}, {how}).":
+                                                        "",
+
+    "Connection works ({ip}:{port}, {how}).":           "",
+
+    "Saved, with a new API key. The bot is connecting now.":
+                                                        "",
+
+    "Saved, the bot is connecting now.":                "",
+    "Forgot password via TeamSpeak is on.":             "",
+
+    "Forgot password now only works via the bot console.":
+                                                        "",
+
+    "AFK mover saved.":                                 "",
+
+    "The address of the music bot interface has to start with http:// or https://.":
+                                                        "",
+
+    "Music bot saved.":                                 "",
+    "Welcome message saved.":                           "",
+    "At most 12 levels.":                               "",
+    "Two levels have the same hours.":                  "",
+    "Without levels there are no ranks.":               "",
+    "Ranks saved.":                                     "",
+
+    " The bot sets up the groups in TeamSpeak as soon as it is connected and you save again.":
+                                                        "",
+
+    " The bot sets up the groups in TeamSpeak within the next minute.":
+                                                        "",
+
+    "The bot no longer checks for new versions.":       "",
+    "The bot now checks for new versions once a day.":  "",
+    "The notice comes back with the next version.":     "",
+    "Your password is wrong. Nothing was reset.":       "",
+
+    "All online times are zero now. The bot removes the rank groups in the background, one request per second.":
+                                                        "",
+
+    "I don't know this person.":                        "",
+
+    "The online time of {name} is now zero, the rank is gone right away.":
+                                                        "",
+
+    "The room name has to contain {name}, otherwise all rooms are called the same.":
+                                                        "",
+
+    "The rank “{from_rank}” does not exist.":           "",
+    "Own rooms saved.":                                 "",
+
+    " The bot sets up the button channel as soon as it is connected and you save again.":
+                                                        "",
+
+    " I could not set up the button channel: {error}":  "",
+    "New channels saved.":                              "",
+
+    "The client ID doesn't look right (letters and digits only, as in the Twitch console).":
+                                                        "",
+
+    "The client secret doesn't look right (letters and digits only, as in the Twitch console).":
+                                                        "",
+
+    ". Allowed are 4 to 25 characters: letters, digits and _. Nothing changed.":
+                                                        "",
+
+    "Not a valid Twitch name: ":                        "",
+    "At most {streamer_limit} streamers.":              "",
+
+    "The sender name needs 3 to 30 characters, no line break. Nothing changed.":
+                                                        "",
+
+    "Please enter a text for the announcement.":        "",
+
+    "The interval is a number from {interval_min} to {interval_max} seconds (don't ask Twitch more often than needed).":
+                                                        "",
+
+    "Turning it on needs a client ID and client secret from Twitch (dev.twitch.tv/console).":
+                                                        "",
+
+    "Please choose the channel for the announcements.":
+                                                        "",
+
+    "Twitch saved, {count} streamers, with a new client secret.":
+                                                        "",
+
+    "Twitch saved, {count} streamers.":                 "",
+
+    "The name needs 3 to 30 characters, no line break. Nothing changed.":
+                                                        "",
+
+    "From now on the bot writes as “{name}”. Whether the TS server takes the name shows here in a few seconds.":
+                                                        "",
+
+    "No custom name anymore. After the next TS server restart the Web Query is called “serveradmin” again.":
+                                                        "",
+
+    "Test announcement from the admin bot":             "",
+
+    "The test announcement did not arrive. What the TS server reported is in the console.":
+                                                        "",
+
+    "not posted":                                       "",
+    "No test announcement sent, {where}.":              "",
+
+    "Website ({name}): Twitch test announcement {where}.":
+                                                        "",
+
+    "Test announcement {where}. Check the chat there to see whether it arrived.":
+                                                        "",
+
+    "Please choose a channel.":                         "",
+
+    "🎉 Test from the admin bot: whoever reads this in this channel's chat also sees the rank announcements.":
+                                                        "",
+
+    "The TS server refuses messages in the channel chat ({error}). Announcements then come privately.":
+                                                        "",
+
+    "The TS server accepted the test message. Check the channel chat to see whether it arrived.":
+                                                        "",
+
+    "Unknown setting.":                                 "",
+    "{name} is off now.":                               "",
+    "{name} is on now.":                                "",
+    "Features → AFK mover":                             "",
+    "The AFK channel is “{name}” from {link}.":         "",
+
+    "The AFK channel is “{name}”, recognized by its name. You can pick it for sure under {link}.":
+                                                        "",
+
+    "The bot knows no AFK channel, so all time counts right now. Choose it under {link}, even if the AFK mover stays off.":
+                                                        "",
+
+    "Please choose the channel under “Where and how often” first.":
+                                                        "",
+
+    "Twitch announcements are off now.":                "",
+    "Twitch announcements are on now.":                 "",
+    "Twitch access saved, with a new client secret.":   "",
+    "Twitch access saved.":                             "",
+    "I don't know this streamer.":                      "",
+    "Streamer {name} removed.":                         "",
+
+    "“{new}” is not a valid Twitch name. Allowed are 4 to 25 characters: letters, digits and _, or the link to the channel.":
+                                                        "",
+
+    "{login} is already in the list.":                  "",
+    "Streamer {login} added.":                          "",
+
+    "The interval is a number from {interval_min} to {interval_max} seconds.":
+                                                        "",
+
+    "Twitch: Where and how often saved.":               "",
+    "Text of the Twitch announcement saved.":           ""
+  },
+
+  "Admin: security, accounts, connection": {
+    "being set up right now":                           "",
+    "Armed":                                            "",
+    "Bait group “{name}”":                              "",
+    "no bait group":                                    "",
+    "Caught":                                           "",
+    "in the last 30 days":                              "",
+    "Protected groups":                                 "",
+    "only via this website":                            "",
+    "Failed attempts":                                  "",
+    "in the last 15 minutes":                           "",
+    "{n} locked":                                       "",
+    "Turn off code via TeamSpeak message":              "",
+    "Turn on code via TeamSpeak message":               "",
+    "Code via TeamSpeak message":                       "",
+
+    "Only for linked accounts, only to that identity.":
+                                                        "",
+
+    "Linked accounts":                                  "",
+
+    "{n} of {max}. Without a link only the bot console works.":
+                                                        "",
+
+    "being set up":                                     "",
+    "armed":                                            "",
+    "Turn off trap":                                    "",
+    "Turn on trap":                                     "",
+
+    "Turn off the trap? The bot deletes the bait group.":
+                                                        "",
+
+    "at the very bottom":                               "",
+    "Before in the list":                               "",
+    "Name in TeamSpeak":                                "",
+    "Kick reason":                                      "",
+    "Message to whoever got it":                        "",
+    "The bot is setting up the trap":                   "",
+
+    "About one second per group so the TS server doesn't lock out the bot.":
+                                                        "",
+
+    "Recently caught":                                  "",
+    "Nobody caught yet.":                               "",
+
+    "A group anyone can assign. <b>Whoever assigns it gets kicked from the server.</b> Never admins and bots.":
+                                                        "",
+
+    "Every other group needs at least power 2 to assign.":
+                                                        "",
+
+    "Group name":                                       "",
+
+    "This is how it looks in the right-click menu. Not the name of a real group.":
+                                                        "",
+
+    "Its place in the group list.":                     "",
+    "Sees who assigned it. At most 40 characters.":     "",
+    "Private in the chat. Empty means no message.":     "",
+
+    "Other groups then need power 2 to assign. Turning it off deletes the bait group.":
+                                                        "",
+
+    "May do everything":                                "",
+    "You change your own account under My account":     "",
+    "View only":                                        "",
+    "Create account":                                   "",
+
+    "The bot creates the start password and shows it once right away.":
+                                                        "",
+
+    "The person signs in with this. 3 to 32 characters.":
+                                                        "",
+
+    "Allowed":                                          "",
+    "Everyone may view.":                               "",
+    "Password for {name}":                              "",
+
+    "Shown only this once. Give it to {name} in person or by private message, not in an open chat.":
+                                                        "",
+
+    "Sign in with it and set your own password under “My account”.":
+                                                        "",
+
+    "Accounts for friends. Everyone may view, only you change settings and accounts.":
+                                                        "",
+
+    "Account":                                          "",
+    "Every account may view.":                          "",
+
+    "A new start password. The old one stops working and all devices are signed out.":
+                                                        "",
+
+    "Create a new password for {name}? The old one stops working.":
+                                                        "",
+
+    "Linked with “{name}”.":                            "",
+    "TeamSpeak":                                        "",
+    "Unlink {name}?":                                   "",
+    "Unlink":                                           "",
+
+    "Not linked. The person does that under My account.":
+                                                        "",
+
+    "Delete account":                                   "",
+    "Really delete account {name}?":                    "",
+
+    "Connected to <b>{address}</b>, encrypted, since {time}.":
+                                                        "",
+
+    "Connected to <b>{address}</b>, <b>unencrypted</b>, since {time}.":
+                                                        "",
+
+    "Not connected since {time}: {reason}":             "",
+    "encrypted (https)":                                "",
+    "unencrypted (http)":                               "",
+    "Fingerprint":                                      "",
+    "saved · {start}…":                                 "",
+    "Bot connects as":                                  "",
+
+    "If the TS server reports “too many requests”: add <code>{ip}</code> as its own line to <code>query_ip_allowlist.txt</code> of the TS server and restart it.":
+                                                        "",
+
+    "The Web Query runs unencrypted: the API key travels in plain text. Switch to “encrypted” as soon as the TS server supports https.":
+                                                        "",
+
+    "Changing needs your password.":                    "",
+    "up to date":                                       "",
+    "{version} available":                              "",
+    "Installed":                                        "",
+    "Latest":                                           "",
+    "Installed with":                                   "",
+    "Check for new versions":                           "",
+    "Off. You then only see new versions on GitHub.":   "",
+    "No public repo set yet.":                          "",
+    "GitHub not reachable: {error}":                    "",
+    "Last checked {time}":                              "",
+
+    "Checks for the first time shortly after starting.":
+                                                        "",
+
+    "What's new":                                       "",
+    "Version":                                          "",
+
+    "Once a day on GitHub. GitHub sees the server's address.":
+                                                        "",
+
+    "In the bot’s folder:":                             "",
+
+    "Your settings stay, they are in the data folder.":
+                                                        "",
+
+    "In the panel, keep “Automatically update” on under Startup, then:":
+                                                        "",
+
+    "On start the bot fetches the new version. Without the switch: “Reinstall” in the panel.":
+                                                        "",
+
+    "Restart the server":                               "",
+    "In the bot's folder, if you got it with git:":     "",
+
+    "Otherwise download the new version from GitHub and replace the files. manage.json stays.":
+                                                        "",
+
+    "See the release notes on GitHub.":                 "",
+    "How to update":                                    "",
+
+    "The bot detected how it is installed. If that's wrong, choose below.":
+                                                        "",
+
+    "On GitHub":                                        "",
+    "Remind me later":                                  "",
+    "Version {version} is available.":                  "",
+
+    "You have {version}. Updating takes about a minute.":
+                                                        "",
+
+    "Later":                                            "",
+    "unencrypted, for testing only":                    "",
+
+    "Name or IP. If the TS server runs on the same computer: 127.0.0.1. Over the internet only with https.":
+                                                        "",
+
+    "Fingerprint (SHA-256)":                            "",
+    "Saved: {start}… Leave empty to keep it.":          "",
+
+    "Leave empty: when saving, the page shows which one the server presents, to compare.":
+                                                        "",
+
+    "API key":                                          "",
+
+    "Leave empty to keep the current one (only with the same address).":
+                                                        "",
+
+    "The secret API key goes to this address. That's why the page asks for your password.":
+                                                        "",
+
+    "The bot tests the connection before saving.":      "",
+    "Save and connect":                                 "",
+    "TS server":                                        "",
+    "Called “{name}” in TeamSpeak":                     "",
+    "Being set in a moment …":                          "",
+    "That didn’t work: {reason}":                       "",
+    "Bot name in the chat":                             "",
+
+    "Instead of “serveradmin”. If it is taken, the bot uses “Name 2”. 3 to 30 characters.":
+                                                        "",
+
+    "{n} game servers":                                 "",
+    "Remove panel {name}?":                             "",
+
+    "Game servers on it can then no longer be started and stopped.":
+                                                        "",
+
+    "No panel connected yet.":                          "",
+    "Connect panel":                                    "",
+
+    "Pterodactyl or Pelican. The bot checks right away whether it answers.":
+                                                        "",
+
+    "e.g. Homelab":                                     "",
+
+    "In the panel under Account, API Credentials. The page never shows it again.":
+                                                        "",
+
+    "Panels for game servers":                          "",
+    "{n} connected":                                    "",
+
+    "Leave empty to keep it (only with the same address). The page never shows it again.":
+                                                        "",
+
+    "New key":                                          "",
+    "Everything, including settings and accounts.":     "",
+    "View only.":                                       "",
+    "You may":                                          "",
+    "1 more session with this account.":                "",
+    "Other devices":                                    "",
+    "{n} more sessions with this account.":             "",
+    "Sign out others":                                  "",
+    "A session expires after 12 hours.":                "",
+    "Change password":                                  "",
+    "Current password":                                 "",
+
+    "At least 12 characters. After that all other devices are signed out.":
+                                                        "",
+
+    "Same as the bot ({name})":                         "",
+    "Only for you, on every device.":                   "",
+    "Bot language":                                     "",
+    "Console, TeamSpeak and sign-in page.":             "",
+
+    "Linked with “{name}”. The code for “Forgot password” goes there.":
+                                                        "",
+
+    "Unlink from TeamSpeak?":                           "",
+    "Code sent. It is valid for 10 minutes.":           "",
+    "New code":                                         "",
+
+    "With this, the code for “Forgot password” comes as a TS message.":
+                                                        "",
+
+    "Link":                                             "",
+    "We sent “{name}” a message in TeamSpeak.":         "",
+    "Code":                                             "",
+    "This is me":                                       "",
+    "Not listed? Connect in TeamSpeak first.":          "",
+
+    "Nobody is online right now. Connect in TeamSpeak first.":
+                                                        "",
+
+    "Link with TeamSpeak":                              "",
+
+    "Pick yourself among the people online. You get a code there.":
+                                                        "",
+
+    "Start and restart game servers":                   "",
+    "Stop game servers":                                "",
+    "Bring back the music bot":                         "",
+    "Move, poke and message people":                    "",
+    "Change groups and kick people":                    "",
+    "The new password needs at least {n} characters.":  "",
+
+    "The new password may have at most {n} characters.":
+                                                        "",
+
+    "This password is too easy to guess. A sentence of several words works well.":
+                                                        "",
+
+    "Only the bot assigns ranks.":                      "",
+
+    "Nobody assigns the bait group here, it is the trap.":
+                                                        "",
+
+    "Only the admin account may assign this group.":    "",
+
+    "Only the admin account may assign this group: it can change the server.":
+                                                        "",
+
+    "1 failed attempt":                                 "",
+    "{n} failed attempts":                              "",
+    "locked until {time}":                              "",
+    "not locked":                                       "",
+    "Nobody mistyped in the last 15 minutes.":          "",
+    "Failed sign-ins":                                  "",
+
+    "5 per address or 10 per account, then a 15 minute pause. Since the last start.":
+                                                        "",
+
+    "None yet. Worth it for admin groups.":             "",
+
+    "Only the admin account assigns these here on the website, nobody in TeamSpeak.":
+                                                        "",
+
+    "To the permissions":                               "",
+
+    "The bot only knows after reading the permissions.":
+                                                        "",
+
+    "Nobody.":                                          "",
+
+    "As of {time}. Change under Groups → Permissions.":
+                                                        "",
+
+    "Who sees IP addresses":                            "",
+    "Leave at the bottom":                              "",
+
+    "The bot is still setting up the trap. Please wait until it is done.":
+                                                        "",
+
+    "Please enter a name for the group (at most 30 characters). Nothing changed.":
+                                                        "",
+
+    "A real group is already called “{name}”. Please pick another name. Nothing changed.":
+                                                        "",
+
+    "Not connected to the TS server. Nothing changed.":
+                                                        "",
+
+    "I don't know this group. Nothing changed.":        "",
+
+    "Arming the trap: group “{name}”. The bot sets it up in the background.":
+                                                        "",
+
+    "Trap turned off. The bot deletes the bait group.":
+                                                        "",
+
+    "Trap saved. The bot places the bait group before “{before}”.":
+                                                        "",
+
+    "Trap saved.":                                      "",
+    "Website ({name}): Link with TeamSpeak removed.":   "",
+    "Link with TeamSpeak removed.":                     "",
+
+    "Please wait a few minutes before you request the next code.":
+                                                        "",
+
+    "This person is not online right now. Please choose again.":
+                                                        "",
+
+    "The TS server did not reveal the identity. Please try again.":
+                                                        "",
+
+    "Code to link with “{name}”: {code}. Wasn't you? Just ignore it.":
+                                                        "",
+
+    "Could not send the message: {error}":              "",
+    "Code sent to “{name}”.":                           "",
+    "The code has expired. Please request a new one.":  "",
+    "The code is wrong.":                               "",
+
+    "Website ({name}): linked with the TeamSpeak identity “{ts}”.":
+                                                        "",
+
+    "Website: Too many “forgot password” requests (address {ip}, account “{name}”).":
+                                                        "",
+
+    "Your code for the website: {code}. Valid for 15 minutes. Wasn't you? Just ignore it.":
+                                                        "",
+
+    "Website: The code for “{name}” could not be sent: {error}":
+                                                        "",
+
+    "Website: Reset code sent via TeamSpeak to “{name}”.":
+                                                        "",
+
+    "linked with TS":                                   "",
+    "unknown answer from GitHub":                       "",
+
+    "Update: version {new} is available (you have {current}). How to: dashboard → Admin → Connection.":
+                                                        "",
+
+    "Update: check failed ({error}).":                  ""
+  },
+
+  "Messages in TeamSpeak and the console": {
+    "Not connected yet.":                               "",
+
+    "Ranks: “{name}” now keeps its members after they leave.":
+                                                        "",
+
+    "Ranks: Could not make “{name}” permanent ({error}).":
+                                                        "",
+
+    "Could not move {client_nickname}: {error}":        "",
+
+    "Could not send {client_nickname} a message: {error}":
+                                                        "",
+
+    "Could not change the Web Query name to “{name}” ({error}). Messages come from “{old}”.":
+                                                        "",
+
+    "whoami returns no client ID of its own":           "",
+    "The TS server refuses: {error}":                   "",
+
+    "Could not change the Web Query name to “{name}” ({error}).":
+                                                        "",
+
+    "The name “{name}” is already taken, the Web Query is now called “{current}”.":
+                                                        "",
+
+    "The TS server accepts the name but does not keep it.":
+                                                        "",
+
+    "After renaming, the Web Query is still called “{current}”. This TS version apparently does not keep names set via the Web Query.":
+                                                        "",
+
+    "Writing to the channel chat does not work ({error}). Announcements come as private messages instead.":
+                                                        "",
+
+    "Could not save data.json: {error}":                "",
+    "New TS server address saved, reconnecting.":       "",
+    "Connecting to the new address …":                  "",
+    "Connected to the TS server {server}.":             "",
+
+    "The bot reaches the TS server from address {own_ip}. Against “client is flooding”, add this address as its own line to query_ip_allowlist.txt of the TS server and restart the TS server.":
+                                                        "",
+
+    "The TS server is throttling the bot (error 524: too many requests). Pausing for a minute, then it asks more slowly. The allowlist is faster: add {own_ip} as its own line to query_ip_allowlist.txt of the TS server and restart it.":
+                                                        "",
+
+    "the bot’s address":                                "",
+    "Error from the TS server: {error}":                "",
+    "Lost the connection to the TS server ({error}).":  "",
+
+    "The TS server refused the connection, probably a ban for too many requests. It lasts a few minutes. Restarting the TS server lifts it right away.":
+                                                        "",
+
+    "Connection lost ({error}).":                       "",
+
+    "Error while querying groups and game servers: {error}":
+                                                        "",
+
+    "Unexpected error: {error}":                        "",
+    "Twitch: unexpected error {error}":                 "",
+    "Twitch not reachable ({error})":                   "",
+    "Twitch: Requests work again.":                     "",
+
+    "Twitch: {login} is new in the list and already live, noted without announcing.":
+                                                        "",
+
+    "{name} is live now: {link}":                       "",
+    "posted in {channels} (most people were there)":    "",
+
+    "Twitch: Channel {channels} does not work ({error}), trying the next one.":
+                                                        "",
+
+    "posted in {channels} (fixed channel, nobody else was around)":
+                                                        "",
+
+    "nobody around, and the fixed channel “{fixed}” does not exist":
+                                                        "",
+
+    "nobody in a suitable channel right now":           "",
+    "Twitch: Channel \"{channel}\" not found.":         "",
+    "posted in {channels}":                             "",
+
+    "Twitch: The TS server refused the announcement for {login} ({error}). The bot tries again on every check.":
+                                                        "",
+
+    "Twitch: Announcement for {login} not sent, TS server not reachable ({error}).":
+                                                        "",
+
+    "Twitch: {user_name} is live, {where}.":            "",
+    "AFK: Channel \"{channel}\" not found.":            "",
+
+    "AFK: {client_nickname} is back, moved to the previous channel.":
+                                                        "",
+
+    "{n} min idle":                                     "",
+    "away or speakers off":                             "",
+
+    "AFK: {name} ({reason}) moved to the AFK channel.":
+                                                        "",
+
+    "Music bot: Channel \"{home_channel}\" not found.":
+                                                        "",
+
+    "Music bot: Song channel with ID {song_cid} not found.":
+                                                        "",
+
+    "alone in the channel":                             "",
+    "not playing anything":                             "",
+
+    "Music bot: {client_nickname} ({reason}) back to {home_channel}.":
+                                                        "",
+
+    "Welcomed: {client_nickname}":                      "",
+
+    "Its panel is not connected (Admin → Connection).":
+                                                        "",
+
+    "The server ID in the panel is missing (Edit).":    "",
+    "The script address is missing (Edit).":            "",
+    "Your script":                                      "",
+    "For this server the bot only shows the status.":   "",
+
+    "{name}: I don't know the game \"{game}\" (steam, minecraft or other).":
+                                                        "",
+
+    "{name}: found on the internal network at {found}:{port}.":
+                                                        "",
+
+    "Are the panel address, the key and the server ID right?":
+                                                        "",
+
+    "Does the script answer “status” with {\"running\": true}?":
+                                                        "",
+
+    "{name}: {who} is not answering ({error}). {hint}":
+                                                        "",
+
+    "{name}: starting …":                               "",
+    "{name}: stopping …":                               "",
+    "{name}: running":                                  "",
+    "{name}: status check failed ({error}).":           "",
+
+    "{name}: Could not rename the status channel: {error}":
+                                                        "",
+
+    "✅ {name} is running now. Have fun!":               "",
+    "{name} is running again.":                         "",
+
+    "{name} can't be started via TeamSpeak, only on the website.":
+                                                        "",
+
+    "Only these groups may do that: {groups}.":         "",
+
+    "{players} people are playing on {name} right now. Stopping is only possible on the website then.":
+                                                        "",
+
+    "I can't control {name}. {sid}":                    "",
+
+    "{name} was just started or stopped. Please wait another {remaining} min.":
+                                                        "",
+
+    "{name} is already running (or starting).":         "",
+    "{name} is already off.":                           "",
+    "{name}: {who} can't be used: {error}":             "",
+    "{who} can't be used: {error}":                     "",
+    "{name}: {who} is not answering: {error}":          "",
+    "{who} did not answer. Please try again later.":    "",
+    "restarted":                                        "",
+    "started":                                          "",
+    "stopped":                                          "",
+    "someone":                                          "",
+    "{by} via the website":                             "",
+    "{name} is being {word} (by {who}).":               "",
+    "{name} is stopping.":                              "",
+
+    "{name} is being {word}. This takes a few minutes.":
+                                                        "",
+
+    "{name} is being {word}. This takes a few minutes, I'll let you know as soon as it's running.":
+                                                        "",
+
+    "of everyone":                                      "",
+    "of {name}":                                        "",
+    "Website ({by}): Online time {who} set to zero.":   "",
+
+    "Resetting ranks: Not all rank groups were removed ({error}). The bot fixes people who are online itself.":
+                                                        "",
+
+    "Resetting ranks: TS server not reachable ({error}).":
+                                                        "",
+
+    "Ranks reset ({who}): 1 rank group removed.":       "",
+    "Ranks reset ({who}): {n} rank groups removed.":    "",
+
+    "Ranks: The rank groups are missing in TeamSpeak. On the website, press Save under Bot → Ranks and the bot creates them.":
+                                                        "",
+
+    "Ranks: Could not change the rank of {client_nickname}: {error}":
+                                                        "",
+
+    "Rank: {name} is now {name2}.":                     "",
+    "Beginning":                                        "",
+    "Ranks: Group “{sgid}” deleted.":                   "",
+    "Rank {n} of {max}":                                "",
+    "the TS server returned no group ID ({response})":  "",
+    "Ranks: Group “{name}” created (ID {sgid}).":       "",
+
+    "Ranks: Something went wrong while setting up the groups: {error}":
+                                                        "",
+
+    "Ranks: Group setup aborted ({error}).":            "",
+
+    "Ranks: Could not save the group IDs in manage.json: {error}":
+                                                        "",
+
+    "Ranks: {done} of {count} groups set up in TeamSpeak.":
+                                                        "",
+
+    "Room “{title}” was empty and has been deleted.":   "",
+    "Could not delete the empty room /{cid}: {error}":  "",
+
+    "Own rooms: The button channel does not exist. On the website, press Save under Bot → Features → Own rooms and the bot creates it.":
+                                                        "",
+
+    "{name}'s room":                                    "",
+
+    "Own rooms: The rank “{from_rank}” no longer exists. Pick another one on the website under Bot → Features → Own rooms.":
+                                                        "",
+
+    " or in the group {groups}":                        "",
+    "Own channels are not enabled right now.":          "",
+    "Own channels are only for the group {groups}.":    "",
+
+    "Your own channel starts at rank {name}{alternative}. You still need {remaining} online, then you're in. See you soon! 🙂":
+                                                        "",
+
+    "You already have your own room, I moved you into it.":
+                                                        "",
+
+    "got no channel ID back":                           "",
+
+    "Own rooms: Could not create a room for {name}: {error}":
+                                                        "",
+
+    "I could not create a room for you just now. Please try again later.":
+                                                        "",
+
+    "Own rooms: Could not make {name} the {owner_group}: {error}":
+                                                        "",
+
+    "Room “{title}” created for {name}.":               "",
+    "Channel group “{name}” created.":                  "",
+
+    "Own rooms: Setting up the group “{owner_group}” failed: {error}":
+                                                        "",
+
+    "Own rooms: Group setup aborted ({error}).":        "",
+    "TS server not connected":                          "",
+    "TS server not reachable ({error})":                "",
+
+    "Permissions for “{title}” transferred: {done} of 1 change.":
+                                                        "",
+
+    "Permissions for “{title}” transferred: {done} of {count} changes.":
+                                                        "",
+
+    " Failed: ":                                        "",
+    "The TS server did not remove the password":        "",
+    "The TS server did not set the password":           "",
+
+    "The TS server did not accept the max. number of people (now: {slots})":
+                                                        "",
+
+    "unlimited":                                        "",
+    "New channel “{name}” set up from the template.":   "",
+
+    "New channel “{name}”: Applying the template failed: {error}":
+                                                        "",
+
+    "New channel “{name}”: TS server not reachable ({error}).":
+                                                        "",
+
+    "Channel /{cid}: {command} {permsid} failed: {error}":
+                                                        "",
+
+    "Setting up channel /{cid}: TS server not reachable ({error}).":
+                                                        "",
+
+    "Can't find the address {host} ({error}).":         "",
+
+    "{host} is not in the own network any more: the API key only goes there encrypted (https).":
+                                                        "",
+
+    "{message} (error {code})":                         "",
+
+    "Fingerprint does not match, the server shows {seen}":
+                                                        "",
+
+    "answer of the TS server is bigger than {mb} MB":   "",
+    "unknown answer of the TS server":                  "",
+
+    "The TS server reports too many requests. From now on the bot sends commands at most every {gap} seconds.":
+                                                        "",
+
+    "The TS server answers but refuses: {error}. Is the API key right?":
+                                                        "",
+
+    "The certificate fingerprint is missing (Admin → Connection).":
+                                                        "",
+
+    "The TS server's certificate has a different fingerprint ({seen}) than the saved one. The API key was not sent. If the TS server got a new certificate, enter the new fingerprint from its console under Admin → Connection.":
+                                                        "",
+
+    "The TS server does not speak https on this port. Turn on the Web Query with https on the TS server (TSSERVER_QUERY_HTTPS_ENABLED, with a certificate) and restart it.":
+                                                        "",
+
+    "Connection closed right away. Does the Web Query there already run with https? Then choose “encrypted” under Admin → Connection. Otherwise the TS server is probably blocking the bot for too many requests, restarting the TS server lifts the block.":
+                                                        "",
+
+    "no answer (timeout). A firewall is blocking or the address is wrong.":
+                                                        "",
+
+    "Connection refused. Nothing runs on this port at that address: Is the Web Query on (TS console: \"Web Query an auf Port ...\") and is the address right?":
+                                                        "",
+
+    "Connection closed right away. The TS server is probably still blocking the bot for too many requests. Restarting the TS server lifts the block.":
+                                                        "",
+
+    "Error: {error}":                                   "",
+    "Address and API key":                              "",
+
+    "Not set up yet: {missing} is missing (dashboard: Admin → Connection).":
+                                                        "",
+
+    "TS server at {host}:{port} not reachable: {reason}":
+                                                        "",
+
+    "The TS server reports too many requests, {command} will be repeated in 20 seconds.":
+                                                        "",
+
+    "Trap: group “{name}” created (ID {sgid}).":        "",
+    "Sorting into the group list":                      "",
+
+    "Trap: Bait group “{name}” is armed. Anyone can assign it, whoever assigns it gets kicked.":
+                                                        "",
+
+    "Trap: Something went wrong during setup: {error}":
+                                                        "",
+
+    "Trap: Setup failed ({error}).":                    "",
+    "Trap: Setup aborted ({error}).":                   "",
+
+    "Trap: Could not save the group ID in manage.json: {error}":
+                                                        "",
+
+    "Trap: Sorting failed: {error}":                    "",
+    "Trap: TS server not reachable ({error}).":         "",
+    "Delete group":                                     "",
+    "Trap: Bait group deleted.":                        "",
+    "Trap: Could not delete the bait group: {error}":   "",
+
+    "Trap: The bait group is missing in TeamSpeak, the bot creates it again.":
+                                                        "",
+
+    "Trap: The TS server refuses ({error}).":           "",
+
+    "Trap: protected the new group {sgid} (needed power to assign it is now {n}).":
+                                                        "",
+
+    "Trap: could not protect group {sgid} ({error}).":  "",
+
+    "Trap: {name} (a bot) had “{group}”, the group is gone again.":
+                                                        "",
+
+    "Nice try":                                         "",
+
+    "{name} had “{group}”. The TS server log does not reveal who assigned it, so it was only removed.":
+                                                        "",
+
+    "{name} got “{group}” (from database ID {giver}, no longer online). Removed.":
+                                                        "",
+
+    "{who} (admin) gave themselves “{group}”, removed again.":
+                                                        "",
+
+    "{who} (admin) gave {name} “{group}”. Admins are not kicked, only removed.":
+                                                        "",
+
+    "{who} gave themselves “{group}” and gets kicked from the server.":
+                                                        "",
+
+    "{who} gave {name} “{group}” and gets kicked from the server. {name} only lost it again.":
+                                                        "",
+
+    "Trap: {text}":                                     "",
+
+    "Trap: done in {seconds} s (gap between commands {gap} s).":
+                                                        "",
+
+    "Trap: The TS server refuses {command} ({error}).":
+                                                        "",
+
+    "You were idle for a while and are now in the AFK channel. As soon as you talk or write again, the bot brings you back.":
+                                                        "",
+
+    "Hi {name}, welcome to our TeamSpeak! 👋":           "",
+
+    "🎉 {name} is now {rank}! Already {hours} hours on our TeamSpeak.":
+                                                        "",
+
+    "Master":                                           "",
+    "Newcomer":                                         "",
+    "Regular":                                          "",
+    "Eternal":                                          "",
+    "Grandmaster":                                      "",
+    "Legend":                                           "",
+    "Myth":                                             "",
+    "➕ Own channel":                                    "",
+
+    "🔴 {name} is live on Twitch now: {title} ({game}) – {link}":
+                                                        "",
+
+    "Handing out admin? Nice try 😄":                    "",
+    "Someone tried to make you admin 😄":                "",
+
+    "New version {version}: settings and online times backed up first (folder backups).":
+                                                        "",
+
+    "Backup before the update failed: {error}":         "",
+    "Renamed {old} to {new}.":                          "",
+    "Could not rename {old} to {new}: {error}":         "",
+
+    "manage.json: switched {n} old names to the new English ones.":
+                                                        "",
+
+    "manage.json can't be read ({error}). The bot does not start, so nothing gets overwritten.":
+                                                        "",
+
+    "Newest backup: {path} — copy it over manage.json if nothing newer is needed, then start again.":
+                                                        "",
+
+    "Repair manage.json (e.g. in an editor) or delete it to set the bot up again.":
+                                                        "",
+
+    "Twitch: TeamSpeak 6 does not show the server chat, announcements now go to the fixed channel.":
+                                                        "",
+
+    "Twitch: TeamSpeak 6 does not show the server chat, announcements now go to the channel with the most people.":
+                                                        "",
+
+    "Game servers: Settings switched to multiple panels (manage.json → panels).":
+                                                        "",
+
+    "data.json can't be read ({error}). The bot starts with empty online times, the old file is kept as data.json.broken.":
+                                                        "",
+
+    "data.json: switched {n} old names to the new English ones, online times kept.":
+                                                        "",
+
+    "Time zone {name}, it is {time} now.":              ""
+  },
+
+  "Browser messages": {
+    "Enshrouded, Valheim, Palworld, ARK and others":    "",
+    "Player count via the Steam query":                 "",
+    "Java Edition":                                     "",
+    "Player count via the Minecraft status":            "",
+
+    "The panel or your script says whether it is running":
+                                                        "",
+
+    "Without player count":                             "",
+    "Kinetic Panel":                                    "",
+
+    "Rented server at Kinetic. Start, restart and stop via the Kinetic API":
+                                                        "",
+
+    "Own panel":                                        "",
+
+    "Pterodactyl or Pelican, for example at home. The same API as Kinetic":
+                                                        "",
+
+    "The bot calls an address when someone starts or stops. For Docker, AMP, Crafty or Home Assistant":
+                                                        "",
+
+    "No starting and stopping. The bot only shows whether it is running and how many play":
+                                                        "",
+
+    "The bot renames it every minute, e.g. “Enshrouded: 3/16”":
+                                                        "",
+
+    "Whoever enters restarts the server":               "",
+    "Whoever enters starts the server":                 "",
+
+    "Whoever enters stops it, but only when nobody is playing":
+                                                        "",
+
+    "Check":                                            "",
+    "No answer from the bot. Please reload the page.":  "",
+
+    "This decides how the bot queries the player count":
+                                                        "",
+
+    "Which game runs on it?":                           "",
+    "e.g. Valheim":                                     "",
+
+    "That's its name in TeamSpeak and here · {n} of 24 characters":
+                                                        "",
+
+    "Who starts and stops the server?":                 "",
+
+    "With control the bot also creates start and stop channels in TeamSpeak":
+                                                        "",
+
+    "Connected":                                        "",
+    "not connected yet":                                "",
+
+    "With “Other game” there would be nothing to query then":
+                                                        "",
+
+    "Self-hosted? With Pterodactyl or Pelican pick “Own panel”. Without a panel use “Own script” or “Status only”.":
+                                                        "",
+
+    "In the panel under Account, API Credentials":      "",
+
+    "You create the key on kineticpanel.net under Account Settings, API credentials.":
+                                                        "",
+
+    "The bot has to reach the panel. If it isn't on your network, the panel needs an https address from outside with a valid certificate, e.g. via a Cloudflare tunnel.":
+                                                        "",
+
+    "The page never shows the key again.":              "",
+    "Connect new panel …":                              "",
+    "Connected panels are under Admin → Connection":    "",
+    "Loading the servers from the panel …":             "",
+    "There is no server in this account.":              "",
+    "Already added here":                               "",
+    "No address in the panel":                          "",
+    "Which server from your Kinetic account?":          "",
+    "Which server from “{name}”?":                      "",
+
+    "The list comes straight from the panel. You don't have to type the server ID":
+                                                        "",
+
+    "Enter server ID by hand":                          "",
+    "Where does the bot send the commands?":            "",
+
+    "When starting, restarting and stopping, the bot sends a request to this address. Your script decides what happens then":
+                                                        "",
+
+    "Saved. Leave empty to keep it":                    "",
+    "You make it up":                                   "",
+
+    "Your script checks it. The page never shows it again":
+                                                        "",
+
+    "Answer":                                           "",
+    "on status: {\"running\": true}":                   "",
+    "start, restart, stop or status":                   "",
+    "Send “status” request":                            "",
+    "Where does the bot query the player count?":       "",
+    "optional":                                         "",
+
+    "For Minecraft the same port as for playing, usually 25565":
+                                                        "",
+
+    "For Steam games usually the game port plus 1. In the panel under Network":
+                                                        "",
+
+    "· suggested by the panel":                         "",
+
+    "If the server runs at your home and the bot somewhere else, the query port has to be reachable from outside (UDP for Steam games). On the same network the internal address is enough.":
+                                                        "",
+
+    "Connect Kinetic":                                  "",
+    "New server":                                       "",
+    "Preview in TeamSpeak":                             "",
+    "This is how it will look in TeamSpeak":            "",
+    "Everyone on the server":                           "",
+    "Nobody, only via the website":                     "",
+
+    "No group yet. Then only those with the right on the website start it":
+                                                        "",
+
+    "Everyone who enters the start channel starts the server":
+                                                        "",
+
+    "Only these groups start it via the start channel. On the website the account permissions apply":
+                                                        "",
+
+    "Add group":                                        "",
+    "Group":                                            "",
+    "Only exists with control":                         "",
+    "Under the spacer “{name}” (top level)":            "",
+    "Located under":                                    "",
+
+    "New channels are created there, the bot moves existing ones there":
+                                                        "",
+
+    "Start via TeamSpeak":                              "",
+    "Who may start via TeamSpeak":                      "",
+    "Minutes until the next start":                     "",
+    "Pause after a start":                              "",
+    "No starting and stopping":                         "",
+
+    "Address not checked yet. After creating, the bot asks every minute":
+                                                        "",
+
+    "Server answers at {address}":                      "",
+    "Script not tested yet":                            "",
+    "Your script answers":                              "",
+    "top level":                                        "",
+    "All correct?":                                     "",
+    "No address":                                       "",
+    "Player count":                                     "",
+    "Status then only comes from the panel":            "",
+    "No new ones":                                      "",
+    "{n} new under “{where}”":                          "",
+    "Start via TS":                                     "",
+    "Then a {n} minute pause":                          "",
+    "Please choose a game":                             "",
+    "Please enter a name":                              "",
+    "A game server “{name}” already exists":            "",
+    "Please choose who controls the server":            "",
+    "Connect the panel first":                          "",
+    "Please choose a server from the list":             "",
+    "The script address has to start with https://":    "",
+    "Please enter the key for the script":              "",
+
+    "Without a panel the bot needs the address, otherwise it sees nothing":
+                                                        "",
+
+    "Please write the address as IP:port, e.g. 203.0.113.10:15637":
+                                                        "",
+
+    "New game server":                                  "",
+    "Back to {step}":                                   "",
+    "Save changes":                                     "",
+    "without restriction":                              "",
+    "All groups are already picked":                    "",
+    "No group matching “{name}”":                       "",
+    "Search group":                                     "",
+    "Delete {name}?":                                   "",
+
+    "The bot stops querying it. Nothing changes on the game server itself.":
+                                                        "",
+
+    "Also delete its channels in TeamSpeak":            "",
+
+    "Please write it as IP:port, e.g. 203.0.113.10:15637":
+                                                        "",
+
+    "Not saved.":                                       "",
+    "Discard":                                          "",
+    "1 change not saved":                               "",
+    "{n} changes not saved":                            "",
+    "(no name)":                                        "",
+
+    "{people} with this rank. If the hours change, the bot recalculates everyone.":
+                                                        "",
+
+    ", everyone may talk.":                             "",
+    ", nobody may talk.":                               "",
+    "Everyone may upload files.":                       "",
+    "Uploading files: {up}":                            "",
+    "Drag a group here":                                "",
+    "New level here":                                   "",
+    "One level up":                                     "",
+    "One level down":                                   "",
+    "Own level above":                                  "",
+    "Own level below":                                  ""
+  }
+}

@@ -39,6 +39,20 @@ class LanguageFiles(unittest.TestCase):
             self.assertEqual(read(folder, "de.json"), committed, "run python tools/languages.py")
         self.assertEqual((missing, broken), ([], []))
 
+    def test_template_is_up_to_date_and_empty(self):
+        path = os.path.join(ROOT, "languages", "template.json")
+        with open(path, encoding="utf-8") as f:
+            committed = f.read()
+        with tempfile.TemporaryDirectory() as folder:
+            languages.template(folder)
+            self.assertEqual(read(folder, "template.json"), committed, "run python tools/languages.py")
+        data = json.loads(committed)
+        self.assertIn("Rename this file", data["_how_to"][0])
+        self.assertEqual(i18n.read_file(path), {})  # every quote empty, the name too
+        texts = [t for name, group in data.items() if not name.startswith("_") for t in group]
+        self.assertEqual(len(texts), sum(len(t) for _n, t in languages.grouped()))
+        self.assertNotIn("template", i18n.files())
+
     def test_layout_guide_groups_and_one_column(self):
         with open(GERMAN, encoding="utf-8") as f:
             source = f.read()

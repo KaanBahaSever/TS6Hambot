@@ -5,6 +5,8 @@ order), in each group in the order of the code, and the translations stand in on
 
     python tools/languages.py          sync all language files, count missing translations, list broken ones
     python tools/languages.py fr       create or sync languages/fr.json (template to translate)
+
+Both also write languages/template.json: all texts with empty quotes, for people who translate without Python.
 """
 
 import ast
@@ -23,7 +25,21 @@ from hambot.i18n import CODE, fits, read_file  # noqa: E402
 COLUMN = 56  # every translation starts here; a longer English text gets a line of its own
 
 
+TEMPLATE = "template"  # languages/template.json: all texts empty, to download from GitHub without Python
+
+
 def how_to(code):
+    if code == TEMPLATE:
+        return [
+            "Rename this file to the code of your language, e.g. fr.json for French or pt-br.json for Portuguese "
+            "(Brazil).",
+            "Write the name of your language in _name, e.g. Français.",
+            "Write your translation between the empty quotes on the right, the English on the left stays as it is.",
+            "Keep {placeholders} like {name} and HTML like <b>…</b>, they may move within the sentence.",
+            "Empty quotes show the English text, so you can translate bit by bit.",
+            "Use a plain text editor (Notepad, Notepad++, VS Code), not Word. Send the file as a GitHub issue or pull "
+            "request.",
+        ]
     return [
         "Write your translation on the right, the English on the left stays as it is.",
         "Keep {placeholders} like {name} and HTML like <b>…</b>, they may move within the sentence.",
@@ -184,6 +200,12 @@ def sync(code, folder=FOLDER, quiet=False):
     return [t for _n, t in missing], [t for _n, t in broken]
 
 
+def template(folder=FOLDER):
+    """Writes languages/template.json: every text with empty quotes (the bot doesn't load it, it has no language code)."""
+    os.makedirs(folder, exist_ok=True)
+    write(os.path.join(folder, f"{TEMPLATE}.json"), TEMPLATE, "", grouped(), {})
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         code = sys.argv[1].lower()
@@ -195,3 +217,4 @@ if __name__ == "__main__":
             code = os.path.basename(file)[:-5].lower()
             if CODE.fullmatch(code) and code != "en":
                 sync(code)
+    template()
