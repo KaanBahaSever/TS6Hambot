@@ -30,7 +30,8 @@ Admin bot with a web dashboard for your **TeamSpeak 6** server.
 - **Dashboard** for you and your friends: who is online, statistics, activity log
 - **AFK mover**, **welcome message**, **own rooms** per person, template for new channels
 - **Ranks** by online time, with badges, set up by a wizard
-- **Permissions like on Discord**: what each group may do, group order, channel permissions in plain words
+- **Permissions in plain words**: what each group may do, group order, and who may join, talk or upload in a channel,
+  without permission values or power numbers
 - **Game servers**: status channel, start, restart and stop from TeamSpeak or the dashboard
   ([Pterodactyl](https://pterodactyl.io), [Pelican](https://pelican.dev), [Kinetic](https://kineticpanel.net) or your own script)
 - **Music bot rules** and **Twitch live announcements**

@@ -30,7 +30,8 @@ Verwaltungs-Bot mit Dashboard im Browser für deinen **TeamSpeak-6-Server**.
 - **Dashboard** für dich und deine Freunde: wer online ist, Statistik, Aktivität
 - **AFK-Mover**, **Begrüßung**, **eigene Räume** pro Person, Vorlage für neue Channels
 - **Ränge** nach Online-Zeit, mit Abzeichen, eingerichtet über einen Assistenten
-- **Rechte wie bei Discord**: was jede Gruppe darf, Rangfolge der Gruppen, Channel-Rechte in Klartext
+- **Rechte in Klartext**: was jede Gruppe darf, Rangfolge der Gruppen und wer einen Channel betreten, darin sprechen
+  oder Dateien hochladen darf, ohne Rechte-Werte oder Power-Zahlen
 - **Spieleserver**: Status-Channel, Starten, Neustarten und Stoppen per TeamSpeak oder Dashboard
   ([Pterodactyl](https://pterodactyl.io), [Pelican](https://pelican.dev), [Kinetic](https://kineticpanel.net) oder eigenes Skript)
 - **Musikbot-Regeln** und **Twitch-Meldungen**
