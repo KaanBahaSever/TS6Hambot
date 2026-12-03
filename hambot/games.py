@@ -1,13 +1,15 @@
 """Status of the game servers (Steam/A2S and Minecraft) and starting via a panel or an own script."""
 
+import ipaddress
 import json
 import re
 import socket
 import time
+import urllib.parse
 import urllib.request
 
 from .query import internal_net, scan_tcp
-from .i18n import tr_bot
+from .i18n import mark, tr_bot
 
 
 def varint(n):
@@ -178,10 +180,54 @@ class _WithoutRedirect(urllib.request.HTTPRedirectHandler):
 OPENER = urllib.request.build_opener(_WithoutRedirect)
 
 
+def _protected(text):
+    """True for an address the key must never go to: this machine, link-local / cloud metadata, 0.x, multicast."""
+    try:
+        ip = ipaddress.ip_address(str(text).split("%")[0])
+    except ValueError:
+        return True
+    inner = [ip]
+    if ip.version == 6:   # IPv4 hidden in IPv6 (::ffff:127.0.0.1, 2002:7f00:1::) counts like the IPv4 address
+        inner += [x for x in (ip.ipv4_mapped, ip.sixtofour) if x is not None]
+    return any(x.is_loopback or x.is_link_local or x.is_unspecified or x.is_multicast
+               or (x.version == 4 and x.packed[0] == 0) for x in inner)
+
+
+def url_problem(url):
+    """
+    Why the bot must not send a key to this address, or "" if it may (review S9, SSRF). Only https with a host name,
+    no user:password@, and no address that leads back to this machine or to cloud metadata: loopback (127.x, ::1),
+    link-local (169.254.x, fe80::), 0.x and multicast. Private LAN addresses stay allowed, panels often run there.
+    A name that can't be resolved is no problem here: then no connection comes about at all. The text is only marked,
+    show it with tr() or tr_bot().
+    """
+    try:
+        parts = urllib.parse.urlsplit(str(url or "").strip())
+        port = parts.port
+    except ValueError:
+        return mark("The address is not valid.")
+    if parts.scheme.lower() != "https":
+        return mark("https addresses only")
+    if "@" in parts.netloc:
+        return mark("The address must not contain a user name or password (user:password@).")
+    if not parts.hostname:
+        return mark("The address is not valid.")
+    try:
+        found = socket.getaddrinfo(parts.hostname, port or 443, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        return ""
+    if any(_protected(sockaddr[0]) for *_, sockaddr in found):
+        return mark("The address leads to this machine or to a protected network (e.g. 127.0.0.1 or 169.254.x.x). "
+                    "Please use the normal address of the panel or script.")
+    return ""
+
+
 def send_request(url, key, method="GET", data=None, size=1_000_000):
     """Send JSON to an https address (key as bearer token) and return the answer as JSON."""
-    if not str(url).lower().startswith("https://"):
-        raise ValueError(tr_bot("https addresses only"))
+    # Checked here as well, not only in the form: a hand-edited manage.json must not get around it.
+    problem = url_problem(url)
+    if problem:
+        raise ValueError(tr_bot(problem))
     req = urllib.request.Request(
         url, method=method, data=json.dumps(data).encode() if data is not None else None,
         headers={"Authorization": f"Bearer {key}", "Accept": "application/json",
@@ -211,9 +257,17 @@ class Panel:
     def request(self, method, path, data=None):
         return send_request(self.api_url + path, self.api_key, method, data)
 
+    @staticmethod
+    def server_part(server_id):
+        """The server ID goes into the path: letters, digits, _ and - only (also against hand-edited manage.json)."""
+        sid = str(server_id or "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", sid):
+            raise ValueError(tr_bot("invalid server ID"))
+        return sid
+
     def condition(self, server_id):
         """running, starting, stopping or offline"""
-        data = self.request("GET", f"/api/client/servers/{server_id}/resources")
+        data = self.request("GET", f"/api/client/servers/{self.server_part(server_id)}/resources")
         # Normally the state is in {"attributes": {"current_state": ...}}; to be safe also flat.
         for part in (data.get("attributes") or {}, data.get("data") or {}, data):
             if isinstance(part, dict):
@@ -223,7 +277,7 @@ class Panel:
         raise ValueError(tr_bot("unknown answer from the panel: {data}", data=str(data)[:200]))
 
     def power(self, server_id, signal_name):
-        self.request("POST", f"/api/client/servers/{server_id}/power", {"signal": signal_name})
+        self.request("POST", f"/api/client/servers/{self.server_part(server_id)}/power", {"signal": signal_name})
 
     def server_list(self):
         """

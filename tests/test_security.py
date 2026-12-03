@@ -166,6 +166,60 @@ class TsKeyStaysWithItsServer(unittest.TestCase):
         self.assertEqual(probes, [("10.0.0.5", "OLDKEY")])
 
 
+class KeyOnlyToSafeAddresses(unittest.TestCase):
+    """Review S9: API keys never go to this machine, cloud metadata or addresses with user:password@."""
+
+    def test_protected_addresses_are_refused(self):
+        for url in ("https://127.0.0.1/api", "https://127.8.9.1:8443", "https://localhost/api", "https://[::1]/",
+                    "https://169.254.169.254/latest/meta-data", "https://[fe80::1]/", "https://0.0.0.0/",
+                    "https://0.1.2.3/", "https://224.0.0.1/", "https://[::ffff:127.0.0.1]/",
+                    "https://[2002:7f00:1::]/"):
+            self.assertTrue(games.url_problem(url), msg=url)
+
+    def test_wrong_form_is_refused(self):
+        for url in ("http://panel.example.org", "https://user:pass@panel.example.org", "https://@10.0.0.5",
+                    "https://", "https://panel.example.org:99999", "ftp://panel.example.org", ""):
+            self.assertTrue(games.url_problem(url), msg=url)
+
+    def test_lan_and_public_addresses_stay_allowed(self):
+        for url in ("https://192.168.1.20/api", "https://10.0.0.5:8443", "https://172.18.0.3",
+                    "https://100.64.1.2", "https://[fd00::1]/", "https://203.0.113.7/"):
+            self.assertEqual(games.url_problem(url), "", msg=url)
+
+    def test_name_that_resolves_to_loopback_is_refused(self):
+        answer = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))]
+        with mock.patch.object(games.socket, "getaddrinfo", return_value=answer):
+            self.assertTrue(games.url_problem("https://panel.example.org"))
+
+    def test_name_without_dns_answer_is_left_to_the_connection(self):
+        with mock.patch.object(games.socket, "getaddrinfo", side_effect=socket.gaierror("no such name")):
+            self.assertEqual(games.url_problem("https://panel.example.org"), "")
+
+    def test_send_request_never_opens_a_protected_address(self):
+        with mock.patch.object(games.OPENER, "open") as opened:
+            with self.assertRaises(ValueError):
+                games.send_request("https://169.254.169.254/latest", "ptlc_SECRET")
+            opened.assert_not_called()
+
+    def test_panel_refuses_a_strange_server_id(self):
+        panel = games.Panel("https://panel.example.org", "ptlc_SECRET")
+        with mock.patch.object(games, "send_request") as sent:
+            for sid in ("../../admin", "a/b", "x?y=1", "", "a" * 41):
+                with self.assertRaises(ValueError, msg=sid):
+                    panel.condition(sid)
+                with self.assertRaises(ValueError, msg=sid):
+                    panel.power(sid, "start")
+            sent.assert_not_called()
+
+    def test_panel_form_refuses_loopback_before_sending_the_key(self):
+        with mock.patch.object(games, "send_request") as sent:
+            p, error = game_servers.GamesPages.check_panel(
+                mock.Mock(bot=mock.Mock(s={"panels": []})), "Local", "https://127.0.0.1", "ptlc_12345678")
+        self.assertIsNone(p)
+        self.assertTrue(error)
+        sent.assert_not_called()
+
+
 class MinecraftAnswers(unittest.TestCase):
     def serve(self, answer):
         """Local TCP server that sends `answer` to the first connection."""
