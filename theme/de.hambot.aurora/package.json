@@ -1,7 +1,7 @@
 {
   "name": "Hambot Aurora",
   "description": "Dark theme matching the Hambot dashboard: quiet obsidian surfaces, a fine dot grid and a soft aurora on the main content area, and accent buttons, in six colours.",
-  "version": "1.8.3",
+  "version": "1.8.4",
   "identifier": "de.hambot.aurora",
   "engines": {
     "teamspeak": 1

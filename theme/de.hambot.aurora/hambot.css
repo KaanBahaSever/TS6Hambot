@@ -203,15 +203,45 @@ body:not(:has(.tsv-activity-detail)) #main-content-slot .tsv-footer::before {
   border-radius: 50% !important;
 }
 
-/* ---------- Chat over the tree (small window) ---------- */
+/* ---------- Chat in a small window ---------- */
 
-/* The layer that slides over the tree: same surface as the chat, hairline on the
-   left and a soft neutral shadow, since it really floats above the tree.
+/* Left edge of the chat when it takes the tree's place: an accent line over the
+   full height, strongest in the bottom left where the aurora sits, so you see
+   where the chat begins */
+:root {
+  --hb-chat-edge: linear-gradient(to top, rgba(var(--hb-accent-rgb), 0.55) 0, rgba(var(--hb-accent-rgb), 0.28) 45%, rgba(var(--hb-accent-rgb), 0.12) 100%);
+}
+
+/* A narrow window shows the chat instead of the tree (with a back arrow): it is
+   the largest surface then, so it looks like the chat in a wide window */
+.tsv-activity-detail.tsv-activity-primary .tsv-body-background:not(.tsv-body-background .tsv-body-background) {
+  background: var(--hb-aurora), var(--hb-calm), var(--hb-dots), var(--hb-bg) !important;
+  --body-bg: var(--hb-bg);
+  --body-bg-contrast: var(--hb-card);
+}
+
+.tsv-activity-detail.tsv-activity-primary::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 auto 0 0 !important;
+  width: 1px !important;
+  background: var(--hb-chat-edge) !important;
+  z-index: 5 !important;
+  pointer-events: none !important;
+}
+
+/* The side bar's own hairline would stand right next to it: leave it out then */
+body:has(.tsv-activity-detail.tsv-activity-primary) .tsv-sidebar .tsv-body-background {
+  background: var(--hb-side) !important;
+}
+
+/* The layer that slides over the tree: same surface as the chat, the accent edge
+   on the left and a soft neutral shadow, since it really floats above the tree.
    No slide animation: TeamSpeak shows the chat inside only once the layer has
    arrived, so a slide only made opening feel slower. */
 .ts-activity-slideover-container {
-  background: var(--hb-aurora), var(--hb-calm), var(--hb-dots), var(--hb-bg) !important;
-  box-shadow: -16px 0 40px rgba(0, 0, 0, 0.55), inset 1px 0 0 var(--hb-line2) !important;
+  background: var(--hb-chat-edge) 0 0 / 1px 100% no-repeat, var(--hb-aurora), var(--hb-calm), var(--hb-dots), var(--hb-bg) !important;
+  box-shadow: -16px 0 40px rgba(0, 0, 0, 0.55) !important;
 }
 
 .tsv-activity-slideover .tsv-body-background:not(.tsv-body-background .tsv-body-background) {
