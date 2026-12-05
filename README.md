@@ -2,7 +2,7 @@
 
 Admin bot with a web dashboard for your **TeamSpeak 6** server.
 
-[![Version 1.1.2 beta](docs/badges/version.svg)](https://github.com/NennMichSchinken/TS6Hambot/releases)
+[![Version 1.2.0 beta](docs/badges/version.svg)](https://github.com/NennMichSchinken/TS6Hambot/releases)
 [![License OSL-3.0](docs/badges/license.svg)](LICENSE)
 [![Python 3.10+](docs/badges/python.svg)](https://www.python.org/downloads/)
 [![No dependencies](docs/badges/dependencies.svg)](https://docs.python.org/3/library/)

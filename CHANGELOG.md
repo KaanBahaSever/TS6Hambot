@@ -3,6 +3,24 @@
 What changed in each version, newest first. The dashboard shows these entries too: click the version number at the
 bottom of the menu.
 
+## 1.2.0 (Beta) · 2026-12-05
+
+### New
+- Theme for the TeamSpeak 6 client: [Hambot Aurora](https://github.com/NennMichSchinken/TS6Hambot/tree/main/theme) brings the dashboard's look to
+  TeamSpeak, with dark surfaces, the dot grid and a soft aurora in six accent colours. Download
+  `hambot-aurora-theme.zip` from the [release on GitHub](https://github.com/NennMichSchinken/TS6Hambot/releases/latest).
+- Translate without Python: `languages/template.json` holds every text with empty quotes and a short guide. Download
+  it, rename it to your language (e.g. `fr.json`), fill it in with a plain text editor and send it as an issue or pull
+  request.
+
+### Improved
+- Language files are grouped by page in menu order (menu, channels, groups, game servers, …), with a short guide at
+  the top and every translation in the same column, so it is easy to see what is still missing.
+- `python tools/languages.py <code>` counts the missing texts per page and points to the line of a missing comma or
+  quote instead of overwriting a broken file.
+- A translation whose `{placeholders}` or HTML tags don't match the English text shows in English instead of breaking
+  the page. A broken language file is skipped and the console names the line and column.
+
 ## 1.1.2 (Beta) · 2026-12-03
 
 ### New
