@@ -1,0 +1,466 @@
+/* Hambot Aurora - TeamSpeak 6 theme
+
+   Direction
+   - Product:   a gaming community's TeamSpeak with Hambot, a place to game and hang out
+   - Character: awake at night, sociable, tidy
+   - World:     a gaming evening in a dark room, screen light, headset on
+   - Moment:    the channel tree with the people who are talking right now
+   - Signature: the dot grid and quiet aurora from the Hambot dashboard, behind the chat
+
+   Rules that follow from it
+   - Side bar and channel tree stay plain; channel rows are a clear step lighter.
+   - The accent marks filled buttons, selection, focus, the talking ring and mentions.
+   - No pills for spacers, no glow, no pulsing.
+
+   The variant files (Mint.css, Pink.css, ...) import this file and only set the accent. */
+
+:root,
+::after,
+::before {
+  /* Accent (overridden by the variant files) */
+  --hb-accent: #6ff0c3;
+  --hb-accent-dark: #2bb88d;
+  --hb-accent-rgb: 111, 240, 195;
+  --hb-on-accent: #04211a;
+
+  /* Neutral ramp from the dashboard */
+  --hb-bg: #0a0a0c;
+  --hb-side: #0d0d0f;
+  --hb-chat: #121215;
+  --hb-card: #141416;
+  --hb-inset: #1b1b1e;
+  --hb-hover: #232327;
+  --hb-hover2: #2e2e33;
+  --hb-line: rgba(255, 255, 255, 0.08);
+  --hb-line2: rgba(255, 255, 255, 0.12);
+  --hb-text: #ededed;
+  --hb-muted: #a1a1a6;
+  --hb-dim: #85858b;
+  --hb-bad: #ec5d62;
+
+  /* Filled buttons: accent surface with dark text and icons, like on the dashboard */
+  --hb-button: var(--hb-accent);
+  --hb-on-button: var(--hb-on-accent);
+
+  /* Signature: dot grid and aurora from the dashboard, behind the chat */
+  --hb-dots: radial-gradient(rgba(168, 168, 176, 0.22) 1px, transparent 1.5px) 0 0 / 24px 24px;
+  /* Lays the panel colour over the middle, so the dots fade in towards the edges */
+  --hb-calm: radial-gradient(ellipse 75% 70% at 55% 48%, rgba(10, 10, 12, 0.88) 30%, transparent 100%);
+  /* Aurora: a soft glow in the top right, and from the bottom left a soft glow whose
+     top edge sinks in a flat curve to the right while it fades out slowly across the
+     whole width. The band is an SVG per colour, generated into the variant files by
+     build_aurora.py as --hb-aurora-band. Both edges get a thin accent rim (bottom left: along the bottom and up the left edge) that fades
+     away from the strong end. One hue only. */
+  --hb-aurora-band: none;
+  --hb-aurora:
+    linear-gradient(to right, transparent 45%, rgba(var(--hb-accent-rgb), 0.45) 90%, rgba(var(--hb-accent-rgb), 0.25) 100%) 0 0 / 100% 1px no-repeat,
+    linear-gradient(to right, rgba(var(--hb-accent-rgb), 0.25) 0, rgba(var(--hb-accent-rgb), 0.45) 10%, rgba(var(--hb-accent-rgb), 0.12) 50%, transparent 80%) 0 100% / 100% 1px no-repeat,
+    linear-gradient(to top, rgba(var(--hb-accent-rgb), 0.45) 0, rgba(var(--hb-accent-rgb), 0.2) 18%, transparent 45%) 0 0 / 1px 100% no-repeat,
+    radial-gradient(ellipse 60% 30% at 84% -4%, rgba(var(--hb-accent-rgb), 0.15), transparent 72%),
+    var(--hb-aurora-band) 0 100% / 100% 55% no-repeat,
+    radial-gradient(ellipse 45% 30% at 4% 106%, rgba(var(--hb-accent-rgb), 0.06), transparent 70%);
+}
+
+/* TeamSpeak's own variables */
+:root,
+::after,
+::before {
+  --default-tsv-tint: var(--hb-accent);
+  --tsv-tint: var(--hb-accent) !important;
+  --tsv-tint2: var(--hb-accent) !important;
+  --tsv-highlight-color: var(--hb-accent) !important;
+  --tsv-separation-border: none !important;
+
+  --tsv-font-color: var(--hb-text) !important;
+  --tsv-font-subtitle-color: var(--hb-muted) !important;
+  --ts-third-font-color: var(--hb-text) !important;
+
+  --tsv-bg: var(--hb-chat) !important;
+  --tsv-shaded-bg: var(--hb-side) !important;
+  --tsv-contrast-bg: var(--hb-bg) !important;
+  --tsv-contrast-strong-bg: var(--hb-bg) !important;
+  --strong-bg: var(--hb-card) !important;
+  --tsv-deviant-bg: var(--hb-inset) !important;
+  --tsv-preview-bg: var(--hb-inset) !important;
+
+  --tsv-button-bg: var(--hb-button) !important;
+  --tsv-button-hover-bg: var(--hb-button) !important;
+  --tsv-button-filled-bg: var(--hb-button) !important;
+  --tsv-button-filled-disabled-bg: var(--hb-hover) !important;
+  --hero-button-background: var(--hb-button) !important;
+  --tsv-control-handle-active-bg: var(--hb-accent) !important;
+  --tsv-slider-track-bg: var(--hb-inset) !important;
+  --ts-menu-action-color: var(--hb-text) !important;
+  --ts-select-arrow-color: var(--hb-muted) !important;
+  --ts-drag-border: var(--hb-accent) !important;
+  --highlight-outline-color: rgba(var(--hb-accent-rgb), 0.45) !important;
+  --card-outline: rgba(var(--hb-accent-rgb), 0.45) !important;
+
+  --ts-context-menu-background: var(--hb-card) !important;
+  --tsv-context-menu-border: var(--hb-line2) !important;
+  --tsv-context-menu-item-selection: var(--hb-hover) !important;
+
+  --tsv-header-bg: var(--hb-card) !important;
+  --ts-new-header-bg: var(--hb-side) !important;
+  --tsv-view-header-bg: var(--hb-card) !important;
+  --tsv-view-header-gradient-start: var(--hb-card) !important;
+  --tsv-server-header-gradient-start: var(--hb-card) !important;
+  --tsv-server-header-gradient-end: var(--hb-card) !important;
+  --tsv-highlight-header-bg: var(--hb-hover) !important;
+  --tsv-unrelated-activity-header-bg: none !important;
+  --tsv-side-bar-bg-gradient-bottom: var(--hb-side) !important;
+  --tsv-servertree-bg-gradient: transparent !important;
+
+  --card-background: var(--hb-card) !important;
+  --card-hover-background: var(--hb-hover) !important;
+  --presence-separator-presence: var(--hb-line2) !important;
+  --horizontal-separator-color: var(--hb-line) !important;
+  --ts-tree-badges-bg: var(--hb-hover) !important;
+
+  --tsv-chat-remote-bg: var(--hb-inset) !important;
+  --tsv-chat-self-bg: var(--hb-inset) !important;
+  --tsv-chat-deleted-bg: var(--hb-inset) !important;
+  --tsv-chat-deleted-font-color: var(--hb-bad) !important;
+  --tsv-chat-widget-bg: var(--hb-inset) !important;
+  --tsv-chat-link-color: var(--hb-text) !important;
+  --ts-chat-system-message-bg: var(--hb-card) !important;
+  --ts-chat-system-highlight-text-color: var(--hb-text) !important;
+
+  /* The moment: who is talking right now */
+  --tsv-client-silent--gradient-start: var(--hb-card) !important;
+  --tsv-client-silent--gradient-stop: var(--hb-bg) !important;
+  --tsv-client-talking--gradient-start: var(--hb-accent) !important;
+  --tsv-client-talking--gradient-stop: var(--hb-accent-dark) !important;
+
+  --tsv-scrollbar-bg: var(--hb-bg) !important;
+  --tsv-scrollbar-chunks--bg-1: rgba(255, 255, 255, 0.22) !important;
+  --tsv-scrollbar-chunks--bg-2: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* ---------- Surfaces ---------- */
+
+/* Main panel (channel tree): plain, one step lighter than the chat */
+.tsv-body-background {
+  background: var(--hb-chat) !important;
+  --body-bg: var(--hb-chat);
+  --body-bg-contrast: var(--hb-inset);
+}
+
+/* Secondary panel (chat): darkest surface, carries the dot grid and the aurora */
+.tsv-activity-secondary .tsv-body-background:not(.tsv-body-background .tsv-body-background) {
+  background: var(--hb-aurora), var(--hb-calm), var(--hb-dots), var(--hb-bg) !important;
+  --body-bg: var(--hb-bg);
+  --body-bg-contrast: var(--hb-card);
+}
+
+/* Small window: when there is no chat pane, the channel tree is the main surface,
+   so it carries the dot grid and the aurora instead. Rule: they always sit on the
+   largest content surface. */
+body:not(:has(.tsv-activity-detail)) #main-content-slot .tsv-body-background:not(.tsv-body-background .tsv-body-background) {
+  background: var(--hb-aurora), var(--hb-calm), var(--hb-dots), var(--hb-bg) !important;
+  --body-bg: var(--hb-bg);
+  --body-bg-contrast: var(--hb-card);
+}
+
+/* Channel rows on the dark dotted surface: the same small step as on the plain tree */
+body:not(:has(.tsv-activity-detail)) #main-content-slot .ts-server-tree-item-leaf:not(.spacer) .ts-server-tree-item-background-no-image {
+  background: #18181b !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+
+/* In the small window the tree's bottom edge sits on the footer ("Create channel"),
+   so the bottom accent rim is drawn on the footer's separator line instead: accent
+   in the left corner, fading into the neutral hairline to the right */
+body:not(:has(.tsv-activity-detail)) #main-content-slot .tsv-footer::before {
+  border-top: 1px solid transparent !important;
+  border-image: linear-gradient(to right, rgba(var(--hb-accent-rgb), 0.5) 0, rgba(var(--hb-accent-rgb), 0.3) 18%, var(--hb-line) 60%, var(--hb-line) 100%) 1 !important;
+}
+
+/* Side bar: navigation, plain, set apart from the tree by a neutral hairline
+   that fades out at the top and bottom */
+.tsv-sidebar .tsv-body-background {
+  background:
+    linear-gradient(to bottom, transparent 0, var(--hb-line) 120px, var(--hb-line) calc(100% - 120px), transparent 100%)
+      right top / 1px 100% no-repeat,
+    var(--hb-side) !important;
+  --body-bg: var(--hb-side);
+  --body-bg-contrast: var(--hb-card);
+}
+
+/* Active entry in the side bar: a slim accent bar at the edge instead of the triangle.
+   The accent means "you are here", nothing else in the side bar gets it. */
+.tsv-item-active-indicator {
+  border: none !important;
+  width: 3px !important;
+  height: 18px !important;
+  border-radius: 2px !important;
+  background: var(--hb-accent) !important;
+}
+
+.tsv-item-active-secondary .tsv-item-active-indicator {
+  width: 6px !important;
+  height: 6px !important;
+  border-radius: 50% !important;
+}
+
+/* ---------- Chat over the tree (small window) ---------- */
+
+/* The layer that slides over the tree: same surface as the chat, hairline on the
+   left and a soft neutral shadow, since it really floats above the tree.
+   No slide animation: TeamSpeak shows the chat inside only once the layer has
+   arrived, so a slide only made opening feel slower. */
+.ts-activity-slideover-container {
+  background: var(--hb-aurora), var(--hb-calm), var(--hb-dots), var(--hb-bg) !important;
+  box-shadow: -16px 0 40px rgba(0, 0, 0, 0.55), inset 1px 0 0 var(--hb-line2) !important;
+}
+
+.tsv-activity-slideover .tsv-body-background:not(.tsv-body-background .tsv-body-background) {
+  background: var(--hb-aurora), var(--hb-calm), var(--hb-dots), var(--hb-bg) !important;
+  --body-bg: var(--hb-bg);
+  --body-bg-contrast: var(--hb-card);
+}
+
+/* ---------- Channel tree ---------- */
+
+/* Channel rows: a clear step lighter than the tree, with a hairline */
+.ts-server-tree-item-background-no-image {
+  background: #202024 !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1) !important;
+}
+
+/* Spacers ("Voice", "Public", ...): a quiet label between two hairlines, no pill */
+.ts-server-tree-item-leaf.spacer .ts-server-tree-item-background-no-image {
+  background:
+    linear-gradient(90deg, transparent 0, var(--hb-line2) 10%, var(--hb-line2) 32%, transparent 32%,
+      transparent 68%, var(--hb-line2) 68%, var(--hb-line2) 90%, transparent 100%)
+    center / 100% 1px no-repeat !important;
+  box-shadow: none !important;
+}
+
+.ts-server-tree-item-leaf.spacer .tsv-item-highlight {
+  background: rgba(255, 255, 255, 0.03) !important;
+  box-shadow: none !important;
+}
+
+.ts-server-tree-item-leaf.spacer .ts-server-tree-item-text {
+  color: var(--hb-muted) !important;
+  font-weight: 500 !important;
+}
+
+/* Selected channel: a small surface step with an accent hairline */
+.ts-server-tree-item-leaf.channel:not(.spacer) .ts-server-tree-item-background-no-image + .tsv-item-highlight {
+  background: rgba(var(--hb-accent-rgb), 0.08) !important;
+}
+
+/* Server header card on top of the tree */
+.ts-server-header .tsv-view-banner.tsv-active .tsv-view-background::after,
+.ts-account-settings-view .tsv-view-banner.tsv-active .tsv-view-background::after {
+  border: none !important;
+}
+
+.tsv-footer::before {
+  border-top-color: var(--hb-line) !important;
+}
+
+/* ---------- Chat ---------- */
+
+.ts-chat-room-event-detailed:not(.ts-currently-referencing, .apparently-people-like-huge-faces) .ts-chat-room-event-bubble {
+  background: var(--hb-inset) !important;
+}
+
+.ts-chat-room-event-detailed:not(.ts-currently-referencing, .apparently-people-like-huge-faces) .ts-chat-room-event-bubble::before {
+  border-right: 6px solid var(--hb-inset) !important;
+}
+
+/* Links: text colour, the accent only as a thin underline */
+.ts-parsed-text-content a,
+.ts-chat-room-event-detailed .ts-chat-room-event-bubble a {
+  color: var(--hb-text) !important;
+  text-decoration: underline !important;
+  text-decoration-color: rgba(var(--hb-accent-rgb), 0.55) !important;
+  text-underline-offset: 3px;
+}
+
+/* Someone mentions you: one of the few places for the accent */
+.ts-chat-room-event-detailed .ts-chat-room-event-bubble.self-mention {
+  background: rgba(var(--hb-accent-rgb), 0.12) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--hb-accent-rgb), 0.4) !important;
+  color: var(--hb-text) !important;
+}
+
+.ts-chat-room-event-detailed .ts-chat-room-event-bubble.self-mention::before {
+  border-right: 6px solid rgba(var(--hb-accent-rgb), 0.12) !important;
+}
+
+/* Reply / edit */
+.ts-currently-referencing .ts-chat-room-event-bubble {
+  background: var(--hb-hover) !important;
+  box-shadow: inset 0 0 0 1px rgba(var(--hb-accent-rgb), 0.4) !important;
+}
+
+.ts-currently-referencing .ts-chat-room-event-bubble::before {
+  border-right: 6px solid var(--hb-hover) !important;
+}
+
+/* Selected messages */
+.ts-chat-room-event-selected:before,
+.ts-chat-room-event-selected .ts-chat-message-system-body:before,
+.ts-chat-room-event-compact.ts-chat-room-event-selected .ts-chat-message-compact-container .actual:before {
+  background: rgba(var(--hb-accent-rgb), 0.1) !important;
+  box-shadow: 0 0 0 1px rgba(var(--hb-accent-rgb), 0.35) !important;
+}
+
+/* Attachments */
+.ts-rendered-message:not(.ts-currently-referencing, .ts-chat-room-event-selected) .ts-chat-message-attachment .ts-chat-message-attachment-inner {
+  border-color: var(--hb-line2) !important;
+}
+
+.ts-chat-message-attachment-myts-file.isImage,
+.ts-chat-message-attachment .ts-chat-message-attachment-inner .ts-chat-message-attachment-image {
+  height: unset !important;
+}
+
+/* Message box: neutral, the accent only while focused */
+.ts-chat-input-container {
+  background-color: var(--hb-inset) !important;
+  border: 1px solid var(--hb-line2) !important;
+}
+
+.ts-chat-input-container:hover {
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+
+.ts-chat-input-container.focus {
+  border-color: rgba(var(--hb-accent-rgb), 0.55) !important;
+}
+
+/* ---------- Controls ---------- */
+
+/* Filled buttons, the large hero button and the home base button (bottom left):
+   accent surface with dark text and icons. TeamSpeak colours some of these icons
+   through --tsv-tint2 and --tsv-contrast-font-color, so both are set locally too. */
+.tsv-button-filled,
+.tsv-button-hero,
+.tsv-button-homebase,
+.tsv-button-filled.tsv-button-homebase,
+.tsv-button-hero.tsv-button-homebase {
+  background: var(--hb-button) !important;
+  box-shadow: none !important;
+  color: var(--hb-on-button) !important;
+  --tsv-tint2: var(--hb-on-button) !important;
+  --tsv-contrast-font-color: var(--hb-on-button) !important;
+  --tsv-icon-base: var(--hb-on-button) !important;
+  --tsv-icon-tint: var(--hb-on-button) !important;
+  --tsv-icon-tint2: var(--hb-on-button) !important;
+  --ts-menu-action-color: var(--hb-on-button) !important;
+  transition: filter 0.15s ease;
+}
+
+.tsv-button-filled:not(.disabled):hover,
+.tsv-button-hero:not(.disabled):hover,
+.tsv-button-homebase:not(.disabled):hover,
+.tsv-button-filled.tsv-button-homebase:not(.disabled):hover,
+.tsv-button-hero.tsv-button-homebase:not(.disabled):hover {
+  background: var(--hb-button) !important;
+  color: var(--hb-on-button) !important;
+  filter: brightness(1.08);
+}
+
+/* Tinted filled tool buttons, e.g. "Create channel" at the bottom of the tree:
+   TeamSpeak colours their label and icon through --tsv-font-color on an inner
+   .tsv-item-text, so that value is set dark right here */
+.tinted.filled,
+.tsv-button-tinted.tsv-button-filled,
+.tsv-tool-button.tinted.filled {
+  color: var(--hb-on-button) !important;
+  --tsv-font-color: var(--hb-on-button) !important;
+  --tsv-tint2: var(--hb-on-button) !important;
+  --tsv-icon-base: var(--hb-on-button) !important;
+  --tsv-icon-tint: var(--hb-on-button) !important;
+  --tsv-icon-tint2: var(--hb-on-button) !important;
+  --ts-menu-action-color: var(--hb-on-button) !important;
+}
+
+.tsv-tool-button.filled.tinted .tsv-item-text {
+  color: var(--hb-on-button) !important;
+}
+
+/* TeamSpeak's decorative world map and corner art behind empty panels */
+.tsv-background-world,
+.tsv-background-canvas {
+  display: none !important;
+}
+
+/* No pulsing, no glow */
+.tsv-button-hero {
+  animation: none !important;
+  box-shadow: none !important;
+}
+
+.ts-toggle.checked {
+  border: 1px solid var(--hb-accent) !important;
+}
+
+.ts-toggle-inner.checked:after {
+  background: var(--hb-accent) !important;
+}
+
+.ts-slider-segment-value.ts-slider-segment-value-on {
+  background: var(--hb-accent) border-box !important;
+}
+
+.ts-slider-segment-value.ts-slider-segment-value-off {
+  background: var(--hb-hover2) border-box !important;
+}
+
+.ts-dnd-drag-into:after {
+  background-color: rgba(var(--hb-accent-rgb), 0.1) !important;
+  border: 1px solid var(--hb-accent) !important;
+}
+
+.ts-server-events-list li.ts-event-cyan,
+.ts-server-logs-list li.ts-event-cyan {
+  border-left-color: var(--hb-accent) !important;
+}
+
+.ts-parsed-text-content .spoiler:not([visible]) {
+  background-color: var(--hb-hover2) !important;
+}
+
+/* ---------- Start page ---------- */
+
+.ts-discovery-header.ts-default-background {
+  background: var(--hb-card) !important;
+}
+
+.ts-discovery-header.ts-default-background:before {
+  -webkit-mask: none !important;
+}
+
+.tsv-dashboard-servers__content,
+.tsv-dashboard-chats,
+.tsv-dashboard-news,
+.ts-discovery-wrapper {
+  background: var(--hb-bg) !important;
+}
+
+/* ---------- Scrollbar ---------- */
+
+::-webkit-scrollbar-track {
+  background: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 6px !important;
+  height: 6px !important;
+}
+
+::-webkit-scrollbar-thumb,
+.ts-chunk-scroll-track__thumb {
+  background-color: rgba(255, 255, 255, 0.16) !important;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.28) !important;
+}

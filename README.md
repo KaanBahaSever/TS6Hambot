@@ -136,6 +136,13 @@ comma or quote. Restart the bot, then pick the language under *My account*. Pull
 4. Send the file as an [issue](https://github.com/NennMichSchinken/TS6Hambot/issues) or pull request. With the next
    update everyone gets the new language.
 
+## TeamSpeak client theme
+
+[Hambot Aurora](theme/) is a theme for the TeamSpeak 6 client in the style of the dashboard: dark surfaces, the dot
+grid and a soft aurora in six accent colours. Download `hambot-aurora-theme.zip` from the
+[latest release](https://github.com/NennMichSchinken/TS6Hambot/releases/latest), the steps are in the
+[theme's README](theme/README.md).
+
 ## License
 
 [Open Software License 3.0](LICENSE) (OSL-3.0). Fonts: Inter and Inter Tight, SIL Open Font License

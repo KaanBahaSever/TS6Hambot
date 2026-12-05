@@ -137,6 +137,13 @@ Requests willkommen.
 4. Die Datei als [Issue](https://github.com/NennMichSchinken/TS6Hambot/issues) oder Pull Request schicken. Mit dem
    nächsten Update bekommen alle die neue Sprache.
 
+## TeamSpeak-Client-Theme
+
+[Hambot Aurora](theme/) ist ein Theme für den TeamSpeak-6-Client im Stil des Dashboards: dunkle Flächen, das
+Punkteraster und eine sanfte Aurora in sechs Akzentfarben. Lade `hambot-aurora-theme.zip` aus der
+[neuesten Release](https://github.com/NennMichSchinken/TS6Hambot/releases/latest) herunter, die Schritte stehen in
+der [Anleitung des Themes](theme/README.md) (englisch).
+
 ## Lizenz
 
 [Open Software License 3.0](LICENSE) (OSL-3.0). Schriften: Inter und Inter Tight, SIL Open Font License
