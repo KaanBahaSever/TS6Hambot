@@ -27,9 +27,13 @@ Mint, Pink, Violet, Blue, Orange and Green. Each one is a theme of its own in Te
 - **Side bar:** plain, with a fading hairline and a slim accent bar on the active entry.
 - No glowing or pulsing buttons, no animations.
 
-In a small window, without the chat, the dots and the aurora move behind the channel tree:
+In a narrow window the dots and the aurora move behind the channel tree. Open the chat there and it takes the
+tree's place with the same surface and an accent line along its left edge:
 
+<p>
 <img src="images/compact.png" width="320" alt="Hambot Aurora in a narrow TeamSpeak window: the channel tree with dot grid and aurora">
+<img src="images/compact-chat.png" width="320" alt="The chat in a narrow TeamSpeak window: dot grid, aurora and an accent line on the left edge">
+</p>
 
 ## Install
 
