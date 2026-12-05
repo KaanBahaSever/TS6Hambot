@@ -142,12 +142,14 @@ comes with the next update for everyone.
 4. Send the file as an [issue](https://github.com/NennMichSchinken/TS6Hambot/issues) or pull request. With the next
    update everyone gets the new language.
 
-## TeamSpeak client theme
+## Design for the TeamSpeak client
 
 [Hambot Aurora](theme/) is a theme for the TeamSpeak 6 client in the style of the dashboard: dark surfaces, the dot
-grid and a soft aurora in six accent colours. Download `hambot-aurora-theme.zip` from the
-[latest release](https://github.com/NennMichSchinken/TS6Hambot/releases/latest), the steps are in the
-[theme's README](theme/README.md).
+grid and a soft aurora in six accent colours. It works without the bot too. Download `hambot-aurora-theme.zip` from
+the [latest release](https://github.com/NennMichSchinken/TS6Hambot/releases/latest), the steps and more pictures are
+on the [theme's page](theme/README.md).
+
+[![TeamSpeak 6 with Hambot Aurora in Pink](theme/images/chat.png)](theme/README.md)
 
 ## License
 
