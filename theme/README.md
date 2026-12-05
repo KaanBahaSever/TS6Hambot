@@ -37,14 +37,24 @@ tree's place with the same surface and an accent line along its left edge:
 
 ## Install
 
+The extension folder:
+
+```
+Windows:  %APPDATA%\TeamSpeak\Default\extensions
+Linux:    ~/.config/TeamSpeak/Default/extensions
+macOS:    ~/Library/Preferences/TeamSpeak/Default/extensions
+```
+
+`Default` is your TeamSpeak profile. If there is no `extensions` folder, create it. On Windows you can paste the path
+into the address bar of the Explorer.
+
 1. Download `hambot-aurora-theme.zip` from the
-   [latest release](https://github.com/NennMichSchinken/TS6Hambot/releases/latest) and unzip it.
+   [latest release](https://github.com/NennMichSchinken/TS6Hambot/releases/latest).
 2. Close TeamSpeak completely.
-3. Copy the folder `de.hambot.aurora` into your extensions folder. On Windows that is
-   `%APPDATA%\TeamSpeak\Default\extensions\` (create `extensions` if it does not exist yet). On other systems it is
-   the `extensions` folder inside TeamSpeak's `Default` profile folder. The theme was tested on Windows only.
-4. Start TeamSpeak.
-5. Open **Settings → Appearance**, turn on **User Theme** and pick one of the "Hambot" themes.
+3. Unzip the file and copy the folder `de.hambot.aurora` into the extension folder.
+4. Start TeamSpeak, open **Settings → Appearance**, turn on **User Theme** and pick one of the "Hambot" themes.
+
+The theme was tested on Windows only. The Linux and macOS folders come from other users in the TeamSpeak forum.
 
 The zip holds only the theme folder, this guide, the license and the pictures, nothing to run.
 
