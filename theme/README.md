@@ -56,7 +56,7 @@ into the address bar of the Explorer.
 
 The theme was tested on Windows only. The Linux and macOS folders come from other users in the TeamSpeak forum.
 
-The zip holds only the theme folder, this guide, the license and the pictures, nothing to run.
+The zip holds only the folder `de.hambot.aurora`, nothing else.
 
 ## Updating
 
