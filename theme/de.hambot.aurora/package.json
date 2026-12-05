@@ -1,0 +1,58 @@
+{
+  "name": "Hambot Aurora",
+  "description": "Dark theme matching the Hambot dashboard: quiet obsidian surfaces, a fine dot grid and a soft aurora on the main content area, and accent buttons, in six colours.",
+  "version": "1.8.3",
+  "identifier": "de.hambot.aurora",
+  "engines": {
+    "teamspeak": 1
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/NennMichSchinken/TS6Hambot"
+  },
+  "image": "Mint.svg",
+  "license": "OSL-3.0",
+  "author": {
+    "name": "NennMichSchinken"
+  },
+  "content": {
+    "themes": [
+      {
+        "name": "Hambot Mint",
+        "source": "Mint.css",
+        "image": "Mint.svg",
+        "apiVersion": 1
+      },
+      {
+        "name": "Hambot Pink",
+        "source": "Pink.css",
+        "image": "Pink.svg",
+        "apiVersion": 1
+      },
+      {
+        "name": "Hambot Violet",
+        "source": "Violet.css",
+        "image": "Violet.svg",
+        "apiVersion": 1
+      },
+      {
+        "name": "Hambot Blue",
+        "source": "Blue.css",
+        "image": "Blue.svg",
+        "apiVersion": 1
+      },
+      {
+        "name": "Hambot Orange",
+        "source": "Orange.css",
+        "image": "Orange.svg",
+        "apiVersion": 1
+      },
+      {
+        "name": "Hambot Green",
+        "source": "Green.css",
+        "image": "Green.svg",
+        "apiVersion": 1
+      }
+    ]
+  }
+}
