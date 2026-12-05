@@ -12,7 +12,8 @@ Run after changing the shape or the colours:  python build_aurora.py
 Then reinstall with install.ps1 and restart TeamSpeak.
 
 python build_aurora.py --zip  also writes hambot-aurora-theme.zip for a release:
-the theme folder with install.ps1, README.md, LICENSE, the images and this file."""
+the theme folder with README.md, LICENSE and the images. No scripts: the download
+is only files to copy, install.ps1 and this file stay in the repository."""
 import base64
 import sys
 import zipfile
@@ -22,7 +23,7 @@ from urllib.parse import quote
 ROOT = Path(__file__).parent
 HERE = ROOT / "de.hambot.aurora"
 ZIP = ROOT / "hambot-aurora-theme.zip"
-ZIP_FILES = ["install.ps1", "README.md", "LICENSE", "build_aurora.py"]
+ZIP_FILES = ["README.md", "LICENSE"]
 
 # name: (accent, accent dark, accent rgb, text on accent)
 VARIANTS = {
