@@ -123,10 +123,15 @@ Gruppen, Gameserver, …), die Übersetzungen untereinander in einer Spalte:
 ```
 
 Die Übersetzung kommt rechts zwischen die leeren Anführungszeichen, das Englische links bleibt. `{Platzhalter}` wie
-`{name}` und HTML wie `<b>…</b>` stehen lassen, sie dürfen im Satz woanders stehen. Leere Anführungszeichen zeigen den
-englischen Text, man kann also Stück für Stück übersetzen. Ein erneuter Aufruf zählt pro Seite, was noch fehlt, und
-zeigt, wo ein Komma oder Anführungszeichen fehlt. Bot neu starten, dann unter *Mein Konto* die Sprache wählen. Pull
-Requests willkommen.
+`{name}` und HTML wie `<b>…</b>` stehen lassen, sie dürfen im Satz woanders stehen. Im Text typografische
+Anführungszeichen wie ’ „ “ « » nehmen, gerade `'` und `"` nur dort, wo das Englische sie hat; eine Übersetzung, die
+nicht passt, erscheint auf Englisch. Leere Anführungszeichen zeigen den englischen Text, man kann also Stück für Stück
+übersetzen. Ein erneuter Aufruf zählt pro Seite, was noch fehlt, und zeigt, wo ein Komma oder Anführungszeichen
+fehlt. Bot neu starten, dann unter *Mein Konto* die Sprache wählen. Pull Requests willkommen.
+
+Das gilt für die Python-Installation. Bei Docker und beim Auto-Update auf Pterodactyl ersetzen Updates den Ordner
+`languages`, eine selbst hineingelegte Datei ist nach dem nächsten Update weg. Schick sie wie unten beschrieben ein,
+dann kommt sie mit dem nächsten Update für alle.
 
 ### Übersetzen ohne Python
 

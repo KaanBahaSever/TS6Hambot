@@ -9,12 +9,20 @@ For every colour variant it writes:
   colours, dots and aurora as the theme.
 
 Run after changing the shape or the colours:  python build_aurora.py
-Then reinstall with install.ps1 and restart TeamSpeak."""
-from pathlib import Path
+Then reinstall with install.ps1 and restart TeamSpeak.
+
+python build_aurora.py --zip  also writes hambot-aurora-theme.zip for a release:
+the theme folder with install.ps1, README.md, LICENSE, preview.png and this file."""
 import base64
+import sys
+import zipfile
+from pathlib import Path
 from urllib.parse import quote
 
-HERE = Path(__file__).parent / "de.hambot.aurora"
+ROOT = Path(__file__).parent
+HERE = ROOT / "de.hambot.aurora"
+ZIP = ROOT / "hambot-aurora-theme.zip"
+ZIP_FILES = ["install.ps1", "README.md", "LICENSE", "preview.png", "build_aurora.py"]
 
 # name: (accent, accent dark, accent rgb, text on accent)
 VARIANTS = {
@@ -167,5 +175,16 @@ def main():
         print(f"{name}.css and {name}.svg written")
 
 
+def build_zip():
+    """The release download: everything in a folder hambot-aurora-theme, install.ps1 next to de.hambot.aurora."""
+    files = sorted(f for f in HERE.iterdir() if f.is_file()) + [ROOT / name for name in ZIP_FILES]
+    with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in files:
+            z.write(f, "hambot-aurora-theme/" + f.relative_to(ROOT).as_posix())
+    print(f"{ZIP.name} written ({len(files)} files)")
+
+
 if __name__ == "__main__":
     main()
+    if "--zip" in sys.argv[1:]:
+        build_zip()

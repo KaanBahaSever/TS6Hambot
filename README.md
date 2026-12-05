@@ -123,9 +123,15 @@ groups, game servers, …), the translations lined up in one column:
 ```
 
 Write the translation between the empty quotes on the right, the English on the left stays. Keep `{placeholders}`
-like `{name}` and HTML like `<b>…</b>`, you may move them within the sentence. Empty quotes show the English text, so
-you can translate bit by bit. Running the command again counts what is still missing per page and points to a missing
-comma or quote. Restart the bot, then pick the language under *My account*. Pull requests welcome.
+like `{name}` and HTML like `<b>…</b>`, you may move them within the sentence. In the text use typographic quotes
+like ’ “ ” « », straight `'` and `"` only where the English has them; a translation that doesn't fit shows in English.
+Empty quotes show the English text, so you can translate bit by bit. Running the command again counts what is still
+missing per page and points to a missing comma or quote. Restart the bot, then pick the language under *My account*.
+Pull requests welcome.
+
+This works with the Python install. With Docker and with auto-update on Pterodactyl the `languages` folder is replaced
+by updates, so a file you add there yourself is gone after the next update. Send it in as described below, then it
+comes with the next update for everyone.
 
 ### Translate without Python
 

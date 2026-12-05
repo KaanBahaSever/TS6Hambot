@@ -15,12 +15,13 @@ import json
 import os
 import re
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = os.path.join(ROOT, "languages")
 sys.path.insert(0, ROOT)
 
-from hambot.i18n import CODE, fits, read_file  # noqa: E402
+from hambot.i18n import CODE, fits, read_file, tidy  # noqa: E402
 
 COLUMN = 56  # every translation starts here; a longer English text gets a line of its own
 
@@ -36,6 +37,7 @@ def how_to(code):
             "Write the name of your language in _name, e.g. Français.",
             "Write your translation between the empty quotes on the right, the English on the left stays as it is.",
             "Keep {placeholders} like {name} and HTML like <b>…</b>, they may move within the sentence.",
+            "In the text use typographic quotes like ’ “ ” « », straight ' and \" only where the English has them.",
             "Empty quotes show the English text, so you can translate bit by bit.",
             "Use a plain text editor (Notepad, Notepad++, VS Code), not Word. Send the file as a GitHub issue or pull "
             "request.",
@@ -43,6 +45,7 @@ def how_to(code):
     return [
         "Write your translation on the right, the English on the left stays as it is.",
         "Keep {placeholders} like {name} and HTML like <b>…</b>, they may move within the sentence.",
+        "In the text use typographic quotes like ’ “ ” « », straight ' and \" only where the English has them.",
         "Empty quotes show the English text, so you can translate bit by bit.",
         f"Check the file: python tools/languages.py {code}, then restart the bot and pick the language under "
         f"My account.",
@@ -157,8 +160,19 @@ def write(path, code, name, groups, old):
             lines.pop()
         lines.append("  }" + ("," if number < len(groups) - 1 else ""))
     lines.append("}")
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(lines) + "\n")
+    # Into a new file next to it first, then swap: a stop halfway never leaves a cut-off file
+    folder, name = os.path.split(path)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", newline="\n", dir=folder, prefix=f".{name}.",
+                                     suffix=".new", delete=False) as f:
+        try:
+            f.write("\n".join(lines) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        except BaseException:
+            f.close()
+            os.remove(f.name)
+            raise
+    os.replace(f.name, path)
 
 
 def sync(code, folder=FOLDER, quiet=False):
@@ -182,7 +196,7 @@ def sync(code, folder=FOLDER, quiet=False):
             used.add(text)
             if not old.get(text):
                 missing.append((name, text))
-            elif not fits(text, old[text]):
+            elif not fits(text, tidy(text, old[text])):
                 broken.append((name, text))
     os.makedirs(folder, exist_ok=True)
     write(path, code, old.get("_name", code), groups, old)
@@ -190,13 +204,15 @@ def sync(code, folder=FOLDER, quiet=False):
         gone = [t for t in old if t != "_name" and t not in used]
         print(f"{code}.json: {len(used)} texts, {len(missing)} without translation, "
               f"{len(gone)} no longer used (removed).")
+        for text in gone:  # so a translation whose English side was changed by mistake isn't lost
+            print(f"  Removed, the code no longer has this English text: {_json(text)}: {_json(old[text])}")
         counts = {}
         for name, _text in missing:
             counts[name] = counts.get(name, 0) + 1
         for name, count in counts.items():
             print(f"  {count:5} missing in “{name}”")
         for name, text in broken:
-            print(f"  Shown in English, {{placeholders}} or tags differ (“{name}”): {text}")
+            print(f"  Shown in English, {{placeholders}}, tags or quotes differ (“{name}”): {text}")
     return [t for _n, t in missing], [t for _n, t in broken]
 
 

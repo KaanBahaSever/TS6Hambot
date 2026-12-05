@@ -17,9 +17,16 @@ bottom of the menu.
 - Language files are grouped by page in menu order (menu, channels, groups, game servers, …), with a short guide at
   the top and every translation in the same column, so it is easy to see what is still missing.
 - `python tools/languages.py <code>` counts the missing texts per page and points to the line of a missing comma or
-  quote instead of overwriting a broken file.
-- A translation whose `{placeholders}` or HTML tags don't match the English text shows in English instead of breaking
-  the page. A broken language file is skipped and the console names the line and column.
+  quote instead of overwriting a broken file. It writes the file only once it is complete and lists every
+  translation it removes because the code no longer has its English text.
+
+### Security
+- Translations come from outside now, so each one is checked before it is used: it may only use the `{placeholders}`
+  of the English text, without attributes, keys or formats of its own (they could have read settings or built huge
+  texts), and no extra `<` `>` `"` `'` that could open a tag or end an attribute. A straight apostrophe becomes ’.
+  A translation that doesn't fit, or fails while it is filled in, shows in English.
+- A broken language file is skipped and the console names the line and column. So is one bigger than 2 MB or nested
+  too deeply, instead of stopping the bot.
 
 ## 1.1.2 (Beta) · 2026-12-03
 

@@ -5,6 +5,7 @@
     "Write the name of your language in _name, e.g. Français.",
     "Write your translation between the empty quotes on the right, the English on the left stays as it is.",
     "Keep {placeholders} like {name} and HTML like <b>…</b>, they may move within the sentence.",
+    "In the text use typographic quotes like ’ “ ” « », straight ' and \" only where the English has them.",
     "Empty quotes show the English text, so you can translate bit by bit.",
     "Use a plain text editor (Notepad, Notepad++, VS Code), not Word. Send the file as a GitHub issue or pull request."
   ],

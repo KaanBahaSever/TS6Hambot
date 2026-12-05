@@ -28,3 +28,6 @@ __pycache__/
 # Own icons: everyone puts their own into hambot/icons (see README.md there)
 hambot/icons/*
 !hambot/icons/README.md
+
+# Theme release download, built with python theme/build_aurora.py --zip
+theme/*.zip

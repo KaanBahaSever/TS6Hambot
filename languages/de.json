@@ -3,6 +3,7 @@
   "_how_to": [
     "Write your translation on the right, the English on the left stays as it is.",
     "Keep {placeholders} like {name} and HTML like <b>…</b>, they may move within the sentence.",
+    "In the text use typographic quotes like ’ “ ” « », straight ' and \" only where the English has them.",
     "Empty quotes show the English text, so you can translate bit by bit.",
     "Check the file: python tools/languages.py de, then restart the bot and pick the language under My account."
   ],

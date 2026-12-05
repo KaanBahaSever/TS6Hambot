@@ -12,14 +12,17 @@ translations lined up in one column (tools/languages.py writes the file that way
     }
 
 A flat file without groups works too. A new language: python tools/languages.py fr, translate, restart the bot. If a
-text is missing, it shows in English. So does a translation whose {placeholders} or HTML tags differ from the English.
+text is missing, it shows in English. So does a translation that doesn't fit (see fits()).
 
-Language files count as code: they may contain HTML like <b> and come only from the repo or from the server's admin.
+Language files come from outside translators, so a translation is checked before it is used: it may only use the
+{placeholders} and HTML tags of the English text, no {name.attribute}, {name[key]} or {name:format} of its own (they
+could read the bot's settings or build huge texts), and no extra < > " ' that could open a tag or end an attribute.
 """
 
 import json
 import os
 import re
+import string
 import threading
 
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "languages")
@@ -38,31 +41,66 @@ class _Rest(dict):
         return "{" + key + "}"
 
 
-_PLACEHOLDER = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*\}")
 _TAG = re.compile(r"</?[A-Za-z]+[^<>]*>")
+_APOSTROPHE = re.compile(r"(</?[A-Za-z]+[^<>]*>)|'")
+_MARKUP = "<>\"'"  # outside the tags only as often as in the English text: they could open a tag or end an attribute
+_FORMATTER = string.Formatter()
 CODE = re.compile(r"[a-z]{2}(-[a-z]{2})?")
+MAX_BYTES = 2_000_000  # a language file is about 250 KB
+
+
+def _fields(text):
+    """The {fields} of a text with their conversion and format, sorted. Raises ValueError for broken braces."""
+    return sorted((field, conversion or "", spec or "")
+                  for _text, field, spec, conversion in _FORMATTER.parse(text) if field is not None)
+
+
+def tidy(english, translated):
+    """A straight apostrophe the English text doesn't have becomes ’ (l'adresse → l’adresse), outside the tags."""
+    if "'" in _TAG.sub("", english):
+        return translated
+    return _APOSTROPHE.sub(lambda m: m.group(1) or "’", translated)
 
 
 def fits(english, translated):
-    """Whether a translation keeps the {placeholders} and HTML tags of the English text (order may change)."""
-    return all(sorted(p.findall(english)) == sorted(p.findall(translated)) for p in (_PLACEHOLDER, _TAG))
+    """
+    Whether a translation is safe to show: exactly the {fields} of the English text (with their format), the same HTML
+    tags (order may change), and outside the tags no < > " ' more often than in the English text.
+    """
+    try:
+        if _fields(english) != _fields(translated):
+            return False
+    except ValueError:  # e.g. {name}} or a single {
+        return False
+    if sorted(_TAG.findall(english)) != sorted(_TAG.findall(translated)):
+        return False
+    english, translated = _TAG.sub("", english), _TAG.sub("", translated)
+    return all(translated.count(c) <= english.count(c) for c in _MARKUP)
 
 
 def flatten(data):
-    """{English: translation} from a language file, with or without groups. Notes (keys with _) stay out, except _name."""
+    """{English: translation} from a language file, flat or with one level of groups. Notes (keys with _) stay out,
+    except _name at the top."""
     found = {}
     for key, value in data.items():
-        if isinstance(value, dict):
-            found.update({k: v for k, v in flatten(value).items() if k != "_name"})
-        elif isinstance(value, str) and value and (key == "_name" or not key.startswith("_")):
-            found[str(key)] = value
+        if key.startswith("_") and key != "_name":
+            continue
+        if isinstance(value, dict) and key != "_name":
+            found.update({k: v for k, v in value.items() if isinstance(v, str) and v and not k.startswith("_")})
+        elif isinstance(value, str) and value:
+            found[key] = value
     return found
 
 
 def read_file(path):
     """{English: translation} of a language file. Raises OSError or ValueError (the message names line and column)."""
+    if os.path.getsize(path) > MAX_BYTES:
+        raise ValueError(f"the file is bigger than {MAX_BYTES // 1_000_000} MB")
     with open(path, encoding="utf-8-sig") as f:
-        data = json.load(f)
+        try:
+            data = json.load(f)
+        except RecursionError:
+            raise ValueError("the file is nested too deeply") from None
     if not isinstance(data, dict):
         raise ValueError("the file has to start with { and end with }")
     return flatten(data)
@@ -93,12 +131,13 @@ def load():
         except (OSError, ValueError) as err:
             print(f"Language file {file} skipped: {err}. python tools/languages.py {code} helps to find it.", flush=True)
             continue
+        texts = {k: v if k == "_name" else tidy(k, v) for k, v in texts.items()}
         wrong = [k for k, v in texts.items() if k != "_name" and not fits(k, v)]
         for k in wrong:
             del texts[k]
         if wrong:
-            print(f"Language file {file}: {len(wrong)} texts shown in English, their {{placeholders}} or tags differ. "
-                  f"python tools/languages.py {code} lists them.", flush=True)
+            print(f"Language file {file}: {len(wrong)} texts shown in English, their {{placeholders}}, tags or quotes "
+                  f"differ. python tools/languages.py {code} lists them.", flush=True)
         _texts[code] = texts
         _names[code] = texts.get("_name") or code
 
@@ -127,9 +166,15 @@ def current():
 
 
 def _translate(code, text, values):
-    if code != "en":
-        text = _texts.get(code, {}).get(text) or text
-    return text.format_map(_Rest(values)) if values else text
+    translated = _texts.get(code, {}).get(text) if code != "en" else None
+    if not values:
+        return translated or text
+    if translated:
+        try:
+            return translated.format_map(_Rest(values))
+        except (ValueError, KeyError, IndexError, AttributeError, TypeError):
+            pass  # shown in English instead, the page stays whole
+    return text.format_map(_Rest(values))
 
 
 # The text is positional-only (“/”): then a placeholder may also be called {text} or {code}, as in

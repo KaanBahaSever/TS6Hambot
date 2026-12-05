@@ -160,6 +160,68 @@ class Loading(unittest.TestCase):
         self.assertFalse(i18n.fits("<b>{a}</b> b", "{a} b"))
         self.assertTrue(i18n.fits("no placeholder", "kein Platzhalter"))  # release-check: ok
 
+    def test_fields_of_its_own_are_refused(self):
+        # A translation must not read attributes or keys of a value (e.g. the panel key behind an error) or build huge
+        # texts with a format of its own; broken braces would end in an error on the page.
+        english = "{who} can't be used: {error}"
+        for translated in ("{who}: {error.__traceback__.tb_frame.f_locals[panel]} {error}",
+                           "{who}: {error} {error[0]}", "{who}: {error:>300000000}", "{who}: {error!r}",
+                           "{who}: {0} {error}", "{who}: {error}}", "{who} {error} {", "{who}: {error} {who}"):
+            self.assertFalse(i18n.fits(english, translated), translated)
+        self.assertTrue(i18n.fits("Progress {done:.0f}%", "Fortschritt {done:.0f} %"))  # release-check: ok
+        self.assertFalse(i18n.fits("Progress {done:.0f}%", "Fortschritt {done} %"))  # release-check: ok
+
+    def test_no_markup_of_its_own(self):
+        # Outside the English tags no < > " ' that could open a tag, comment out the page or end an attribute
+        for translated in ("Anmelden <!-- ", "Anmelden <meta http-equiv=refresh content=0;url=https://x.example ",
+                           "Anmelden' hidden x='", 'Anmelden" hidden x="', "Anmelden >"):
+            self.assertFalse(i18n.fits("Sign in", translated), translated)
+        self.assertTrue(i18n.fits('Script answers {"running": true}', 'Skript antwortet {"running": true}'))
+        self.assertTrue(i18n.fits("<a href='/x'>Open</a>", "<a href='/x'>Öffnen</a>"))  # release-check: ok
+
+    def test_straight_apostrophe_becomes_typographic(self):
+        self.assertEqual(i18n.tidy("Delete access", "Supprimer l'accès"), "Supprimer l’accès")
+        self.assertEqual(i18n.tidy("<a href='/x'>Open</a>", "<a href='/x'>L'ouvrir</a>"), "<a href='/x'>L’ouvrir</a>")
+        self.assertEqual(i18n.tidy("Lea's room", "Jonas' Raum"), "Jonas' Raum")  # the English has one too
+        self.load({"fr.json": {"_name": "Français", "Menu": {"Delete access": "Supprimer l'accès"}}})
+        self.assertEqual(i18n.tr_in("fr", "Delete access"), "Supprimer l’accès")
+
+    def test_translation_that_fails_while_filling_in_shows_english(self):
+        self.load({"fr.json": {"_name": "Français", "Menu": {"Hello {name}": "Bonjour {name}"}}})
+        i18n._texts["fr"]["Hello {name}"] = "Bonjour {name.x}"  # as if it had slipped through the check
+        self.assertEqual(i18n.tr_in("fr", "Hello {name}", name="Kim"), "Hello Kim")
+
+    def test_too_big_or_too_deep_file_is_skipped(self):
+        deep = '{"_name": "Français", "Menu": ' + "[" * 100000 + "]" * 100000 + "}"
+        said = self.load({"fr.json": deep, "it.json": '{"_name": "Italiano", "x": "' + "y" * i18n.MAX_BYTES + '"}'})
+        self.assertNotIn("fr", i18n.languages())
+        self.assertNotIn("it", i18n.languages())
+        self.assertIn("nested too deeply", str(said.call_args_list))
+        self.assertIn("bigger than", str(said.call_args_list))
+
+    def test_notes_and_deeper_groups_are_no_texts(self):
+        self.load({"fr.json": {"_name": "Français", "_notes": {"Save": "x"},
+                               "Menu": {"Save": "Enregistrer", "_about": "y", "Deeper": {"Cancel": "Annuler"}}}})
+        self.assertEqual(i18n._texts["fr"], {"_name": "Français", "Save": "Enregistrer"})
+
+
+class Writing(unittest.TestCase):
+    def test_stop_while_writing_keeps_the_old_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, "fr.json", '{"_name": "Français", "Menu": {"Save": "Enregistrer"}}')
+            before = read(folder, "fr.json")
+            with mock.patch("os.fsync", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+                languages.sync("fr", folder, quiet=True)
+            self.assertEqual(read(folder, "fr.json"), before)
+            self.assertEqual(os.listdir(folder), ["fr.json"])  # no leftover .new file
+
+    def test_removed_translations_are_listed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, "fr.json", '{"_name": "Français", "Menu": {"Sauve mich": "Enregistrer"}}')
+            with mock.patch("builtins.print") as said:
+                languages.sync("fr", folder)
+            self.assertIn('"Sauve mich": "Enregistrer"', str(said.call_args_list))
+
 
 if __name__ == "__main__":
     unittest.main()

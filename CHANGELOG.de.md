@@ -17,9 +17,18 @@ auf die Versionsnummer.
 - Sprachdateien sind nach Seiten in Menü-Reihenfolge gruppiert (Menü, Channels, Gruppen, Spieleserver, …), mit
   einer kurzen Anleitung oben und allen Übersetzungen in derselben Spalte. So sieht man leicht, was noch fehlt.
 - `python tools/languages.py <code>` zählt die fehlenden Texte pro Seite und zeigt bei einem fehlenden Komma oder
-  Anführungszeichen die Zeile, statt eine kaputte Datei zu überschreiben.
-- Eine Übersetzung, deren `{Platzhalter}` oder HTML-Tags nicht zum englischen Text passen, erscheint auf Englisch,
-  statt die Seite zu zerlegen. Eine kaputte Sprachdatei wird übersprungen, die Konsole nennt Zeile und Spalte.
+  Anführungszeichen die Zeile, statt eine kaputte Datei zu überschreiben. Die Datei wird erst geschrieben, wenn sie
+  vollständig ist, und jede Übersetzung, die wegfällt, weil der Code ihren englischen Text nicht mehr hat, wird
+  aufgelistet.
+
+### Sicherheit
+- Übersetzungen kommen jetzt auch von außen, deshalb wird jede vor dem Einsatz geprüft: Sie darf nur die
+  `{Platzhalter}` des englischen Texts nutzen, ohne eigene Attribute, Schlüssel oder Formate (damit hätte man
+  Einstellungen auslesen oder riesige Texte bauen können), und keine zusätzlichen `<` `>` `"` `'`, die einen Tag
+  öffnen oder ein Attribut beenden könnten. Ein gerader Apostroph wird zu ’. Eine Übersetzung, die nicht passt oder
+  beim Einsetzen scheitert, erscheint auf Englisch.
+- Eine kaputte Sprachdatei wird übersprungen, die Konsole nennt Zeile und Spalte. Ebenso eine, die größer als 2 MB
+  oder zu tief verschachtelt ist, statt den Bot anzuhalten.
 
 ## 1.1.2 (Beta) · 2026-12-03
 
